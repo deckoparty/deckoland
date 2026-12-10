@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SignJWT } from 'jose';
 import type { AccountState } from '../../src/shared/account';
-import { MAX_PLAYERS } from '../../src/shared/content';
+import { GROW_MS, MAX_PLAYERS } from '../../src/shared/content';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
 import { houseMailbox, type Letter } from '../../src/shared/mail';
@@ -125,6 +125,7 @@ interface Welcome extends Inbox {
     pocket: Pocket;
     coins: number;
     focusStarted: number;
+    career?: number;
     autoWorking?: boolean;
     roof: string;
   };
@@ -398,9 +399,10 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(chat.id).toBe(A.id);
   expect(outside.inbox.some((x) => ['chat', 'world', 'presence', 'effect'].includes(x.type as string))).toBe(false);
 
-  // Focus hides interior coordinates from everyone else.
+  // The house hides interior coordinates from everyone else.
   a.move(448, 435);
-  expect((await a.action('focus', 'focus-start')).ok).toBe(true);
+  const work = await a.action('home', 'home-enter');
+  expect(work.ok).toBe(true);
   const busy = await b.get<{ id: string; busy: boolean }>('presence', (m) => m.id === A.id && m.busy);
   expect(Object.hasOwn(busy, 'x')).toBe(false);
   expect(Object.hasOwn(busy, 'y')).toBe(false);
@@ -446,7 +448,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
   expect(R.world.ground.objects[mailboxCell]?.kind).toBe('mailbox');
   expect(R.self.pocket.mailboxes).toBe(0);
-  expect(R.self.coins >= 10).toBe(true);
+  expect(R.self.coins).toBe(work.self.coins);
+  expect(R.self.autoWorking).toBeUndefined();
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');
   expect(R.world.ground.objects[tree]?.picked).toBeGreaterThan(0);
@@ -454,10 +457,6 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.world.homes[0]!.roof).toBe('mint');
   expect(R.messages[0]?.text).toBe(chat.text);
 
-  // Coins keep accruing server-side until the session ends on its own.
-  const activeMs = Math.max(0, Date.now() - R.self.focusStarted);
-  if (!supplied && activeMs < 20_200) await wait(20_200 - activeMs);
-  expect((await again.action('stop', 'focus-stop')).ok).toBe(true);
   again.move(nearMailbox.x, nearMailbox.y);
   const pickedUp = await again.action('mailbox-pickup', 'tend', { op: 'lift-mailbox', index: mailboxCell });
   expect(pickedUp.ok).toBe(true);
@@ -477,6 +476,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
     await mate.get('welcome');
     again.move(481, 603);
     mate.move(500, 601);
+    await wait(Math.max(0, garden.world.plots[3]! + GROW_MS + 20 - Date.now()));
     const harvesting = await Promise.all([
       again.action('harvest-a', 'harvest', { index: 3 }),
       mate.action('harvest-b', 'harvest', { index: 3 }),
@@ -591,6 +591,35 @@ test('idle presence and automatic work are live-only; entering requires the play
   expect(R.self.autoWorking).toBeUndefined();
   expect(R.self.coins).toBe(A.self.coins);
 }, 30_000);
+
+test('a connected resident earns once per minute and can permanently train without being ejected', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const player = connect(room, '일하는 주민', null, undefined, true);
+  const a: Welcome = await player.get('welcome');
+  expect((await player.action('home-start', 'home-enter')).self).toMatchObject({
+    coins: a.self.coins,
+    autoWorking: true,
+  });
+  expect((await player.action('poor', 'career-upgrade')).ok).toBe(false);
+  // No sync requests: the real Durable Object alarm must settle and notify by itself.
+  await wait(57_000);
+  const paid = await player.get<{ self: Welcome['self'] }>('state', (m) => m.self.coins > a.self.coins);
+  expect(paid.self).toMatchObject({ coins: a.self.coins + 24, autoWorking: true, focusStarted: 0 });
+  const upgrade = await player.action('training', 'career-upgrade');
+  expect(upgrade).toMatchObject({ ok: true, self: { coins: a.self.coins + 24 - 30, career: 1, autoWorking: true } });
+  expect(await player.action('training', 'career-upgrade')).toMatchObject({
+    ok: true,
+    self: { coins: upgrade.self.coins, career: 1 },
+  });
+  player.ws.close();
+  await closed(player.ws);
+  const resident = connect(room, '일하는 주민', a.token);
+  const rejoined: Welcome = await resident.get('welcome');
+  expect(rejoined.self).toMatchObject({ coins: upgrade.self.coins, career: 1, focusStarted: 0 });
+  expect(rejoined.self.autoWorking).toBeUndefined();
+  resident.ws.close();
+}, 75_000);
 
 afterAll(async () => {
   await stop();

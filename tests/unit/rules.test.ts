@@ -9,11 +9,12 @@ import {
   presence,
   type Space,
   selfState,
+  settleHome,
   type User,
-  worldState,
 } from '../../src/server/rules';
 import { FOCUS_MS, GROW_MS } from '../../src/shared/content';
 import { cellAt, groundKind } from '../../src/shared/gardening';
+import { INCOME_MINUTE_MS } from '../../src/shared/income';
 import { ACTION_PLACES, HOME_SPOTS, POT_SPOTS } from '../../src/shared/village';
 
 function playerAt(x: number, y: number, coins = 8): { user: User; space: Space } {
@@ -51,47 +52,52 @@ describe('village rules', () => {
     expect(user.profile.receipts.at(-1)?.id).toBe('id-plant-1200');
   });
 
-  test('focusing pays two coins per five seconds and hides the position', () => {
+  test('home pays by the minute until the resident leaves, without exposing coordinates', () => {
     const away = playerAt(0, 0);
-    expect(act(away.user, away.space, 'focus-start', 0).result.message).toBe('내 집 앞에서 시작할 수 있어.');
+    expect(act(away.user, away.space, 'home-enter', 1).result.message).toBe('내 집 앞에서 들어갈 수 있어.');
 
     const { user, space } = playerAt(HOME_SPOTS[0]!.x, HOME_SPOTS[0]!.y);
-    const start = act(user, space, 'focus-start', 10_000);
-    expect(start.result.ok).toBe(true);
-    expect(user.player.x).toBeUndefined();
-    expect(user.profile.busyUntil).toBe(10_000 + FOCUS_MS);
-    expect(presence(user, 10_001)).not.toHaveProperty('x');
-    expect(worldState(space, 10_001).homes[0]).toMatchObject({ busy: true, busyUntil: 10_000 + FOCUS_MS });
-
-    const busy = act(user, space, 'wave', 10_500);
-    expect(busy.result).toMatchObject({ ok: false, message: '집중을 끝낸 뒤 할 수 있어.' });
-
-    expect(closeFocus(user.profile, 22_000)).toBe(true);
-    expect(user.profile.coins).toBe(12);
-    expect(selfState(user.profile, 22_000)).toMatchObject({
-      coins: 12,
-      busyUntil: 10_000 + FOCUS_MS,
-      focusStarted: 10_000,
+    const startAt = 10_000;
+    expect(act(user, space, 'home-enter', startAt).result.ok).toBe(true);
+    expect(presence(user, startAt)).toMatchObject({ busy: true, autoWorking: true });
+    expect(presence(user, startAt)).not.toHaveProperty('x');
+    expect(act(user, space, 'wave', startAt + 500).result.message).toBe('밖으로 나간 뒤 할 수 있어.');
+    expect(settleHome(user.profile, startAt + INCOME_MINUTE_MS - 1)).toBe(false);
+    expect(user.profile.coins).toBe(8);
+    const firstPay = startAt + INCOME_MINUTE_MS;
+    expect(settleHome(user.profile, firstPay)).toBe(true);
+    expect(settleHome(user.profile, firstPay)).toBe(false);
+    expect(selfState(user.profile, firstPay, user.player)).toMatchObject({
+      coins: 32,
+      busyUntil: 0,
+      focusStarted: 0,
+      autoWorking: true,
     });
 
-    const stop = act(user, space, 'focus-stop', 23_000);
+    expect(act(user, space, 'career-upgrade', firstPay + 750, { op: 'skip', index: 99 }).result.ok).toBe(true);
+    expect(user.profile).toMatchObject({ coins: 2, career: 1 });
+    expect(act(user, space, 'career-upgrade', firstPay + 800).result.ok).toBe(false);
+    expect(settleHome(user.profile, firstPay + INCOME_MINUTE_MS)).toBe(true);
+    expect(user.profile.coins).toBe(32);
+    const stop = act(user, space, 'auto-work-stop', firstPay + INCOME_MINUTE_MS + 1000);
     expect(stop.result.ok).toBe(true);
-    expect(user.profile.busyUntil).toBe(0);
-    expect(user.profile.paid).toBe(0);
-    expect(user.player).toMatchObject({ x: HOME_SPOTS[0]!.x, y: HOME_SPOTS[0]!.y });
-    expect(presence(user, 23_000)).toHaveProperty('x', HOME_SPOTS[0]!.x);
+    expect(user.profile.homePaidAt).toBe(0);
+    expect(user.player).toMatchObject(HOME_SPOTS[0]!);
+    expect(settleHome(user.profile, firstPay + INCOME_MINUTE_MS * 2)).toBe(false);
+    expect(act(user, space, 'career-upgrade', firstPay + INCOME_MINUTE_MS * 2).result.ok).toBe(false);
   });
 
-  test('a finished session is settled on the next action and pays out exactly once', () => {
+  test('legacy focus expiry settles using the original capped rate without duplicate pay', () => {
     const { user, space } = playerAt(HOME_SPOTS[0]!.x, HOME_SPOTS[0]!.y);
-    act(user, space, 'focus-start', 0);
-    const later = FOCUS_MS + 5_000;
-    const wave = act(user, space, 'wave', later);
-    expect(wave.result.ok).toBe(true);
-    expect(user.profile.busyUntil).toBe(0);
+    user.profile.focusStarted = 10_000;
+    user.profile.busyUntil = 10_000 + FOCUS_MS;
+    expect(closeFocus(user.profile, 22_000)).toBe(true);
+    expect(user.profile.coins).toBe(12);
+    const later = 10_000 + FOCUS_MS + 5_000;
+    expect(act(user, space, 'wave', later).result.ok).toBe(true);
     expect(user.profile.coins).toBe(8 + 12 * 2);
-    expect(user.profile.paid).toBe(0);
-    expect(space.rev).toBe(2);
+    expect(closeFocus(user.profile, later)).toBe(false);
+    expect(user.profile.busyUntil).toBe(0);
   });
 
   test('buying and placing the planter pot', () => {

@@ -221,7 +221,7 @@ export class PropsPainter {
       const publicHome = game.worldState?.homes?.find((m) => m && m.slot === i);
       const ownerName = peer?.name ?? publicHome?.name ?? '덱코';
       if (!mine && (peer?.busy || publicHome?.busy)) {
-        this.tag(`${ownerName} · ${peer?.autoWorking ? '일하는 중' : '집중 중'}`, tip.x, tip.y);
+        this.tag(`${ownerName} · 일하는 중`, tip.x, tip.y);
       } else if (!mine && (peer || publicHome) && distance(game.p, home.door) < 280)
         this.tag(`${ownerName}의 집`, tip.x, tip.y);
     }

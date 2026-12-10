@@ -84,6 +84,7 @@ export interface SelfState {
   fishing: Fishing | null;
   busyUntil: number;
   focusStarted: number;
+  career?: number;
   autoWorking?: boolean;
   kind: string;
   color: string;

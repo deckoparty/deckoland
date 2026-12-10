@@ -1,8 +1,9 @@
 // DOM HUD: buttons, drawer panels, chat, toasts and the throttled status readout.
 import { avatarColor } from '../../shared/avatar';
-import { FOCUS_MS, MAX_PLAYERS } from '../../shared/content';
+import { MAX_PLAYERS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
+import { incomeRate, nextCareer } from '../../shared/income';
 import { shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
@@ -87,7 +88,7 @@ function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
 /** Action-button copy per spot. */
 const ACTION_LABELS: Record<string, string> = {
   harbor: '다른 마을 가기',
-  home: '집중 시작',
+  home: '집에 들어가기',
   shop: '상점 들어가기',
   plaza: '채팅 열기',
   pot: '화분 놓기',
@@ -464,11 +465,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           ? '접속 확인 중'
           : mine
             ? game.indoors
-              ? '집중 중'
+              ? '집에서 일하는 중'
               : '접속 중'
             : peer
               ? peer.busy
-                ? '집중 중'
+                ? '집에서 일하는 중'
                 : '접속 중'
               : '오프라인';
       return { name: mine ? `${home.name} (나)` : home.name, status };
@@ -811,6 +812,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
   buttonEl('focus').onclick = act;
+  buttonEl('career-upgrade').onclick = () => game.improveCareer();
   buttonEl('go').onclick = act;
   buttonEl('wardrobe').onclick = () => openPanel('style');
   buttonEl('settings').onclick = () => openPanel('settings');
@@ -969,9 +971,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat && game.netStatus === 'online' && el('chatStatus').textContent) {
       el('chatStatus').textContent = '';
     }
-    const msLeft = game.state.start
-      ? Math.max(0, (game.onlineSelf?.busyUntil ?? game.state.start + FOCUS_MS) - game.worldNow())
-      : 0;
     el('wallet').textContent = String(game.state.coins);
     el('coinCount').textContent = String(game.state.coins);
     const district = game.p.y < 0 ? '북쪽 숲' : game.p.y > 970 ? '남쪽 해안' : game.p.x < 0 ? '과수원' : '강변';
@@ -1031,17 +1030,22 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('focusRoom').hidden = !game.indoors;
     el('stage').classList.toggle('in-focus', game.indoors);
     el('stage').classList.toggle('low-motion', game.state.lowMotion);
-    const status = game.autoWorking ? '일하는 중' : '집중 중';
-    if (el('focusStatus').textContent !== status) {
-      el('focusStatus').textContent = status;
-      buttonEl('focus').textContent = game.autoWorking ? '밖으로 나가기' : '집중 마치기';
-    }
-    el('timer').hidden = game.autoWorking;
-    el('focusProgress').hidden = game.autoWorking;
-    if (game.state.start) {
-      const seconds = Math.ceil(msLeft / 1000);
-      el('timer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      (el('focusProgress') as HTMLProgressElement).value = (FOCUS_MS - msLeft) / FOCUS_MS;
+    if (game.indoors) {
+      const career = game.state.career;
+      const readout = `1분마다 ${incomeRate(career)}코인`;
+      if (el('home-income').textContent !== readout) el('home-income').textContent = readout;
+      const balance = `보유 ${game.state.coins}코인`;
+      if (el('home-wallet').textContent !== balance) el('home-wallet').textContent = balance;
+      const next = nextCareer(career);
+      const upgrade = buttonEl('career-upgrade');
+      upgrade.hidden = !next;
+      upgrade.disabled = !next || game.state.coins < next.price || game.actionPending.has('career-upgrade::');
+      if (next) {
+        const label = `${next.label} · ${next.price}코인`;
+        if (upgrade.textContent !== label) upgrade.textContent = label;
+      }
+      const preview = next ? `1분마다 ${next.rate}코인으로` : '가장 높은 수입에 도달했어.';
+      if (el('career-preview').textContent !== preview) el('career-preview').textContent = preview;
     }
     for (const b of dockButtons) b.disabled = game.indoors;
     if (game.toastUntil && Date.now() > game.toastUntil) {

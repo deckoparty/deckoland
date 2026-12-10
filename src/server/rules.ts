@@ -8,7 +8,6 @@ import {
   COINS_PER_TICK,
   DECKO_KINDS,
   type DeckoKind,
-  FOCUS_MS,
   GROW_MS,
   NAME_MAX_LENGTH,
   POT_PRICE,
@@ -18,6 +17,7 @@ import { castLine, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
+import { improveCareer, settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
 import type { MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
@@ -56,6 +56,8 @@ export interface Profile {
   focusStarted: number;
   busyUntil: number;
   paid: number;
+  career: number;
+  homePaidAt: number;
   receipts: Receipt[];
 }
 
@@ -118,6 +120,8 @@ export function createProfile(hash: string, slot: number, name: string, purchase
     focusStarted: 0,
     busyUntil: 0,
     paid: 0,
+    career: 0,
+    homePaidAt: 0,
     receipts: [],
   };
 }
@@ -169,6 +173,7 @@ export function selfState(profile: Profile, now: number, player?: User['player']
     name: profile.name,
     hasPasskey: !!profile.passkey,
     coins: profile.coins,
+    career: profile.career,
     bought: profile.bought,
     potted: profile.potted,
     harvest: profile.harvest,
@@ -243,6 +248,13 @@ export function closeFocus(profile: Profile, now: number, force = false): boolea
   return before !== profile.coins;
 }
 
+export function settleHome(profile: Profile, now: number): boolean {
+  const next = settleIncome(profile, profile.homePaidAt, now);
+  if (next === profile.homePaidAt) return false;
+  profile.homePaidAt = next;
+  return true;
+}
+
 /** Puts the player back at their own front door. */
 export function setDoor(user: User, { arrival }: Walkable = legacyWalkable): void {
   const spot = arrival(HOME_SPOTS[user.profile.slot] ?? HOME_SPOTS[0]!);
@@ -269,6 +281,7 @@ export function applyAction(
   const { profile } = user;
   const expired = profile.busyUntil > 0 && now >= profile.busyUntil;
   closeFocus(profile, now);
+  if (user.player.autoWorking) settleHome(profile, now);
   if (expired) setDoor(user, walking);
 
   const busy = isBusy(profile, now);
@@ -285,10 +298,10 @@ export function applyAction(
     effect = fx;
   };
 
-  if (user.player.autoWorking && m.action !== 'auto-work-stop') {
+  if (user.player.autoWorking && !['auto-work-stop', 'focus-stop', 'career-upgrade'].includes(m.action)) {
     message = '밖으로 나간 뒤 할 수 있어.';
   } else if (busy && m.action !== 'focus-stop') {
-    message = '집중을 끝낸 뒤 할 수 있어.';
+    message = '밖으로 나간 뒤 할 수 있어.';
   } else {
     switch (m.action) {
       case 'rename': {
@@ -404,13 +417,17 @@ export function applyAction(
         }
         break;
       }
+      case 'home-enter':
+      case 'focus-start': // Compatibility with clients open before the rollout.
       case 'auto-work-start': {
         const door = walking.arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
-        if (!inRange(user, door, 24)) {
+        const reach = m.action === 'auto-work-start' ? 24 : 65;
+        if (!inRange(user, door, reach)) {
           message = '내 집 앞에서 들어갈 수 있어.';
           break;
         }
         profile.fishing = null;
+        profile.homePaidAt = now;
         user.player.autoWorking = true;
         delete user.player.sleeping;
         delete user.player.x;
@@ -419,36 +436,31 @@ export function applyAction(
         break;
       }
       case 'auto-work-stop':
-        if (!user.player.autoWorking) break;
-        delete user.player.autoWorking;
-        setDoor(user);
-        mark('', false, true);
-        break;
-      case 'focus-start': {
-        const home = HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!;
-        if (!inRange(user, home, 95)) {
-          message = '내 집 앞에서 시작할 수 있어.';
-          break;
-        }
-        profile.fishing = null;
-        profile.focusStarted = now;
-        profile.busyUntil = now + FOCUS_MS;
-        profile.paid = 0;
-        delete user.player.sleeping;
-        delete user.player.x;
-        delete user.player.y;
-        mark('집에서 집중을 시작했어.', true, true);
-        break;
-      }
       case 'focus-stop':
-        if (!busy && !expired) {
-          message = '지금은 집중 중이 아니야.';
+        if (!user.player.autoWorking && !busy && !expired) {
+          message = '지금은 집에 있지 않아.';
           break;
         }
         closeFocus(profile, now, true);
+        profile.homePaidAt = 0;
+        delete user.player.autoWorking;
         setDoor(user, walking);
-        mark('집중을 마쳤어.', true, true);
+        mark('', false, true);
         break;
+      case 'career-upgrade': {
+        if (!user.player.autoWorking || !profile.homePaidAt) {
+          message = '내 집에서 할 수 있어.';
+          break;
+        }
+        const upgraded = improveCareer(profile);
+        if (!upgraded.ok) {
+          message = upgraded.message;
+          break;
+        }
+        // Apply the new rate on the next payday without resetting the partial minute.
+        mark(upgraded.message);
+        break;
+      }
       case 'buy-pot': {
         if (!inRange(user, ACTION_PLACES.shop, 95)) {
           message = '상점에서 살 수 있어.';

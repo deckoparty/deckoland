@@ -833,7 +833,7 @@ button {
   bottom: calc(var(--edge-bottom) + 6px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(275px, calc(100% - 32px));
+  width: min(340px, calc(100% - 32px));
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
@@ -845,15 +845,28 @@ button {
   font-size: 13px;
   font-weight: 700;
 }
-#timer {
-  font-weight: 760;
+#home-wallet {
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-#focusProgress {
-  width: 100%;
-  height: 8px;
+#home-income,
+#home-career {
   grid-column: 1 / -1;
-  accent-color: #68876c;
+}
+#home-income {
+  font-size: 17px;
+}
+#home-career {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+}
+#home-career .hudbtn {
+  min-height: 44px;
+}
+#home-career small {
+  font-size: 12px;
 }
 #focus {
   grid-column: 1 / -1;

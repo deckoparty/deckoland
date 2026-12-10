@@ -19,6 +19,7 @@ import {
   TOKEN_REFILL_PER_MS,
   WORLD_TITLE_MAX_LENGTH,
 } from '../shared/content';
+import { INCOME_MINUTE_MS } from '../shared/income';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
 import { CURRENT_ISLAND_VERSION, newMapRecipe, upgradeMap } from '../shared/map-recipe';
@@ -51,12 +52,12 @@ import {
   cleanText,
   closeFocus,
   createProfile,
-  isBusy,
   isIndoors,
   presence,
   type Space,
   selfState,
   setDoor,
+  settleHome,
   type User,
   validPosition,
   worldState,
@@ -177,12 +178,13 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const openPending = this.ctx
       .getWebSockets('pending')
       .filter((ws) => ws.readyState === 1 && !ws.deserializeAttachment()?.hash);
+    const space = this.store.read();
     const next = Math.min(
       ...openPending.map((ws) => ws.deserializeAttachment()?.joinBy ?? time),
-      ...this.store
-        .read()
-        .profiles.map((p) => p.busyUntil)
-        .filter((t) => t > 0),
+      ...space.profiles.map((p) => p.busyUntil).filter((t) => t > 0),
+      ...this.allUsers(space).flatMap((u) =>
+        u.player.autoWorking && u.profile.homePaidAt ? [u.profile.homePaidAt + INCOME_MINUTE_MS] : [],
+      ),
     );
     if (Number.isFinite(next) && (alarm === null || next < alarm))
       await this.ctx.storage.setAlarm(Math.max(next, time + 10));
@@ -323,10 +325,13 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       for (const resident of space.profiles) resident.pocket = keepExistingTools(resident.pocket);
     }
     if (first) space.profiles.push(profile);
-    const expired = profile.busyUntil > 0 && time >= profile.busyUntil;
+    const expired = profile.busyUntil > 0;
     const changed = first || expired || upgrading;
     profile.fishing = null;
-    closeFocus(profile, time);
+    closeFocus(profile, time, true);
+    // Staying at home belongs to a live play session. Never resume the old clock
+    // after a disconnect or unexpected worker restart without a live socket.
+    profile.homePaidAt = 0;
     if (changed) space.rev++;
     this.store.write(space);
     if (profile.account && profile.account === this.liveGoogle(attachment)) {
@@ -343,7 +348,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     delete attachment.passkey;
     const user: Connected = { ws, profile, player: attachment.player, attachment };
     const { walking } = this.layoutFor(space);
-    if (!isBusy(profile, time)) setDoor(user, walking);
+    setDoor(user, walking);
     ws.serializeAttachment(attachment);
 
     this.send(ws, {
@@ -508,7 +513,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const time = now();
     const completed = this.syncFinish(user, space, time);
     if (completed) space.rev++;
-    if (completed || closeFocus(user.profile, time)) this.store.write(space);
+    const legacyPaid = closeFocus(user.profile, time);
+    const homePaid = !!user.player.autoWorking && settleHome(user.profile, time);
+    if (completed || legacyPaid || homePaid) this.store.write(space);
     this.send(ws, { type: 'state', self: selfState(user.profile, time, user.player), world: worldState(space, time) });
     if (completed) {
       this.share({ type: 'presence', ...presence(user, time) }, ws);
@@ -556,7 +563,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
         ...(input.action === 'plant' || input.action === 'harvest' ? { index: input.index } : {}),
       });
     }
-    if (input.action === 'focus-start' && result.ok) this.ctx.waitUntil(this.schedule());
+    if (result.ok && refreshPresence) this.ctx.waitUntil(this.schedule());
   }
 
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
@@ -685,6 +692,15 @@ export class VillageSpace extends DurableObject<VillageEnv> {
   override webSocketClose(ws: WebSocket, code: number, reason: string): void {
     const attachment = ws.deserializeAttachment();
     if (attachment?.player?.id) this.share({ type: 'leave', id: attachment.player.id }, ws);
+    if (attachment?.player?.autoWorking) {
+      const space = this.store.read();
+      const user = this.actor(ws, space);
+      if (user?.profile.homePaidAt && !this.allUsers(space, ws).some((other) => other.profile === user.profile)) {
+        settleHome(user.profile, now());
+        user.profile.homePaidAt = 0;
+        this.store.write(space);
+      }
+    }
     if (code !== 1006) {
       try {
         ws.close(code === 1000 || code >= 3000 ? code : undefined, code === 1000 ? reason : undefined);
@@ -730,6 +746,13 @@ export class VillageSpace extends DurableObject<VillageEnv> {
         this.share({ type: 'presence', ...presence(user, time) }, user.ws);
       }
       this.broadcastWorld(space, time);
+    }
+    const paid = this.allUsers(space).filter((user) => user.player.autoWorking && settleHome(user.profile, time));
+    if (paid.length) {
+      this.store.write(space);
+      const world = worldState(space, time);
+      for (const user of paid)
+        this.send(user.ws, { type: 'state', self: selfState(user.profile, time, user.player), world });
     }
     await this.schedule();
   }

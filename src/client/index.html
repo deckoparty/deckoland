@@ -81,10 +81,14 @@
       </div>
 
       <section id="focusRoom" class="focus-meter glass" hidden aria-labelledby="focusStatus">
-        <span class="overline" id="focusStatus" role="status">집중 중</span>
-        <span id="timer" aria-label="집중 남은 시간">1:00</span>
-        <progress id="focusProgress" aria-label="집중 진행률" max="1" value="0"></progress>
-        <button id="focus" class="world-chip primary-action" aria-keyshortcuts="E">집중 마치기</button>
+        <span class="overline" id="focusStatus">집에서 일하는 중</span>
+        <span id="home-wallet"></span>
+        <strong id="home-income"></strong>
+        <div id="home-career">
+          <button id="career-upgrade" type="button" class="hudbtn" aria-describedby="career-preview"></button>
+          <small id="career-preview"></small>
+        </div>
+        <button id="focus" type="button" class="world-chip primary-action" aria-keyshortcuts="E">밖으로 나가기</button>
       </section>
 
       <dialog id="arrival" aria-labelledby="arrival-title">
@@ -222,7 +226,7 @@
             <h2>상점</h2>
             <p class="shop-wallet">가진 코인 <b id="shopCoins">0</b></p>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
-            <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 코인은 집에서 집중하면 모여요.</p>
+            <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
           </div>
 
           <div data-panel="bag" hidden>
