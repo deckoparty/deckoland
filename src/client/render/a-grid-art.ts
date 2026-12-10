@@ -1,7 +1,7 @@
 import { CELL_H, CELL_W } from '../../shared/grid';
 import type { GridShape, GridTerrain } from '../../shared/grid-terrain';
 import type { Rect } from '../../shared/map';
-import { A_TERRAIN_INK as ink, paintASurface } from './a-surfaces';
+import { paintASurface } from './a-surfaces';
 
 export function traceGrid(g: CanvasRenderingContext2D, shape: GridShape): void {
   g.beginPath();
@@ -40,33 +40,42 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
 
   g.lineJoin = 'round';
   traceGrid(g, grid.land);
-  for (const [width, color] of [
-    [112, '#d0e8c824'],
-    [70, '#d3edcc34'],
-    [30, '#d6efd07a'],
-    [6, '#ecf3db9a'],
-  ] as const) {
-    g.lineWidth = width;
-    g.strokeStyle = color;
-    g.stroke();
-  }
+  // Fade the shallows in small steps. There is no hard contour on open water.
+  glaze(g, '#cde6b9', 114, 12, 5, 0.017);
   g.fillStyle = grass;
   g.fill('evenodd');
   g.save();
   g.clip('evenodd');
-  g.lineWidth = 85;
-  g.strokeStyle = ink.grassEdge;
-  g.stroke();
-  g.lineWidth = 74;
+  // Let the grass fade into dry sand without outlining the vegetation edge.
   g.strokeStyle = sand;
+  for (let width = 96; width > 63; width -= 3) {
+    g.lineWidth = width;
+    g.globalAlpha = 0.071;
+    g.stroke();
+  }
+  g.lineWidth = 64;
+  g.globalAlpha = 1;
   g.stroke();
-  g.lineWidth = 18;
-  g.strokeStyle = '#bea57550';
-  g.stroke();
+  // Wet sand is a broad, quiet change in value, not a narrow brown line.
+  glaze(g, '#ae8e65', 35, 2, 2.5, 0.023);
   g.restore();
 
-  // One continuous water surface through the river mouth: clear the beach
-  // band inside the actual river mask, including its seaward portion.
+  // Feather the shallows away at the mouth on the ocean side only.
+  // This avoids a rectangular color cutoff where the two surfaces meet.
+  g.save();
+  traceGrid(g, grid.land);
+  g.rect(box.x, box.y, box.w, box.h);
+  g.clip('evenodd');
+  traceGrid(g, grid.river);
+  g.strokeStyle = water;
+  for (let width = 52; width > 2; width -= 3) {
+    g.lineWidth = width;
+    g.globalAlpha = width > 28 ? 0.09 : 0.27;
+    g.stroke();
+  }
+  g.restore();
+
+  // Keep the inlet connected to the ocean, even outside the land mask.
   g.save();
   traceGrid(g, grid.river);
   g.clip('evenodd');
@@ -77,29 +86,60 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   traceGrid(g, grid.land);
   g.clip('evenodd');
   for (const shape of [grid.river, grid.pond]) {
-    traceGrid(g, shape);
-    g.lineWidth = 9;
-    g.strokeStyle = '#7894557d';
-    g.stroke();
     g.save();
+    traceGrid(g, shape);
     g.clip('evenodd');
     paintWater();
-    g.lineWidth = 16;
-    g.strokeStyle = '#bad9b63a';
-    g.stroke();
-    // A cast shade and a cut bank only on the downstream-facing rim.
-    g.translate(0, 7);
-    traceGrid(g, shape);
-    g.lineWidth = 12;
-    g.strokeStyle = '#527f7647';
-    g.stroke();
-    g.lineWidth = 5.5;
-    g.strokeStyle = '#b29869d9';
-    g.stroke();
+    glaze(g, '#c4d9aa', 37, 3, 3.2, 0.019);
+    // The screen-facing wall has a little depth. The opposite bank stays flush
+    // and fades into water, so the channel is not outlined evenly on both sides.
+    ribbon(g, shape, 0, 24, '#295f5c16');
+    ribbon(g, shape, 0, 19, '#315f5940');
+    ribbon(g, shape, 0, 13, '#987b53');
+    ribbon(g, shape, 0, 10, '#ba9564');
+    ribbon(g, shape, 0, 4.5, '#cba875');
+    ribbon(g, shape, 0, 2, '#77895049');
     g.restore();
   }
   g.restore();
   g.restore();
+}
+
+function glaze(
+  g: CanvasRenderingContext2D,
+  color: string,
+  widest: number,
+  smallest: number,
+  step: number,
+  opacity: number,
+): void {
+  g.save();
+  g.strokeStyle = color;
+  g.globalAlpha = opacity;
+  for (let width = widest; width >= smallest; width -= step) {
+    g.lineWidth = width;
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** Project only the foreground-facing walls down into water. All strokes
+ * are clipped to its exact grid contour; drawing never changes collision. */
+function ribbon(g: CanvasRenderingContext2D, shape: GridShape, top: number, bottom: number, color: string): void {
+  g.beginPath();
+  for (const ring of shape.rings) {
+    for (const [i, a] of ring.entries()) {
+      const b = ring[(i + 1) % ring.length]!;
+      if (b.x - a.x < 0.05) continue;
+      g.moveTo(a.x, a.y + top);
+      g.lineTo(b.x, b.y + top);
+      g.lineTo(b.x, b.y + bottom);
+      g.lineTo(a.x, a.y + bottom);
+      g.closePath();
+    }
+  }
+  g.fillStyle = color;
+  g.fill();
 }
 
 /** Four connection bits: north/east/south/west. Adjacent arms meet flush. */

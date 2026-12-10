@@ -150,8 +150,9 @@ export class Surf {
       const p = quiet ? 0.47 + phase * 0.34 : (phase + t / (24 * period)) % 1;
       const alpha = Math.sin(p * Math.PI) ** 1.5;
       const distance = 13 + 54 * (1 - p);
+      const crestAlpha = this.gridContains ? 0.46 : 0.81;
       this.crest(edge, along, length, distance + 12, 1.5, 0.24 * alpha);
-      this.crest(edge, along, length * (0.79 + p * 0.29), distance, 2.5, 0.81 * alpha);
+      this.crest(edge, along, length * (0.79 + p * 0.29), distance, this.gridContains ? 1.8 : 2.5, crestAlpha * alpha);
     }
   }
 
