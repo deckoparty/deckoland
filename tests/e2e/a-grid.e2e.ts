@@ -60,6 +60,9 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     await page.mouse.up();
   };
   await page.keyboard.press('3');
+  await expect(page.locator('#drawer')).toBeHidden();
+  await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#islandBagButton').click();
   await expect(page.locator('#bagSlots [data-bag-cell]')).toHaveCount(20);
   await expect(page.locator('#bagSlots [data-quick-row][data-empty]')).toHaveCount(5);
   await expect(stash('path')).toHaveCount(0);
@@ -109,7 +112,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await expect(page.locator('[data-buy="rod"]')).toBeDisabled();
   await page.click('#closeModal');
   await navigate('home');
-  await page.keyboard.press('3');
+  await page.locator('#islandBagButton').click();
   await drag('path', 2);
   await page.click('#closeModal');
   await page.keyboard.press('3');
@@ -184,7 +187,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   expect(await page.evaluate(() => JSON.stringify(window.deckoTest.get().map))).toBe(original);
   await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-label', '슬롯 3: 흙길');
   expect(await page.evaluate(() => window.deckoTest.get().pocket.rods)).toBe(1);
-  await page.keyboard.press('2');
+  await page.locator('#islandBagButton').click();
   await drag('rod', 1);
   await expect(cell(1).locator('.quick-art')).toHaveAttribute('data-item', 'rod');
   // A keyboard-accessible two-step move also swaps two occupied squares.
@@ -198,6 +201,10 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.keyboard.press('5');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('rod');
   await expect(page.locator('[data-quick-slot="4"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-quick-slot="0"]').click();
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('hand');
+  await expect(page.locator('#drawer')).toBeHidden();
+  await expect(page.locator('[data-quick-slot="0"]')).toHaveAttribute('aria-pressed', 'true');
   for (const p of patches!) expect(await page.evaluate((q) => window.deckoTest.groundAt(q), p)).toBe('path');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe('{"unchanged":true}');
   expect(errors).toEqual([]);

@@ -81,3 +81,18 @@ test('the bag shows its actual item art and roof changes update the house previe
   expect(await signature('#housePreview')).not.toEqual(before);
   await page.screenshot({ path: info.outputPath('wardrobe.png'), animations: 'disabled' });
 });
+
+test('the picker offers a new shared village after the first one is saved @smoke', async ({ page }) => {
+  await page.goto('/?test&intro');
+  for (const title of ['버드나무 마을', '노을 마을']) {
+    await page.locator('#arrival-new').click();
+    await page.locator('#world-name').fill(title);
+    await page.locator('#arrival-name').fill('점박이');
+    await page.locator('#world-submit').click();
+    await expect(page.locator('#arrival')).toBeHidden();
+    await page.getByRole('button', { name: '메뉴', exact: true }).click();
+    await page.getByRole('button', { name: '월드 나가기', exact: true }).click();
+    await expect(page.getByRole('button', { name: `${title} 내가 만든 월드` })).toBeVisible();
+  }
+  await expect(page.locator('#worlds-shared .world-row')).toHaveCount(2);
+});

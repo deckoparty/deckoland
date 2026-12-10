@@ -103,10 +103,6 @@ export class WorldLibrary {
     return entry?.mode === 'shared' ? entry : undefined;
   }
 
-  hasOwnVillage(): boolean {
-    return this.entries().some((entry) => entry.mode === 'solo' || entry.founder === true);
-  }
-
   rememberIdentity(identity: Identity): void {
     this.identity = identity;
     storeObject(IDENTITY_KEY, identity);

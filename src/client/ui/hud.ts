@@ -308,7 +308,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (cell.button.getAttribute('aria-label') !== aria) cell.button.setAttribute('aria-label', aria);
     cell.button.setAttribute(
       'aria-pressed',
-      String(outside ? i === activeSlot && !!itemTool(item) && item === game.tool : i === moving),
+      String(outside ? i === activeSlot && (item ? itemTool(item) === game.tool : game.tool === 'hand') : i === moving),
     );
     cell.button.toggleAttribute('data-empty', !item);
     if (cell.count.textContent !== (count > 1 ? String(count) : ''))
@@ -340,8 +340,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     readSlots();
     const tool = itemTool(slots[index]);
     if (!tool || !game.canEquip(tool)) {
-      openPanel('bag');
-      bagCells[index]?.button.focus();
+      activeSlot = slots[index] ? -1 : index;
+      equip('hand');
       return;
     }
     if (activeSlot === index && game.tool === tool) {
