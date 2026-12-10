@@ -7,6 +7,7 @@ import { type Shrub, shrubContact } from '../../shared/scenery';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
+import { CAMERA_SEA_MARGIN } from './camera';
 
 const TILE = 192;
 const GROUND = -9999;
@@ -121,12 +122,10 @@ function lineRiver(g: CanvasRenderingContext2D, vertices: readonly Point[], { x:
 function water(g: CanvasRenderingContext2D, box: Rect, terrain: Terrain) {
   const { x: riverLeft, y: top, w, h } = box;
   g.translate(0, -top);
+  polygonPath(g, terrain.shore, riverLeft);
+  g.clip();
   if (terrain === legacyTerrain) lineRiver(g, terrain.river, box);
-  else {
-    polygonPath(g, terrain.shore, riverLeft);
-    g.clip();
-    polygonPath(g, terrain.river, riverLeft);
-  }
+  else polygonPath(g, terrain.river, riverLeft);
   g.lineJoin = 'round';
   g.lineWidth = 20;
   g.strokeStyle = '#81906492';
@@ -381,7 +380,11 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
   // A few subdued sea ripples, drawn before the sandy shore and continuous tile surface.
   g.lineWidth = 1.3;
   g.strokeStyle = '#bfd4cf81';
-  for (let i = 0; i < 560; i++) {
+  for (
+    let i = 0, count = Math.round((560 * box.w * box.h) / (villageMap.bounds.w * villageMap.bounds.h));
+    i < count;
+    i++
+  ) {
     const x = box.x + random(i * 7 + 25) * box.w;
     const y = box.y + random(i * 7 + 35) * box.h;
     g.beginPath();
@@ -444,7 +447,9 @@ export class Landscape {
   ) {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
-    this.add('island-floor', { x, y, w, h }, GROUND, (g) => islandFloor(g, { x, y, w, h }, this.floor, terrain), 1);
+    const margin = CAMERA_SEA_MARGIN;
+    const coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
+    this.add('island-floor', coast, GROUND, (g) => islandFloor(g, coast, this.floor, terrain), 1);
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();
     const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);

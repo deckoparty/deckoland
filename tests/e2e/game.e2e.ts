@@ -104,6 +104,62 @@ test('solo loop: walk, focus and restyle with real input', async ({ page }, test
   await expect(page.locator('#stage')).not.toHaveClass(/in-focus/);
 });
 
+test('the camera pans past the map edge over painted sea and follows the walk back', async ({ page }, testInfo) => {
+  await boot(page, '/?test');
+  await clearDay(page);
+  await page.click('#mapButton');
+  await page.getByRole('button', { name: '남쪽 해안' }).click();
+  await page.waitForFunction(
+    () => {
+      const { p, route } = window.deckoTest.get();
+      return p.y > 1180 && route === 0;
+    },
+    null,
+    { timeout: 15_000 },
+  );
+  const near = await page.evaluate(() => window.deckoTest.get().cam!.y);
+  await page.keyboard.down('ArrowDown');
+  try {
+    await page.waitForFunction(() => window.deckoTest.get().p.y > 1290, null, { timeout: 5000 });
+  } finally {
+    await page.keyboard.up('ArrowDown');
+  }
+  const shore = await page.evaluate(() => {
+    const { cam, scale, p } = window.deckoTest.get();
+    const { y, h } = window.deckoTest.bounds;
+    const canvas = document.querySelector<HTMLCanvasElement>('#field canvas')!;
+    const pixel = canvas.getContext('2d')!.getImageData(Math.floor(canvas.width * 0.52), canvas.height - 4, 1, 1).data;
+    return {
+      cameraY: cam!.y,
+      seaBelowMap: cam!.y + canvas.clientHeight / scale - (y + h),
+      playerScreenY: ((p.y - cam!.y) * scale) / canvas.clientHeight,
+      seaColored: pixel[2]! > pixel[0]! && pixel[3] === 255,
+    };
+  });
+  expect(shore.cameraY).toBeGreaterThan(near + 12);
+  expect(shore.seaBelowMap).toBeGreaterThan(35);
+  expect(shore.playerScreenY).toBeLessThan(0.82);
+  expect(shore.seaColored).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('south-coast.png') });
+
+  await page.keyboard.down('ArrowUp');
+  try {
+    await page.waitForFunction(() => window.deckoTest.get().p.y < 1170, null, { timeout: 5000 });
+  } finally {
+    await page.keyboard.up('ArrowUp');
+  }
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().cam!.y)).toBeLessThan(shore.cameraY - 20);
+  await tapWorld(page, 510, 1235);
+  await page.waitForFunction(
+    () => {
+      const { p, route } = window.deckoTest.get();
+      return route === 0 && Math.hypot(p.x - 510, p.y - 1235) < 12;
+    },
+    null,
+    { timeout: 5000 },
+  );
+});
+
 test('idle solo Decko wakes on input and cancels its automatic walk home', async ({ page }, testInfo) => {
   await page.clock.install();
   await boot(page, '/?test');
