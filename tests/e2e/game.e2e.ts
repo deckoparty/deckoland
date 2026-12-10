@@ -837,6 +837,70 @@ test('trees, seats and picnic mats are editable world objects', async ({ page },
   await item(bench.x, bench.y).toBeNull();
 });
 
+test('the west beach is walkable, editable and has surf that respects reduced motion', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, '/?test');
+  await clearDay(page);
+  await page.keyboard.press('n');
+  await page.getByRole('button', { name: '서쪽 모래톱' }).click();
+  expect((await page.evaluate(() => window.deckoTest.get().p)).x).toBeGreaterThan(-1000);
+  await page.waitForFunction(
+    () => {
+      const { p, route } = window.deckoTest.get();
+      return p.x < -1535 && route === 0;
+    },
+    null,
+    { timeout: 19_000 },
+  );
+  await expect(page.locator('#where')).toHaveText('서쪽 모래톱');
+
+  // Read the actual world canvas, excluding the weather/HUD, over a run of rendered frames.
+  const surfFrames = () =>
+    page.evaluate(async () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#field canvas')!;
+      const ctx = canvas.getContext('2d')!;
+      const frames = new Set<number>();
+      for (let i = 0; i < 20; i++) {
+        await new Promise(requestAnimationFrame);
+        const { cam, scale } = window.deckoTest.get();
+        const d = (scale * canvas.width) / canvas.clientWidth;
+        const pixels = ctx.getImageData(
+          Math.round((-1845 - cam!.x) * d),
+          Math.round((760 - cam!.y) * d),
+          Math.round(115 * d),
+          Math.round(188 * d),
+        ).data;
+        let hash = 0;
+        for (let j = 0; j < pixels.length; j += 4) hash = (Math.imul(hash, 31) + pixels[j]!) | 0;
+        frames.add(hash);
+      }
+      return frames.size;
+    });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(surfFrames).toBe(1);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(surfFrames).toBeGreaterThan(1);
+
+  for (const [kind, bag, count, p] of [
+    ['flowers', 'bagFlowers', 6, { x: -1584, y: 918 }],
+    ['fence', 'bagFences', 12, { x: -1584, y: 954 }],
+    ['lantern', 'bagLanterns', 4, { x: -1540, y: 954 }],
+  ] as const) {
+    await page.keyboard.press('q');
+    await expect(page.locator(`#${bag}`)).toHaveText(String(count));
+    await page.locator(`[data-tool="${kind}"]`).click();
+    await expect(page.locator('#field canvas')).toBeFocused();
+    await tapWorld(page, p.x, p.y);
+    await expect.poll(() => page.evaluate((p) => window.deckoTest.objectAt(p), p)).toBe(kind);
+  }
+  await page.screenshot({ path: testInfo.outputPath('west-coast-garden.png') });
+  await page.reload();
+  await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
+  expect(await page.evaluate(() => window.deckoTest.objectAt({ x: -1540, y: 954 }))).toBe('lantern');
+  await page.keyboard.press('q');
+  await expect(page.locator('#bagLanterns')).toHaveText('3');
+});
+
 test('single-file build runs offline and refuses to join a space @smoke', async ({ page }, testInfo) => {
   const file = pathToFileURL(path.resolve('덱코랜드 - 플레이.html')).href;
   await boot(page, `${file}?test&intro`);

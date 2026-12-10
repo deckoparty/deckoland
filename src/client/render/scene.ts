@@ -627,6 +627,7 @@ export class VillageScene extends Phaser.Scene {
       this.spring = clamp(this.spring + this.springSpeed * dt, -0.19, 0.32);
       this.pull += (bend - this.pull) * Math.min(1, dt * 14);
     }
+    this.landscape.tide(game.t, { ...this.cam, w: this.vw / this.zoom, h: this.vh / this.zoom }, quiet);
     this.landscape.rustle(
       [
         game.p,

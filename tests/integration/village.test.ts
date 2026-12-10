@@ -11,6 +11,7 @@ import { MAX_PLAYERS } from '../../src/shared/content';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
 import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
+import type { Pocket } from '../../src/shared/pocket';
 import { HOME_SPOTS } from '../../src/shared/village';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -110,7 +111,7 @@ interface Welcome extends Inbox {
     kind: string;
     color: string;
     fish: number;
-    pocket: { benches: number };
+    pocket: Pocket;
     coins: number;
     focusStarted: number;
     autoWorking?: boolean;
@@ -305,6 +306,35 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(placedBench.ok).toBe(true);
   expect(placedBench.self.pocket.benches).toBe(A.self.pocket.benches - 1);
 
+  const coast = { x: -1584, y: 918 };
+  const lanternCell = cellAt(coast);
+  const lantern = { op: 'place-lantern', index: lanternCell };
+  expect((await a.action('distant-lantern', 'tend', lantern)).ok).toBe(false);
+  a.move(coast.x + 38, coast.y);
+  b.move(coast.x, coast.y);
+  await a.get<{ id: string; x: number; y: number }>(
+    'presence',
+    (p) => p.id === B.id && p.x === coast.x && p.y === coast.y,
+  );
+  expect((await a.action('occupied-lantern', 'tend', lantern)).ok).toBe(false);
+  b.move(coast.x, coast.y + 37);
+  await a.get<{ id: string; x: number; y: number }>(
+    'presence',
+    (p) => p.id === B.id && p.x === coast.x && p.y === coast.y + 37,
+  );
+  const placed = await a.action('coast-lantern', 'tend', lantern);
+  expect(placed.ok).toBe(true);
+  expect(placed.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
+  const visible = await b.get<{ world: Welcome['world'] }>(
+    'world',
+    (m) => m.world.ground.objects[lanternCell]?.kind === 'lantern',
+  );
+  expect(visible.world.ground.objects[lanternCell]!.kind).toBe('lantern');
+  const duplicate = await b.action('duplicate-lantern', 'tend', lantern);
+  expect(duplicate.ok).toBe(false);
+  expect(duplicate.self.pocket.lanterns).toBe(B.self.pocket.lanterns);
+  expect(O.world.ground.objects[lanternCell]).toBeUndefined();
+
   // Styling is public and shows up on the home exterior.
   expect(
     (
@@ -373,6 +403,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.self.fish).toBe(1);
   expect(R.self.pocket.benches).toBe(A.self.pocket.benches - 1);
   expect(R.world.ground.objects[benchCell]?.kind).toBe('bench');
+  expect(R.world.ground.objects[lanternCell]?.kind).toBe('lantern');
+  expect(R.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
   expect(R.self.coins >= 10).toBe(true);
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');

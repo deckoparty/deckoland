@@ -7,6 +7,7 @@ import { type Shrub, shrubContact } from '../../shared/scenery';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
+import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
 
 const TILE = 192;
 const GROUND = -9999;
@@ -23,11 +24,6 @@ const ROOFS = {
 type Roof = keyof typeof ROOFS;
 const roofing = (slot: number) => (['original', 'mint', 'coral', 'blue', 'blue'] as const)[slot] ?? 'original';
 const roofKey = (roof: Roof) => `home-${roof}`;
-
-function random(seed: number): number {
-  const n = Math.sin(seed * 78.233 + 3.17) * 42523.71;
-  return n - Math.floor(n);
-}
 
 function turfNoise(x: number, y: number, div: number, seed: number): number {
   const u = (x * div) / TILE;
@@ -135,15 +131,18 @@ function water(g: CanvasRenderingContext2D, box: Rect, terrain: Terrain) {
   g.strokeStyle = '#999171';
   g.stroke();
   const stream = g.createLinearGradient(w * 0.25, top, w * 0.62, top + h);
-  stream.addColorStop(0, '#78a4a8');
-  stream.addColorStop(0.5, '#8bb1ac');
-  stream.addColorStop(1, '#76a5a3');
+  stream.addColorStop(0, '#77a3aa');
+  stream.addColorStop(0.5, '#89b3b1');
+  stream.addColorStop(1, '#78a9ac');
   g.fillStyle = stream;
   g.fill();
   g.save();
   g.clip();
-  g.lineWidth = 8;
-  g.strokeStyle = '#557a7552';
+  g.lineWidth = 24;
+  g.strokeStyle = '#a4c5ad73';
+  g.stroke();
+  g.lineWidth = 5;
+  g.strokeStyle = '#d0d5b765';
   g.stroke();
   g.lineWidth = 1.3;
   g.lineCap = 'round';
@@ -374,40 +373,68 @@ function foliage(g: CanvasRenderingContext2D, w: number, h: number, tree: boolea
   }
 }
 
+function pine(g: CanvasRenderingContext2D, w: number, h: number): void {
+  g.save();
+  g.scale(w / 100, h / 130);
+  softContact(g, 55, 111, 42, 11, '62');
+  poly(g, '#867457', [
+    [43, 109],
+    [47, 70],
+    [55, 70],
+    [57, 109],
+    [51, 112],
+  ]);
+  for (const [top, bottom, radius] of [
+    [39, 100, 41],
+    [24, 81, 32],
+    [9, 60, 22],
+  ] as const) {
+    const green = g.createLinearGradient(16, top + 9, 75, bottom);
+    green.addColorStop(0, '#8c9f6d');
+    green.addColorStop(0.6, '#67845b');
+    green.addColorStop(1, '#46634f');
+    g.fillStyle = green;
+    g.beginPath();
+    g.moveTo(49, top);
+    g.bezierCurveTo(48 - radius * 0.38, bottom - 24, 49 - radius, bottom - 15, 50 - radius, bottom - 6);
+    g.quadraticCurveTo(40, bottom + 6, 51, bottom - 1);
+    g.quadraticCurveTo(57, bottom + 6, 50 + radius, bottom - 9);
+    g.bezierCurveTo(49 + radius * 0.78, bottom - 18, 50 + radius * 0.28, bottom - 34, 49, top);
+    g.fill();
+  }
+  g.restore();
+}
+
 function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasElement, { shore, pond }: Terrain): void {
   g.translate(-box.x, -box.y);
-  g.fillStyle = '#80a6ac';
-  g.fillRect(box.x, box.y, box.w, box.h);
-  // A few subdued sea ripples, drawn before the sandy shore and continuous tile surface.
-  g.lineWidth = 1.3;
-  g.strokeStyle = '#bfd4cf81';
-  for (let i = 0; i < 560; i++) {
-    const x = box.x + random(i * 7 + 25) * box.w;
-    const y = box.y + random(i * 7 + 35) * box.h;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + 4 + random(i + 92) * 16, y - 1);
-    g.stroke();
-  }
+  seaFloor(g, box);
   polygonPath(g, shore);
   g.lineJoin = 'round';
-  g.lineWidth = 31;
-  g.strokeStyle = '#aabcb0';
-  g.stroke();
+  // Several translucent, round strokes fade from offshore blue to the green of the shallows.
+  for (let width = 180; width >= 36; width -= 8) {
+    g.lineWidth = width;
+    g.strokeStyle = '#a4cdbd19';
+    g.stroke();
+  }
   g.lineWidth = 23;
-  g.strokeStyle = '#d8c8a3';
+  g.strokeStyle = '#cbbc94';
   g.stroke();
   g.fillStyle = g.createPattern(turf, 'repeat')!;
   g.fill();
   g.save();
   g.clip();
-  g.lineWidth = 66;
-  g.strokeStyle = '#d6c798';
-  g.stroke();
-  g.lineWidth = 53;
-  g.strokeStyle = '#e2d0a6';
-  g.stroke();
+  for (const [width, color] of [
+    [70, '#c5bd8c'],
+    [61, '#d9c89b'],
+    [49, '#e1cfa5'],
+    [16, '#d8c29b'],
+  ] as const) {
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  }
   g.restore();
+  shoreDetails(g, shore);
   ell(g, pond.x, pond.y, pond.rx + 8, pond.ry + 7, '#a3aa82');
   ell(g, pond.x, pond.y, pond.rx, pond.ry, '#81a8a8');
   ell(g, pond.x - 8, pond.y - 4, pond.rx - 20, pond.ry - 12, '#8aafb0');
@@ -431,6 +458,7 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
+  private readonly surf: Surf;
   private readonly drawn: Stamp[] = [];
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
@@ -445,6 +473,7 @@ export class Landscape {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
     this.add('island-floor', { x, y, w, h }, GROUND, (g) => islandFloor(g, { x, y, w, h }, this.floor, terrain), 1);
+    this.surf = new Surf(scene, terrain.shore, GROUND + 0.75);
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();
     const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -465,6 +494,8 @@ export class Landscape {
       [288, -257, 510, 236],
       [522, 1104, 510, 202],
       [-509, 1111, 420, 208],
+      [-1480, 833, 410, 275],
+      [-1475, 461, 296, 350],
     ] as const) {
       this.images.push(
         scene.add
@@ -491,7 +522,7 @@ export class Landscape {
         `birch-${i}`,
         { x: tx - w / 2, y: ty + r * 0.33 - h * 0.84, w: Math.round(w), h: Math.round(h) },
         ty + r * 0.5,
-        (g, sw, sh) => foliage(g, sw, sh, true, 29 + i * 2),
+        (g, sw, sh) => (ty < -85 && i % 3 !== 0 ? pine(g, sw, sh) : foliage(g, sw, sh, true, 29 + i * 2)),
       );
     }
     for (const [i, shrub] of terrain.shrubs.entries()) {
@@ -532,8 +563,13 @@ export class Landscape {
   }
 
   destroy(): void {
+    this.surf.destroy();
     for (const image of this.images) image.destroy();
     for (const key of this.textureKeys) this.scene.textures.remove(key);
+  }
+
+  tide(time: number, view: Rect, quiet: boolean): void {
+    this.surf.paint(time, view, quiet);
   }
 
   rustle(actors: Point[], dt: number, quiet: boolean): void {

@@ -147,13 +147,86 @@ function mat(g: CanvasRenderingContext2D): void {
   g.restore();
 }
 
+function flowers(g: CanvasRenderingContext2D): void {
+  shadow(g, 65, 103, 24, 7);
+  ellipse(g, 64, 102, 18, 6, '#957954');
+  ellipse(g, 64, 100, 17, 5, '#7f6a4d');
+  for (const [x, y, color] of [
+    [54, 87, '#f5ddb0'],
+    [70, 82, '#df947e'],
+    [75, 93, '#efb588'],
+    [61, 94, '#f9e8c5'],
+  ] as const) {
+    g.strokeStyle = '#4e6e46';
+    g.lineWidth = 1.9;
+    g.beginPath();
+    g.moveTo(x + 2, 101);
+    g.quadraticCurveTo(x, y + 8, x, y);
+    g.stroke();
+    ellipse(g, x - 2, y + 7, 3.2, 1.7, '#82934e');
+    ellipse(g, x + 3, y + 10, 3.3, 2, '#6d8a54');
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4;
+      ellipse(g, x + Math.cos(a) * 3, y + Math.sin(a) * 2.7, 2.5, 2.5, color);
+    }
+    ellipse(g, x, y, 1.9, 1.7, '#b88945');
+  }
+}
+
+function fence(g: CanvasRenderingContext2D): void {
+  shadow(g, 64, 104, 25, 6);
+  for (const y of [83, 93]) {
+    g.fillStyle = '#9c7350';
+    g.fillRect(42, y, 44, 5);
+    g.fillStyle = '#c9a079';
+    g.fillRect(42, y, 44, 1.6);
+  }
+  for (const x of [46, 68, 81]) {
+    shape(g, '#8a674b', [x - 3, 104], [x - 3, 80], [x, 76], [x + 4, 80], [x + 4, 103]);
+    shape(g, '#bf9971', [x - 3, 104], [x - 3, 80], [x, 76], [x + 1, 80], [x + 1, 104]);
+    ellipse(g, x, 88, 0.8, 0.8, '#785743');
+  }
+}
+
+function lantern(g: CanvasRenderingContext2D): void {
+  shadow(g, 64, 104, 15, 6);
+  ellipse(g, 64, 103, 8, 3, '#535c50');
+  g.fillStyle = '#525e53';
+  g.fillRect(62, 80, 4.5, 24);
+  g.fillStyle = '#899285';
+  g.fillRect(62, 84, 1.4, 17);
+  shape(g, '#41564c', [54, 67], [74, 67], [71, 84], [57, 84]);
+  const amber = g.createLinearGradient(0, 68, 0, 82);
+  amber.addColorStop(0, '#fae4b0');
+  amber.addColorStop(1, '#d29c55');
+  g.fillStyle = amber;
+  g.fillRect(57.5, 69, 5, 12);
+  g.fillRect(64.5, 69, 5, 12);
+  shape(g, '#607967', [52, 68], [55, 65], [64, 60], [72, 65], [76, 68]);
+  ellipse(g, 64, 60.5, 2.3, 2.2, '#557062');
+}
+
 export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
-  for (const name of ['apple', 'apple-bare', 'orange', 'orange-bare', 'sapling', 'bench', 'mat']) {
+  for (const name of [
+    'apple',
+    'apple-bare',
+    'orange',
+    'orange-bare',
+    'sapling',
+    'bench',
+    'mat',
+    'flowers',
+    'fence',
+    'lantern',
+  ]) {
     const t = textures.createCanvas(`grid-${name}`, W * 2, W * 2)!;
     const g = t.getContext();
     g.scale(2, 2);
     if (name === 'bench') bench(g);
     else if (name === 'mat') mat(g);
+    else if (name === 'flowers') flowers(g);
+    else if (name === 'fence') fence(g);
+    else if (name === 'lantern') lantern(g);
     else if (name === 'sapling') smallTree(g);
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();

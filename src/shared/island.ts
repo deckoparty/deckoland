@@ -34,12 +34,18 @@ export const BASE_SHORE: readonly Point[] = [
 export function extendWest(shore: readonly Point[]): Point[] {
   // Insert the coast extension outside the original editable grid. Keep the original adjoining vertices.
   return [
-    ...shore.slice(0, 22),
-    { x: -1452, y: 979 },
-    { x: -1530, y: 816 },
-    { x: -1546, y: 602 },
-    { x: -1575, y: 365 },
-    { x: -1512, y: 135 },
+    ...shore.slice(0, 21),
+    { x: -1300, y: 1075 },
+    { x: -1600, y: 1045 },
+    { x: -1727, y: 982 },
+    { x: -1760, y: 888 },
+    { x: -1739, y: 773 },
+    { x: -1651, y: 674 },
+    { x: -1642, y: 545 },
+    { x: -1730, y: 407 },
+    { x: -1738, y: 286 },
+    { x: -1669, y: 167 },
+    { x: -1500, y: 102 },
     ...shore.slice(26),
   ];
 }
@@ -120,7 +126,7 @@ export function surroundVillage(map: VillageMap): VillageMap {
     [1170, -504],
   ]);
   const { fount: _removedFountain, ...places } = map.places;
-  const x = -1626;
+  const x = -1890;
   const lots = WESTERN_LOTS.map((door, i) => westernLot(door, map.homes.length + i));
   return {
     ...map,
@@ -131,6 +137,7 @@ export function surroundVillage(map: VillageMap): VillageMap {
     river,
     places: {
       ...places,
+      west: { x: -1545, y: 920, label: '서쪽 모래톱' },
       north: { x: 410, y: -290, label: '북쪽 숲' },
       pond: { x: -300, y: -191, label: '숲 연못' },
       south: { x: 510, y: 1190, label: '남쪽 해안' },
