@@ -7,6 +7,7 @@ import { type Shrub, shrubContact } from '../../shared/scenery';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
+import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
 
 const TILE = 192;
@@ -117,12 +118,10 @@ function lineRiver(g: CanvasRenderingContext2D, vertices: readonly Point[], { x:
 function water(g: CanvasRenderingContext2D, box: Rect, terrain: Terrain) {
   const { x: riverLeft, y: top, w, h } = box;
   g.translate(0, -top);
+  polygonPath(g, terrain.shore, riverLeft);
+  g.clip();
   if (terrain === legacyTerrain) lineRiver(g, terrain.river, box);
-  else {
-    polygonPath(g, terrain.shore, riverLeft);
-    g.clip();
-    polygonPath(g, terrain.river, riverLeft);
-  }
+  else polygonPath(g, terrain.river, riverLeft);
   g.lineJoin = 'round';
   g.lineWidth = 20;
   g.strokeStyle = '#81906492';
@@ -472,7 +471,9 @@ export class Landscape {
   ) {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
-    this.add('island-floor', { x, y, w, h }, GROUND, (g) => islandFloor(g, { x, y, w, h }, this.floor, terrain), 1);
+    const margin = CAMERA_SEA_MARGIN;
+    const coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
+    this.add('island-floor', coast, GROUND, (g) => islandFloor(g, coast, this.floor, terrain), 1);
     this.surf = new Surf(scene, terrain.shore, GROUND + 0.75);
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();

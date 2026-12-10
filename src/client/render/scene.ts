@@ -6,6 +6,7 @@ import type { Game } from '../app';
 import type { Input } from '../ui/input';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
+import { VillageCamera } from './camera';
 import { GardenPainter } from './garden';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
 import type { PropsPainter } from './props';
@@ -41,7 +42,7 @@ export class VillageScene extends Phaser.Scene {
   private vh = 1;
   /** Current camera zoom: the base fit, pushed toward the home cutaway while focusing. */
   zoom = 1;
-  focusMix = 0;
+  private readonly cameraMotion: VillageCamera;
   private cam: Point = { x: 0, y: 0 };
   private images: Partial<Record<ImageKey, SourceImage>> = {};
   private actors = new Map<string, Actor>();
@@ -52,7 +53,7 @@ export class VillageScene extends Phaser.Scene {
   private starting = true;
   private travel: Point = { x: 0, y: 0 };
   private hover: { screen: Point; at: number } | null = null;
-  private snapView = false;
+  private snapView = true;
   private density = 1;
   private garden!: GardenPainter;
   private art!: ActorArt;
@@ -66,6 +67,11 @@ export class VillageScene extends Phaser.Scene {
   constructor(client: Client) {
     super({ key: 'village' });
     this.client = client;
+    this.cameraMotion = new VillageCamera(villageMap.bounds, client.game.p);
+  }
+
+  private get focusMix(): number {
+    return this.cameraMotion.focusMix;
   }
 
   get view() {
@@ -280,12 +286,13 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  private baseZoom(): number {
-    return Math.max(
-      this.vh / villageMap.height,
-      this.vw / villageMap.width,
-      Math.min(1.22, Math.max(0.77, this.vw / 1410)),
-    );
+  private frameCamera(room: { cx: number; cy: number }): void {
+    const { cam, scale } = this.cameraMotion.frame(this.vw, this.vh, { x: room.cx, y: room.cy });
+    this.cam = cam;
+    this.zoom = scale;
+    this.cameras.main
+      .setZoom(this.zoom * this.density)
+      .centerOn(cam.x + this.vw / (2 * scale), cam.y + this.vh / (2 * scale));
   }
 
   resize = (): void => {
@@ -294,9 +301,9 @@ export class VillageScene extends Phaser.Scene {
     if (stage.clientWidth === this.vw && stage.clientHeight === this.vh && density === this.density) return;
     this.vw = stage.clientWidth;
     this.vh = stage.clientHeight;
-    this.zoom = this.baseZoom();
     this.density = density;
     this.scale.resize(this.vw * density, this.vh * density);
+    this.frameCamera(villageMap.rooms[this.app.slot] ?? villageMap.rooms[0]!);
     const world = this.game.canvas.getContext('2d');
     if (world) world.imageSmoothingQuality = 'high';
     const overlay = document.getElementById('props') as HTMLCanvasElement;
@@ -503,7 +510,10 @@ export class VillageScene extends Phaser.Scene {
     let timer = 0;
     const toggle = () => {
       window.clearInterval(timer);
-      if (!document.hidden) return;
+      if (!document.hidden) {
+        this.snapView = true;
+        return;
+      }
       let last = performance.now();
       timer = window.setInterval(() => {
         const now = performance.now();
@@ -581,35 +591,11 @@ export class VillageScene extends Phaser.Scene {
       game.sound.beep(125, 0.04);
     }
 
-    // Camera: zoom into the home cutaway while focusing, otherwise follow the player.
     const quiet = this.quiet();
-    const ease = quiet ? 1 : Math.min(1, dt * 5.6);
     const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
-    const focusing = Number(game.indoors);
-    this.focusMix += (focusing - this.focusMix) * ease;
-    if (Math.abs(focusing - this.focusMix) < 0.002) this.focusMix = focusing;
-    const rest = this.baseZoom();
-    const close = Math.min(3.1, Math.max(rest * 1.65, Math.min(this.vw / (214 * 1.45), this.vh / (228 * 1.53))));
-    this.zoom = rest + (close - rest) * this.focusMix;
-    const centerX = game.p.x + (room.cx - game.p.x) * this.focusMix;
-    const centerY = game.p.y + (room.cy - game.p.y) * this.focusMix;
-    const { x: xMin, y: yMin } = villageMap.bounds;
-    const width = villageMap.width;
-    const bottom = yMin + villageMap.bounds.h;
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    const aimX = clamp(centerX - (this.vw / this.zoom) * 0.5, xMin, Math.max(xMin, width - this.vw / this.zoom));
-    const aimY = clamp(
-      centerY - (this.vh / this.zoom) * (0.57 - 0.08 * this.focusMix),
-      yMin,
-      Math.max(yMin, bottom - this.vh / this.zoom),
-    );
-    const follow = quiet || this.snapView ? 1 : Math.min(1, dt * 8);
+    this.cameraMotion.step(game.p, this.travel, dt, game.indoors, quiet || this.snapView);
     this.snapView = false;
-    this.cam.x += (aimX - this.cam.x) * follow;
-    this.cam.y += (aimY - this.cam.y) * follow;
-    this.cam.x = clamp(this.cam.x, xMin, Math.max(xMin, width - this.vw / this.zoom));
-    this.cam.y = clamp(this.cam.y, yMin, Math.max(yMin, bottom - this.vh / this.zoom));
-    if (this.vw / this.zoom > width - xMin) this.cam.x = (width + xMin - this.vw / this.zoom) / 2;
+    this.frameCamera(room);
     game.publish();
 
     const sky = this.client.atmosphere.tick(ms, {
@@ -617,6 +603,7 @@ export class VillageScene extends Phaser.Scene {
       weather: game.state.weather,
       reducedMotion: quiet,
     });
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;
     const bend = this.grab ? clamp(this.grab.dx / 200, -0.19, 0.19) : 0;
     if (quiet) {
@@ -669,10 +656,6 @@ export class VillageScene extends Phaser.Scene {
 
   private paint(dt: number): void {
     const game = this.app;
-    this.cameras.main
-      .setZoom(this.zoom * this.density)
-      .centerOn(this.cam.x + this.vw / (2 * this.zoom), this.cam.y + this.vh / (2 * this.zoom));
-
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
     for (const [i, layers] of this.roomLayers.entries()) {
       const visible = roomAlpha > 0 && i === game.slot;
