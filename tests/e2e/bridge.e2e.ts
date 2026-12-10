@@ -5,6 +5,12 @@ const view = { width: 1280, height: 800 };
 
 async function walk(page: Page, goal: Point, click = false): Promise<void> {
   if (click) {
+    // The camera eases into its centered point, especially in the second page.
+    // Click against the settled world projection, not an in-flight view.
+    await page.waitForFunction(() => {
+      const { p, cam, scale } = window.deckoTest.get();
+      return cam !== null && Math.abs((p.x - cam.x) * scale - innerWidth / 2) < 1.5;
+    });
     const p = await page.evaluate(({ x, y }) => {
       const { cam, scale } = window.deckoTest.get();
       return { x: (x - cam!.x) * scale, y: (y - cam!.y) * scale };
