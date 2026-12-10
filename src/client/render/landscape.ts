@@ -8,6 +8,8 @@ import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintGridIsland } from './a-grid-art';
+import { paintAPalm } from './a-palm';
+import { paintATree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
@@ -620,7 +622,23 @@ export class Landscape {
       g.fill();
     });
 
-    for (const [i, { x: tx, y: ty, r }] of terrain.roots.entries()) {
+    for (const [i, { x: tx, y: ty, r, kind }] of terrain.roots.entries()) {
+      if (grid) {
+        const portrait = kind === 'palm' ? 'palm' : ty < -85 && i % 3 !== 0 ? 'pine' : 'meadow';
+        const w = portrait === 'palm' ? Math.max(110, r * 3.9) : r * 4.05;
+        const h = portrait === 'palm' ? Math.max(142, r * 4.8) : r * (portrait === 'pine' ? 5.05 : 4.5);
+        const foot = portrait === 'palm' ? 0.85 : 0.84;
+        this.add(
+          `a-${portrait}-${i}`,
+          { x: tx - w / 2, y: ty - h * foot, w: Math.round(w), h: Math.round(h) },
+          ty + r * 0.19,
+          (g, sw, sh) =>
+            portrait === 'palm'
+              ? paintAPalm(g, sw, sh, 31 + i * 91)
+              : paintATree(g, sw, sh, portrait, 29 + i * 37, false, foot),
+        );
+        continue;
+      }
       const w = r * 3.6;
       const h = r * 4.3;
       this.add(

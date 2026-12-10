@@ -16,7 +16,7 @@ import {
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
-import { buildGridArt, STAMP_FOOT } from './world-art';
+import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 
 /** The paths and beds are ground; foliage itself is sorted along the same foot-Y axis as Decko. */
 export class GardenPainter {
@@ -73,6 +73,7 @@ export class GardenPainter {
     this.previous = state;
     this.nextAt = Infinity;
     this.ground.clear();
+    if (newTiles) buildATreeArt(this.scene.textures);
     for (const p of this.plants) p.destroy();
     this.plants = [];
     const ids = new Set([...WEEDS, ...Object.keys(state.cells).map(Number)]);
@@ -105,7 +106,7 @@ export class GardenPainter {
       const key = treeObject(obj) ? (!mature ? 'sapling' : ready ? obj.kind : `${obj.kind}-bare`) : obj.kind;
       this.plants.push(
         this.scene.add
-          .image(x, y, `grid-${key}`)
+          .image(x, y, `${newTiles && treeObject(obj) && mature ? 'a-' : ''}grid-${key}`)
           .setOrigin(0.5, STAMP_FOOT)
           .setDisplaySize(128, 128)
           .setDepth(obj.kind === 'mat' ? -9988 : y + 0.2),

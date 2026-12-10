@@ -47,6 +47,28 @@ describe('A grid terrain', () => {
     expect(walking.isWater(HARBOR.x, HARBOR.y)).toBe(false);
   });
 
+  test('new preview palms keep entrances open without adding blockers to old recipes', () => {
+    const seed = '3'.repeat(32);
+    const plain = loadLayout({ seed, version: 2 });
+    const newPreview = newMapRecipe(2);
+    expect(newPreview).toMatchObject({ version: 2, grove: 'coastal-palms' });
+    const grown = loadLayout({ seed, version: 2, grove: 'coastal-palms' }, plain);
+    const natural = plain.terrain.roots;
+    expect(grown).not.toBe(plain);
+    expect(grown.terrain.roots.slice(0, natural.length)).toEqual([...natural]);
+    const additions = grown.terrain.roots.slice(natural.length);
+    expect(additions.some((p) => p.x < -1400)).toBe(true);
+    expect(additions.some((p) => p.y > 1120 && p.x > 0)).toBe(true);
+    for (const p of additions) {
+      expect(p.kind).toBe('palm');
+      expect(grown.terrain.grid!.beach.contains(p.x, p.y)).toBe(true);
+      expect(plain.walking.clear(p.x, p.y)).toBe(true);
+      expect(grown.walking.clear(p.x, p.y)).toBe(false);
+    }
+    expect(grown.walking.clear(HARBOR.x, HARBOR.y)).toBe(true);
+    expect(grown.walking.clear(grown.terrain.places.south!.x, grown.terrain.places.south!.y)).toBe(true);
+  });
+
   test('launch anchors stay dry, bridge spans water, and a true walk routes over the crossing', () => {
     for (const prefix of ['0', '3', 'a', 'f']) {
       const seed = prefix.repeat(32);

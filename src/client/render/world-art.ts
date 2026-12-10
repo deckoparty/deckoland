@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { paintATree } from './a-trees';
 
 // Painted-looking vector stamps: all art is drawn on a supersampled alpha canvas and keyed to a grid foot point.
 const W = 128;
@@ -270,5 +271,16 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     else if (name === 'sapling') smallTree(g);
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();
+  }
+}
+
+export function buildATreeArt(textures: Phaser.Textures.TextureManager): void {
+  if (textures.exists('a-grid-apple')) return;
+  for (const kind of ['apple', 'orange'] as const) {
+    for (const ready of [true, false]) {
+      const tile = textures.createCanvas(`a-grid-${kind}${ready ? '' : '-bare'}`, W * 2, W * 2)!;
+      paintATree(tile.getContext(), W * 2, W * 2, kind, kind === 'apple' ? 971 : 1673, ready);
+      tile.refresh();
+    }
   }
 }
