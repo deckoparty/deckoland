@@ -594,6 +594,17 @@ export class Game {
     return true;
   }
 
+  /** Selecting the shop walks to its real door before opening the counter. */
+  visitShop(): void {
+    if (this.indoors || this.modal || this.arriving || this.friendChat) return;
+    const door = this.places.shop!;
+    const open = () => {
+      if (this.distanceTo(door) < 65) this.shopAction?.();
+    };
+    if (this.distanceTo(door) <= 32) open();
+    else this.go(door, open);
+  }
+
   private distanceTo(q: Point): number {
     return Math.hypot(this.p.x - q.x, this.p.y - q.y);
   }

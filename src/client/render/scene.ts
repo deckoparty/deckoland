@@ -263,6 +263,7 @@ export class VillageScene extends Phaser.Scene {
       else game.go(HARBOR, () => game.harborAction?.());
       return;
     }
+    if (this.landscape.shopHit(g)) return void game.visitShop();
     if (game.tapMailbox(g) || game.tapLand(g)) return;
     for (const [i, h] of villageMap.homes.entries()) {
       if (i !== game.slot && Math.hypot(h.door.x - g.x, h.door.y - g.y) < 27) {

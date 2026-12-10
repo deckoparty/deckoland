@@ -475,6 +475,7 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
+  private readonly shopBox: Rect;
   private readonly surf: Surf;
   private readonly current: AWaterMotion | null;
   private readonly houses: Phaser.GameObjects.Image[] = [];
@@ -700,6 +701,7 @@ export class Landscape {
           h: 162,
         }
       : { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 };
+    this.shopBox = shop;
     const shopDoor = (villageMap.places.shop!.x - shop.x) / shop.w;
     if (grid) this.add('village-shop-shadow', shop, -9987, paintAHouseShadow);
     this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
@@ -739,6 +741,18 @@ export class Landscape {
       this.houses[slot] = image;
       this.images.push(image);
     }
+  }
+
+  /** The painted building and its entrance, not the empty grass around its shadow. */
+  shopHit(point: Point): boolean {
+    const door = villageMap.places.shop!;
+    if (Math.abs(point.x - door.x) < 25 && Math.abs(point.y - door.y) < 27) return true;
+    const { x, y, w, h } = this.shopBox;
+    const nx = (point.x - x) / w;
+    const ny = (point.y - y) / h;
+    // Shrink the top of the hit region with the sides of the pitched roof.
+    const inset = ny < 0.47 ? 0.06 + ((0.47 - ny) / 0.32) * 0.18 : 0.12;
+    return ny >= 0.15 && ny <= 0.91 && nx >= inset && nx <= 1 - inset;
   }
 
   destroy(): void {
