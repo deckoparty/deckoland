@@ -1,6 +1,7 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 import { INVITE_PATTERN } from '../shared/content';
 import { HARBOR } from '../shared/island';
+import type { MailResponse } from '../shared/mail';
 import { mapRecipeSchema } from '../shared/map-recipe';
 import type { ChatEntry, PasskeyMode, Presence, SelfState } from '../shared/protocol';
 import type { Point } from '../shared/village';
@@ -15,6 +16,7 @@ export interface NetHooks {
   /** Repaints the chat log after room history changes. */
   drawLog(): void;
   closePanel(): void;
+  mail?(response: MailResponse): void;
   connectFailed?(message: string): void;
   profileChanged?(message: string, ok: boolean): void;
   passkeyStatus?(message: string, pending: boolean): void;
@@ -227,6 +229,8 @@ export function connect(
       hooks.closePanel();
       if (!resuming)
         game.notice(persisted ? `${game.worldTitle}에 들어왔어.` : '이 브라우저에 주민 정보를 저장하지 못했어.');
+    } else if (type === 'mail-unread' || type === 'mail-inbox' || type === 'mail-result') {
+      hooks.mail?.(m as unknown as MailResponse);
     } else if (type === 'world') game.world((m.world ?? m) as never);
     else if (type === 'state') {
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
@@ -320,6 +324,7 @@ export function leaveWorld(game: Game): void {
   game.clockSkew = 0;
   game.peers.clear();
   game.roomMessages = [];
+  game.unreadLetters = 0;
   game.queued = 0;
   game.actionPending.clear();
   game.activeRoom = '';

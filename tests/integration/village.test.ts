@@ -10,9 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS } from '../../src/shared/content';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
+import { houseMailbox, type Letter } from '../../src/shared/mail';
 import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
 import type { Pocket } from '../../src/shared/pocket';
-import { HOME_SPOTS } from '../../src/shared/village';
+import { HOME_SPOTS, villageMap } from '../../src/shared/village';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const tmp = await mkdtemp(path.join(tmpdir(), 'decko-wrangler-'));
@@ -574,4 +575,54 @@ test('idle presence and automatic work are live-only; entering requires the play
 afterAll(async () => {
   await stop();
   await rm(tmp, { recursive: true, force: true });
+});
+
+test('house mail is private, idempotent, and survives an offline recipient and restart', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const sender = connect(room, '편지 쓰는 덱코', null, undefined, true);
+  const a = await sender.get<Welcome>('welcome');
+  const receiver = connect(room, '받는 덱코', null);
+  const b = await receiver.get<Welcome>('welcome');
+  const observer = connect(room, '지나가는 덱코', null);
+  await observer.get<Welcome>('welcome');
+  const box = (s: number) => houseMailbox(villageMap.homes[s]!.door);
+  const text = '내일 다리 앞에서 만나!';
+  const delivery = { type: 'mail-send', id: 'letter-1', slot: b.slot, text };
+  const result = (client: ReturnType<typeof connect>, id: string) =>
+    client.get<{ id: string; ok: boolean }>('mail-result', (m) => m.id === id);
+
+  const left = closed(receiver.ws);
+  receiver.ws.close();
+  await left;
+  await sender.get('leave', (m) => m.id === b.id);
+  sender.move(box(a.slot).x, box(a.slot).y);
+  sender.send({ ...delivery, id: 'too-far' });
+  expect((await result(sender, 'too-far')).ok).toBe(false);
+  sender.move(box(b.slot).x, box(b.slot).y);
+  sender.send(delivery);
+  expect((await result(sender, delivery.id)).ok).toBe(true);
+  sender.send(delivery);
+  expect((await result(sender, delivery.id)).ok).toBe(true);
+  observer.move(box(b.slot).x, box(b.slot).y);
+  observer.send({ type: 'mail-open', id: 'wrong-box', slot: b.slot });
+  expect((await result(observer, 'wrong-box')).ok).toBe(false);
+  expect(JSON.stringify(observer.inbox)).not.toContain(text);
+  expect(JSON.stringify(sender.inbox)).not.toContain(text);
+  if (!supplied) {
+    await stop();
+    await start();
+  }
+  const restored = connect(room, '받는 덱코', b.token);
+  await restored.get('welcome');
+  expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(1);
+  restored.move(box(b.slot).x, box(b.slot).y);
+  restored.send({ type: 'mail-open', id: 'read-mine' });
+  const inbox = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-mine');
+  expect(inbox.letters).toHaveLength(1);
+  expect(inbox.letters[0]).toMatchObject({ sender: '편지 쓰는 덱코', text, unread: true });
+  expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(0);
+  restored.send({ type: 'mail-open', id: 'read-again' });
+  const reread = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-again');
+  expect(reread.letters[0]?.unread).toBe(false);
 });

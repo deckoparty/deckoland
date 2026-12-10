@@ -2,6 +2,7 @@
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
+import { houseMailbox } from '../../shared/mail';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import type { Input } from '../ui/input';
@@ -12,6 +13,7 @@ import { GardenPainter } from './garden';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
 import type { PropsPainter } from './props';
 import type { Atmosphere, Sky } from './weather';
+import { STAMP_FOOT } from './world-art';
 
 export interface Client {
   game: Game;
@@ -65,6 +67,8 @@ export class VillageScene extends Phaser.Scene {
   private pull = 0;
   private landscape!: Landscape;
   private decorations: Phaser.GameObjects.Image[] = [];
+  private postboxes: Phaser.GameObjects.Image[] = [];
+  private newLetter!: Phaser.GameObjects.Graphics;
 
   constructor(client: Client) {
     super({ key: 'village' });
@@ -133,6 +137,27 @@ export class VillageScene extends Phaser.Scene {
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
     });
     this.garden = new GardenPainter(this);
+    this.postboxes = villageMap.homes.map((home) => {
+      const box = houseMailbox(home.door);
+      return this.add
+        .image(box.x, box.y, 'grid-home-mailbox')
+        .setDisplaySize(128, 128)
+        .setOrigin(0.5, STAMP_FOOT)
+        .setDepth(box.y + 0.25)
+        .setVisible(false);
+    });
+    this.newLetter = this.add.graphics().setDepth(FOCUS_DEPTH - 1);
+    this.newLetter
+      .fillStyle(0xffe3a5)
+      .fillRoundedRect(-11, -7, 22, 14, 3)
+      .lineStyle(1.4, 0x674638)
+      .strokeRoundedRect(-11, -7, 22, 14, 3)
+      .beginPath()
+      .moveTo(-9, -5)
+      .lineTo(0, 1)
+      .lineTo(9, -5)
+      .strokePath();
+    this.newLetter.setVisible(false);
     this.bindAvatarTouch();
     this.game.canvas.tabIndex = 0;
     this.game.canvas.setAttribute('aria-label', '덱코랜드. 방향키로 걷고 E 키로 행동합니다. / 키로 채팅합니다.');
@@ -178,6 +203,7 @@ export class VillageScene extends Phaser.Scene {
       const b = canvas.getBoundingClientRect();
       const x = this.cam.x + (event.clientX - b.left) / this.zoom;
       const y = this.cam.y + (event.clientY - b.top) / this.zoom;
+      if (this.app.mailboxAt({ x, y }) !== null) return;
       const size = avatarSize(SPRITES[frameFor(this.app.state.kind)]!);
       const p = this.app.p;
       if (Math.abs(x - p.x) > size.w * 0.48 || y > p.y + 1 || y < p.y - size.h) return;
@@ -237,7 +263,7 @@ export class VillageScene extends Phaser.Scene {
       else game.go(HARBOR, () => game.harborAction?.());
       return;
     }
-    if (game.tapLand(g)) return;
+    if (game.tapMailbox(g) || game.tapLand(g)) return;
     for (const [i, h] of villageMap.homes.entries()) {
       if (i !== game.slot && Math.hypot(h.door.x - g.x, h.door.y - g.y) < 27) {
         game.notice('다른 덱코의 집에는 들어갈 수 없어.');
@@ -710,6 +736,12 @@ export class VillageScene extends Phaser.Scene {
       const planter = home?.decor === 'planter' || (home && 'potted' in home && home.potted);
       decor.setVisible(!!(planter || home?.decor === 'lamp')).setTexture(planter ? 'stamp-planter' : 'stamp-lamp');
     }
+
+    for (const [slot, box] of this.postboxes.entries())
+      box.setVisible(game.homeSlots.includes(slot)).setAlpha(slot === game.slot ? 1 - roomAlpha : 1);
+    const ownBox = this.postboxes[game.slot];
+    this.newLetter.setVisible(!!ownBox?.visible && !game.indoors && !game.arriving && game.unreadLetters > 0);
+    if (ownBox) this.newLetter.setPosition(ownBox.x, ownBox.y - 55);
 
     const kind = game.draft?.kind ?? game.state.kind;
     const color = game.draft?.color ?? game.state.color;

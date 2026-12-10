@@ -4,6 +4,7 @@ import { plan, visibleLine } from '../../src/client/world';
 import { cellAt, cellCenter, emptyGround } from '../../src/shared/gardening';
 import { HARBOR } from '../../src/shared/island';
 import { legacyLayout, loadLayout } from '../../src/shared/layout';
+import { houseMailbox, MAIL_REACH } from '../../src/shared/mail';
 import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
 import { villageMap } from '../../src/shared/village';
 
@@ -49,6 +50,12 @@ test('generated terrain leaves home doors, both river banks and the key destinat
       const route = plan(origin, goal, clear);
       expect(route.at(-1)).toEqual(goal);
       expect(route.every((step, i) => visibleLine(route[i - 1] ?? origin, step, clear))).toBe(true);
+    }
+    for (const { door } of villageMap.homes) {
+      const box = houseMailbox(door);
+      const approach = walking.arrival(box, clear);
+      expect(clear(approach.x, approach.y)).toBe(true);
+      expect(Math.hypot(approach.x - box.x, approach.y - box.y)).toBeLessThan(MAIL_REACH);
     }
     const { pond } = terrain;
     expect(walking.isWater(pond.x, pond.y)).toBe(true);

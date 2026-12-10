@@ -26,6 +26,7 @@ import {
 } from '../shared/gardening';
 import { HARBOR } from '../shared/island';
 import { loadLayout } from '../shared/layout';
+import { houseMailbox, MAIL_REACH } from '../shared/mail';
 import { type MapRecipe, mapRecipeSchema, newMapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
@@ -37,7 +38,17 @@ import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
 export type NetStatus = 'solo' | 'connecting' | 'online' | 'reconnecting';
-export type ModalName = 'menu' | 'style' | 'settings' | 'residents' | 'bag' | 'map' | 'profile' | 'forecast' | 'harbor';
+export type ModalName =
+  | 'menu'
+  | 'style'
+  | 'settings'
+  | 'residents'
+  | 'bag'
+  | 'map'
+  | 'profile'
+  | 'forecast'
+  | 'harbor'
+  | 'mail';
 export type ActionKey =
   | 'rename'
   | 'focus-start'
@@ -205,6 +216,8 @@ export class Game {
   worldReady = false;
   places: Record<string, Place> = {};
   harborAction: (() => void) | null = null;
+  mailAction: ((slot: number) => void) | null = null;
+  unreadLetters = 0;
   readonly sound = new Sound();
 
   constructor() {
@@ -487,6 +500,51 @@ export class Game {
     return key;
   }
 
+  /** Contextual hand action: standing at the door still prioritizes entering the house. */
+  nearMailbox(): number | null {
+    if (this.tool !== 'hand' || this.indoors || this.arriving) return null;
+    let nearest = MAIL_REACH;
+    let selected: number | null = null;
+    for (const slot of this.homeSlots) {
+      const home = villageMap.homes[slot];
+      if (!home) continue;
+      const box = houseMailbox(home.door);
+      const d = this.distanceTo(box);
+      if (this.distanceTo(home.door) < 27 && d > 26) continue;
+      if (d < nearest) {
+        nearest = d;
+        selected = slot;
+      }
+    }
+    return selected;
+  }
+
+  mailboxAt(point: Point): number | null {
+    if (this.tool !== 'hand') return null;
+    for (const slot of this.homeSlots) {
+      const home = villageMap.homes[slot];
+      if (!home) continue;
+      const box = houseMailbox(home.door);
+      if (Math.abs(box.x - point.x) <= 18 && point.y >= box.y - 49 && point.y <= box.y + 10) return slot;
+    }
+    return null;
+  }
+
+  tapMailbox(point: Point): boolean {
+    const slot = this.mailboxAt(point);
+    if (slot === null) return false;
+    const box = houseMailbox(villageMap.homes[slot]!.door);
+    if (this.distanceTo(box) <= MAIL_REACH - 4) {
+      this.route = [];
+      this.target = null;
+      this.mailAction?.(slot);
+    } else {
+      const front = { x: box.x, y: box.y + 31 };
+      this.go(this.isClear(front.x, front.y) ? front : box, () => this.mailAction?.(slot));
+    }
+    return true;
+  }
+
   private distanceTo(q: Point): number {
     return Math.hypot(this.p.x - q.x, this.p.y - q.y);
   }
@@ -702,6 +760,8 @@ export class Game {
         }
         return;
       }
+      const mailbox = this.nearMailbox();
+      if (mailbox !== null) return void this.mailAction?.(mailbox);
       const hint = this.landHint();
       if (hint) return void this.tend(hint);
       if (this.tool !== 'hand') {

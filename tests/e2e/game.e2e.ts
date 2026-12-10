@@ -2,6 +2,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page, test } from '@playwright/test';
 import { IDLE_SLEEP_MS, IDLE_WALK_HOME_MS } from '../../src/shared/content';
+import { houseMailbox } from '../../src/shared/mail';
 
 const MEADOW = { w: 192, h: 192 };
 
@@ -1018,6 +1019,51 @@ test('a mailbox placed from the bag stays on its path across reloads @smoke', as
   expect(await ground()).toBe('path');
   await page.keyboard.press('q');
   await expect(page.locator('#bagMailboxes')).toHaveText('1');
+});
+
+test('leave an offline neighbor a private letter at their house @smoke', async ({ browser, baseURL }, info) => {
+  const first = await browser.newContext({ baseURL });
+  const second = await browser.newContext({ baseURL });
+  try {
+    const sender = await first.newPage();
+    await boot(sender, '/?test&intro');
+    await sender.click('#arrival-new');
+    await sender.fill('#world-name', '편지 마을');
+    const room = await enterShared(sender, '단풍', 'red');
+    const receiver = await second.newPage();
+    await boot(receiver, `/?test&intro#space=${room}`);
+    await receiver.click('#arrival-join');
+    await enterShared(receiver, '민트', 'green');
+    const box = houseMailbox(await receiver.evaluate(() => window.deckoTest.places.home!));
+    await openMenuItem(receiver, '#worldSelect');
+    await expect(receiver.locator('#arrival')).toBeVisible();
+
+    expect(await sender.evaluate((p) => window.deckoTest.go(p), { x: box.x, y: box.y + 30 })).toBe(true);
+    await expect(sender.locator('#actionLabel')).toHaveText('편지 남기기', { timeout: 14_000 });
+    await tapWorld(sender, box.x, box.y - 16);
+    await expect(sender.getByRole('dialog', { name: '민트의 우체통' })).toBeVisible();
+    await sender.locator('#letterBody').fill('내일 다리 앞에서 만나!');
+    await sender.locator('#letterSend').click();
+    await expect(sender.locator('#letterStatus')).toHaveText('편지를 남겼어.');
+    await sender.screenshot({ path: info.outputPath('letter-sent.png'), animations: 'disabled' });
+    await sender.keyboard.press('Escape');
+
+    await receiver.getByRole('button', { name: '편지 마을 참가한 월드' }).click();
+    await expect(receiver.locator('#arrival')).toBeHidden();
+    await tapWorld(receiver, box.x, box.y - 16);
+    await expect(receiver.getByRole('dialog', { name: '내 우체통' })).toBeVisible();
+    await expect(receiver.locator('#letterList li')).toHaveCount(1);
+    await expect(receiver.locator('#letterList')).toContainText('내일 다리 앞에서 만나!');
+    await expect(receiver.locator('#letterList')).toContainText('단풍');
+    await expect(receiver.locator('#letterList')).toContainText('새 편지');
+    await receiver.screenshot({ path: info.outputPath('letter-received.png'), animations: 'disabled' });
+
+    await sender.keyboard.press('/');
+    await expect(sender.locator('#log')).not.toContainText('내일 다리 앞에서 만나!');
+  } finally {
+    await first.close();
+    await second.close();
+  }
 });
 
 test('single-file build runs offline and refuses to join a space @smoke', async ({ page }, testInfo) => {

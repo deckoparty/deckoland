@@ -5,6 +5,7 @@ import { AVATAR_COLOR_PATTERN } from './avatar';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
 import type { Fishing } from './fishing';
 import type { GroundState } from './gardening';
+import { type MailResponse, mailOpen, mailSend } from './mail';
 import type { MapRecipe } from './map-recipe';
 import type { Pocket } from './pocket';
 
@@ -56,6 +57,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   actionSchema,
   passkeyStart,
   passkeyFinish,
+  mailOpen,
+  mailSend,
 ]);
 
 export const homeOptionSchema = z.string().regex(/^[a-z0-9_-]{1,20}$|^#[a-f0-9]{6}$/);
@@ -157,5 +160,6 @@ export type ServerMessage =
   | ({ type: 'presence' } & Presence)
   | { type: 'leave'; id: string }
   | ChatEntry
+  | MailResponse
   | { type: 'effect'; action: string; id: string; actorId: string; name: string; x: number; y: number; index?: number }
   | { type: 'error'; message: string };

@@ -1,0 +1,85 @@
+import {
+  houseMailbox,
+  INBOX_LIMIT,
+  LETTER_LENGTH,
+  MAIL_REACH,
+  type MailRequest,
+  type MailResponse,
+} from '../shared/mail';
+import { villageMap } from '../shared/village';
+import { cleanText, isIndoors, type Space, type User } from './rules';
+
+export class VillagePost {
+  constructor(private readonly sql: SqlStorage) {}
+
+  unread(hash: string): number {
+    return this.sql
+      .exec<{ n: number }>('SELECT count(*) AS n FROM village_letters WHERE recipient = ? AND unread = 1', hash)
+      .one().n;
+  }
+
+  handle(request: MailRequest, user: User, space: Space, now: number): { reply: MailResponse; recipient?: string } {
+    const result = (ok: boolean, message: string) => ({
+      reply: { type: 'mail-result' as const, id: request.id, ok, message },
+    });
+    const target = request.type === 'mail-open' ? user.profile : space.profiles.find((p) => p.slot === request.slot);
+    const door = target && villageMap.homes[target.slot]?.door;
+    if (!target || !door) return result(false, '아직 주민이 살지 않는 집이야.');
+    if (request.type === 'mail-send' && target.hash === user.profile.hash)
+      return result(false, '내 우체통에는 편지를 남길 수 없어.');
+    const { x, y } = user.player;
+    const box = houseMailbox(door);
+    if (isIndoors(user, now) || x == null || y == null || Math.hypot(x - box.x, y - box.y) > MAIL_REACH)
+      return result(false, '집 앞 우체통에 가까이 가 봐.');
+
+    if (request.type === 'mail-open') {
+      const letters = this.sql
+        .exec<{ sequence: number; sender: string; text: string; sentAt: number; unread: number }>(
+          'SELECT sequence, sender, body AS text, sent_at AS sentAt, unread FROM village_letters WHERE recipient = ? ORDER BY sequence DESC LIMIT ?',
+          user.profile.hash,
+          INBOX_LIMIT,
+        )
+        .toArray()
+        .map((row) => ({ ...row, unread: row.unread === 1 }));
+      this.sql.exec('UPDATE village_letters SET unread = 0 WHERE recipient = ? AND unread = 1', user.profile.hash);
+      return { reply: { type: 'mail-inbox', id: request.id, letters }, recipient: user.profile.hash };
+    }
+
+    const text = cleanText(request.text, LETTER_LENGTH);
+    if (!text) return result(false, '내용을 한 줄 이상 적어 줘.');
+    const existing = this.sql
+      .exec<{ recipient: string }>(
+        'SELECT recipient FROM village_letters WHERE author = ? AND request_id = ?',
+        user.profile.hash,
+        request.id,
+      )
+      .toArray()[0];
+    if (existing)
+      return existing.recipient === target.hash ? result(true, '편지를 남겼어.') : result(false, '편지를 다시 써 줘.');
+
+    const sent = this.sql
+      .exec<{ sent_at: number }>(
+        'SELECT sent_at FROM village_letters WHERE author = ? ORDER BY sequence DESC LIMIT 1',
+        user.profile.hash,
+      )
+      .toArray()[0];
+    if (sent && now - sent.sent_at < 1800) return result(false, '잠깐 뒤에 다시 보내 줘.');
+    // Keep the most recent letters. Bodies, tokens, and unread state never enter shared world snapshots.
+    this.sql.exec(
+      'INSERT INTO village_letters (recipient, author, request_id, sender, body, sent_at) VALUES (?, ?, ?, ?, ?, ?)',
+      target.hash,
+      user.profile.hash,
+      request.id,
+      user.profile.name,
+      text,
+      now,
+    );
+    this.sql.exec(
+      'DELETE FROM village_letters WHERE recipient = ? AND sequence IN (SELECT sequence FROM village_letters WHERE recipient = ? ORDER BY sequence DESC LIMIT -1 OFFSET ?)',
+      target.hash,
+      target.hash,
+      INBOX_LIMIT,
+    );
+    return { ...result(true, '편지를 남겼어.'), recipient: target.hash };
+  }
+}

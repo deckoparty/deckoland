@@ -1167,3 +1167,51 @@ input[type="checkbox"] {
     display: none;
   }
 }
+
+#letterBody {
+  width: 100%;
+  min-height: 110px;
+  padding: 9px 11px;
+  resize: vertical;
+  border: 1px solid #b7aa88;
+  border-radius: 7px;
+  background: #fbf1d8;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+#letterForm button {
+  justify-self: end;
+}
+.letters {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.letters li {
+  padding: 10px 13px;
+  border-left: 3px solid #a88960;
+  background: #f9eed2;
+  overflow-wrap: anywhere;
+}
+.letters header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 11px;
+}
+.letters header :is(time, span) {
+  font-size: 12px;
+  color: #645544;
+}
+.letters p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+#letterStatus:empty {
+  position: absolute;
+}

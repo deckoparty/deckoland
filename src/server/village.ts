@@ -20,6 +20,7 @@ import {
   WORLD_TITLE_MAX_LENGTH,
 } from '../shared/content';
 import { legacyLayout, loadLayout } from '../shared/layout';
+import { mailOpen, mailSend } from '../shared/mail';
 import { newMapRecipe } from '../shared/map-recipe';
 import {
   type ActionMessage,
@@ -33,6 +34,7 @@ import {
 } from '../shared/protocol';
 import { villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
+import { VillagePost } from './mail';
 import {
   authenticationOptions,
   PASSKEY_SESSION_MS,
@@ -100,6 +102,7 @@ const chatFields = z.object({ text: z.string() });
 
 export class VillageSpace extends DurableObject {
   private readonly store: VillageStore;
+  private readonly post: VillagePost;
   private layout = legacyLayout;
 
   private layoutFor(space: Space) {
@@ -110,6 +113,7 @@ export class VillageSpace extends DurableObject {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new VillageStore(ctx.storage.sql);
+    this.post = new VillagePost(ctx.storage.sql);
   }
 
   private send(ws: WebSocket, value: unknown): void {
@@ -311,6 +315,7 @@ export class VillageSpace extends DurableObject {
       self: selfState(profile, time),
       world: worldState(space, time),
     } satisfies ServerMessage);
+    this.send(ws, { type: 'mail-unread', count: this.post.unread(profile.hash) } satisfies ServerMessage);
     if (changed) this.broadcastWorld(space, time, ws);
     if (first) {
       // A walker on a newly built footprint stands just outside it, rather than getting stuck indoors.
@@ -574,6 +579,17 @@ export class VillageSpace extends DurableObject {
       space.messages = [...space.messages.slice(-(MAX_HISTORY - 1)), entry];
       this.store.write(space);
       this.share(entry);
+      return;
+    }
+    const mail = mailOpen.or(mailSend).safeParse(input);
+    if (mail.success) {
+      const { reply, recipient } = this.post.handle(mail.data, user, space, time);
+      this.send(ws, reply);
+      if (recipient) {
+        const target = this.joined().find((socket) => attachmentOf(socket)?.hash === recipient);
+        if (target)
+          this.send(target, { type: 'mail-unread', count: this.post.unread(recipient) } satisfies ServerMessage);
+      }
       return;
     }
     const action = actionSchema.safeParse(input);

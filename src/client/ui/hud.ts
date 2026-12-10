@@ -11,6 +11,7 @@ import { arrival, inviteCode, inviteLink } from './arrival';
 import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
 import { Input } from './input';
 import { mapClick, paintMap } from './island-map';
+import { villageMail } from './mail';
 
 /** Action-button copy per spot. */
 const ACTION_LABELS: Record<string, string> = {
@@ -161,6 +162,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   function closePanel(): void {
     input.clear();
+    if (game.modal === 'mail') mail.close();
     game.modal = null;
     game.draft = null;
     backToMenu = false;
@@ -209,6 +211,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       residents: '마을 주민',
       forecast: '마을 일주일 날씨',
       harbor: '다른 마을로 가기',
+      mail: el('letterTitle').textContent || '우체통',
     };
     drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
     buttonEl('menuBack').hidden = !backToMenu;
@@ -354,7 +357,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     e.preventDefault();
     closePanel();
   });
+  const mail = villageMail(game, () => openPanel('mail'));
+  game.mailAction = (slot) => {
+    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat) mail.open(slot);
+  };
   const hooks: NetHooks = {
+    mail: mail.receive,
     drawLog,
     closePanel: () => {
       if (drawer.open) closePanel();
@@ -598,7 +606,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           : game.fishTarget()
             ? '낚싯대 던지기'
             : '';
-    const label = land?.label ?? (game.tool === 'rod' ? hook : game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : '');
+    const mailbox = game.nearMailbox();
+    const mailLabel = mailbox === game.slot ? (game.unreadLetters ? '새 편지 확인' : '우체통 열기') : '편지 남기기';
+    const label =
+      mailbox !== null
+        ? mailLabel
+        : (land?.label ?? (game.tool === 'rod' ? hook : game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : ''));
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);

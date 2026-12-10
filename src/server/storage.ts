@@ -21,6 +21,14 @@ export const MIGRATIONS: readonly Migration[] = [
       'CREATE TABLE IF NOT EXISTS village_world (key INTEGER PRIMARY KEY CHECK (key=1), payload TEXT NOT NULL)',
     ],
   },
+  {
+    tag: '0002_village_letters',
+    statements: [
+      'CREATE TABLE IF NOT EXISTS village_letters (sequence INTEGER PRIMARY KEY AUTOINCREMENT, recipient TEXT NOT NULL, author TEXT NOT NULL, request_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, sent_at INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 1, UNIQUE (author, request_id))',
+      'CREATE INDEX IF NOT EXISTS village_letters_recipient ON village_letters (recipient, sequence DESC)',
+      'CREATE INDEX IF NOT EXISTS village_letters_author ON village_letters (author, sequence DESC)',
+    ],
+  },
 ];
 
 export function migrate(sql: SqlStorage): void {
