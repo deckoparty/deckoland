@@ -56,8 +56,22 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   g.lineWidth = 64;
   g.globalAlpha = 1;
   g.stroke();
-  // Wet sand is a broad, quiet change in value, not a narrow brown line.
-  glaze(g, '#ae8e65', 35, 2, 2.5, 0.023);
+  // An inland material boundary follows the wider sandy cells, not the coast
+  // outline. The width now grows into a place to walk instead of one ring.
+  traceGrid(g, grid.beach);
+  g.strokeStyle = sand;
+  for (let width = 34; width > 4; width -= 3) {
+    g.lineWidth = width;
+    g.globalAlpha = 0.09;
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = sand;
+  g.fill('evenodd');
+
+  // Wet sand follows the actual waterline only.
+  traceGrid(g, grid.land);
+  glaze(g, '#ae8e65', 52, 2, 3, 0.021);
   g.restore();
 
   // Feather the shallows away at the mouth on the ocean side only.

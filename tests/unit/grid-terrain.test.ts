@@ -33,6 +33,20 @@ describe('A grid terrain', () => {
     }
   });
 
+  test('the southern cove has a wide walkable beach without moving the land contour', () => {
+    const { terrain, walking } = loadLayout({ seed: '3'.repeat(32), version: 2 });
+    const grid = terrain.grid!;
+    const centerColumn = 484;
+    const dryRows = Array.from({ length: 12 }, (_, i) => 1044 + i * CELL_H).filter(
+      (y) => grid.beach.contains(centerColumn, y) && !walking.isWater(centerColumn, y),
+    );
+    expect(dryRows.length).toBeGreaterThanOrEqual(5);
+    expect(dryRows.at(-1)! - dryRows[0]!).toBeGreaterThanOrEqual(4 * CELL_H);
+    expect(grid.beach.contains(centerColumn, 970)).toBe(false);
+    expect(grid.beach.contains(HARBOR.x, HARBOR.y)).toBe(true);
+    expect(walking.isWater(HARBOR.x, HARBOR.y)).toBe(false);
+  });
+
   test('launch anchors stay dry, bridge spans water, and a true walk routes over the crossing', () => {
     for (const prefix of ['0', '3', 'a', 'f']) {
       const seed = prefix.repeat(32);

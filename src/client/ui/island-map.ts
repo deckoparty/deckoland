@@ -61,6 +61,9 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   c.save();
   c.clip('evenodd');
   if (grid) {
+    trace(grid.beach.rings);
+    c.fillStyle = ink.sand;
+    c.fill('evenodd');
     c.fillStyle = ink.water;
     for (const shape of [grid.river, grid.pond]) {
       trace(shape.rings);

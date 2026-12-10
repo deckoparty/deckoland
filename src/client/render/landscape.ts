@@ -8,6 +8,7 @@ import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintGridIsland } from './a-grid-art';
+import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
 
@@ -470,6 +471,7 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
   private readonly surf: Surf;
+  private readonly current: AWaterMotion | null;
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
@@ -501,6 +503,7 @@ export class Landscape {
       GROUND + 0.75,
       grid ? (x, y) => grid.land.contains(x, y) || grid.river.contains(x, y) : undefined,
     );
+    this.current = grid ? new AWaterMotion(scene, grid, GROUND + 1.25) : null;
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();
     const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -666,12 +669,14 @@ export class Landscape {
 
   destroy(): void {
     this.surf.destroy();
+    this.current?.destroy();
     for (const image of this.images) image.destroy();
     for (const key of this.textureKeys) this.scene.textures.remove(key);
   }
 
   tide(time: number, view: Rect, quiet: boolean): void {
     this.surf.paint(time, view, quiet);
+    this.current?.paint(time, view, quiet);
   }
 
   rustle(actors: Point[], dt: number, quiet: boolean): void {

@@ -67,6 +67,25 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     null,
     { timeout: 20_000 },
   );
+  const beach = await page.evaluate(() => {
+    for (const y of [1265, 1240]) {
+      for (const x of [570, 510, 650, 475]) {
+        const { cam, scale } = window.deckoTest.get();
+        if (window.deckoTest.clear(x, y)) return { x, y, screenX: (x - cam!.x) * scale, screenY: (y - cam!.y) * scale };
+      }
+    }
+    return null;
+  });
+  expect(beach).not.toBeNull();
+  await page.mouse.click(beach!.screenX, beach!.screenY);
+  await page.waitForFunction(
+    ({ x, y }) => {
+      const { p, route } = window.deckoTest.get();
+      return route === 0 && Math.hypot(p.x - x, p.y - y) < 9;
+    },
+    beach!,
+    { timeout: 10_000 },
+  );
   await page.screenshot({ path: info.outputPath('a-island-coast.png'), animations: 'disabled' });
 
   const original = await page.evaluate(() => JSON.stringify(window.deckoTest.get().map));

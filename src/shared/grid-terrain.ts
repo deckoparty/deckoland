@@ -11,6 +11,7 @@ export interface GridShape {
 export interface GridTerrain {
   land: GridShape;
   garden: GridShape;
+  beach: GridShape;
   river: GridShape;
   pond: GridShape;
 }
@@ -140,11 +141,38 @@ export function createGridTerrain(
     }
     riverRows.set(row, X0 + column * CELL_W);
   }
+  const land = gridShape(
+    (x, y) => onIsland(x, y, shore) || (Math.abs(x - HARBOR.x) < CELL_W / 2 && Math.abs(y - HARBOR.y) < CELL_H / 2),
+  );
+  // This is a surface map, not a change to the outline, walkability or saved
+  // cell IDs. Broader coves open toward the south and around the west pier.
+  const cove = (value: number, center: number, extent: number) => {
+    const t = Math.max(0, 1 - Math.abs(value - center) / extent);
+    return t * t * (3 - 2 * t);
+  };
+  const south = new Map<number, number>();
+  const west = new Map<number, number>();
+  for (let row = -NORTH_ROWS; row < SOUTH_ROWS; row++) {
+    const y = (row + 0.5) * CELL_H;
+    for (let col = -WEST_COLS; col < COLS; col++) {
+      const x = X0 + (col + 0.5) * CELL_W;
+      if (!land.contains(x, y)) continue;
+      south.set(col, row);
+      if (!west.has(row)) west.set(row, col);
+    }
+  }
+
   return {
-    land: gridShape(
-      (x, y) => onIsland(x, y, shore) || (Math.abs(x - HARBOR.x) < CELL_W / 2 && Math.abs(y - HARBOR.y) < CELL_H / 2),
-    ),
+    land,
     garden: gridShape((x, y) => onIsland(x, y, gardenShore)),
+    beach: gridShape((x, y) => {
+      if (!land.contains(x, y)) return false;
+      const row = Math.floor(y / CELL_H);
+      const col = Math.floor((x - X0) / CELL_W);
+      const southDepth = Math.round(6.5 * cove(x, 475, 1100) + 2.8 * cove(x, 1150, 540));
+      const westDepth = x < -1250 ? Math.round(4.5 * cove(y, HARBOR.y, 530)) : 0;
+      return row > south.get(col)! - southDepth || col < west.get(row)! + westDepth;
+    }),
     river: gridShape((x, y) => {
       const left = riverRows.get(Math.floor(y / CELL_H))!;
       return x > left && x < left + channelWidth;

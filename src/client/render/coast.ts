@@ -149,10 +149,17 @@ export class Surf {
       // A crest advances over the shallows, brightens, then dissolves below the wet sand line.
       const p = quiet ? 0.47 + phase * 0.34 : (phase + t / (24 * period)) % 1;
       const alpha = Math.sin(p * Math.PI) ** 1.5;
-      const distance = 13 + 54 * (1 - p);
-      const crestAlpha = this.gridContains ? 0.46 : 0.81;
-      this.crest(edge, along, length, distance + 12, 1.5, 0.24 * alpha);
-      this.crest(edge, along, length * (0.79 + p * 0.29), distance, this.gridContains ? 1.8 : 2.5, crestAlpha * alpha);
+      if (this.gridContains) {
+        // Swash eases toward the beach, widens, then dissolves behind the foam.
+        const distance = 4 + 42 * (1 - p) ** 1.42;
+        const span = length * (0.79 + 0.29 * p);
+        this.crest(edge, along, span, distance + 3, 7.5 - 4.5 * p, 0.16 * alpha);
+        this.crest(edge, along, span, distance, 1.3 + 0.65 * p, 0.54 * alpha);
+      } else {
+        const distance = 13 + 54 * (1 - p);
+        this.crest(edge, along, length, distance + 12, 1.5, 0.24 * alpha);
+        this.crest(edge, along, length * (0.79 + p * 0.29), distance, 2.5, 0.81 * alpha);
+      }
     }
   }
 
