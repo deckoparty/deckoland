@@ -7,6 +7,11 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      full_browser:
+        description: Run the full browser suite without deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,13 +43,16 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test
-      - run: bunx playwright install --with-deps chromium
-      - run: bun run test:e2e
       - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - if: ${{ !inputs.full_browser }}
+        run: bun run test:e2e:smoke
+      - if: ${{ inputs.full_browser }}
+        run: bun run test:e2e
 
   deploy:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.full_browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

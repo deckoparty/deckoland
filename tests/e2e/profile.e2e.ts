@@ -21,7 +21,7 @@ async function menu(page: Page, item: string) {
   await page.getByRole('button', { name: item, exact: true }).click();
 }
 
-test('renames an existing resident and resumes the same house with a passkey on a fresh device', async ({
+test('renames an existing resident and resumes the same house with a passkey on a fresh device @smoke', async ({
   browser,
   baseURL,
 }, testInfo) => {
