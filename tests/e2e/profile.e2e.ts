@@ -43,7 +43,8 @@ test('renames an existing resident and resumes the same house with a passkey on 
     await first.locator('[name="arrival-kind"][value="blue"]').check();
     await first.click('#world-submit');
     await expect(first.locator('#arrival')).toBeHidden();
-    await menu(first, '꾸미기');
+    await menu(first, '내 덱코');
+    await first.locator('#deckoStyleTab').click();
     await first.selectOption('#roof', 'mint');
     await first.click('#saveStyle');
     await expect(first.locator('#drawer')).toBeHidden();
@@ -90,7 +91,8 @@ test('renames an existing resident and resumes the same house with a passkey on 
     await expect(second.getByRole('button', { name: '패스키 바꾸기' })).toBeEnabled();
     await second.screenshot({ path: testInfo.outputPath('profile-phone.png'), animations: 'disabled' });
     await second.keyboard.press('Escape');
-    await menu(second, '꾸미기');
+    await menu(second, '내 덱코');
+    await second.locator('#deckoStyleTab').click();
     await expect(second.locator('#kind')).toHaveValue('blue');
     await expect(second.locator('#roof')).toHaveValue('mint');
     expect(await second.evaluate(() => window.deckoTest.get().slot)).toBe(0);

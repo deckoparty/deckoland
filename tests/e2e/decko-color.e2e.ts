@@ -29,7 +29,8 @@ test('preset color takes one tap and the optional color picker retains exact sha
   await expect(page.locator('#arrival')).toBeHidden();
 
   await page.locator('#menuToggle').tap();
-  await page.locator('#wardrobe').tap();
+  await page.locator('#myDecko').tap();
+  await page.locator('#deckoStyleTab').tap();
   const wardrobePicker = page.locator('#avatarColor-custom');
   await expect(wardrobePicker).toBeHidden();
   await expect(wardrobePicker).toHaveValue('#2a7c6c');
@@ -38,6 +39,7 @@ test('preset color takes one tap and the optional color picker retains exact sha
   await page.locator('#saveStyle').tap();
   await expect(page.locator('#drawer')).toBeHidden();
   await page.locator('#menuToggle').tap();
-  await page.locator('#wardrobe').tap();
+  await page.locator('#myDecko').tap();
+  await page.locator('#deckoStyleTab').tap();
   await expect(page.locator('#avatarColor').getByRole('radio', { name: '바다' })).toBeChecked();
 });

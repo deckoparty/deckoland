@@ -83,7 +83,8 @@ test('solo home: enter with real input, earn by the minute, train and leave @smo
   expect((await page.evaluate(() => window.deckoTest.get().p)).x).toBeGreaterThan(start.x + 20);
 
   // Restyle through the drawer.
-  await openMenuItem(page, '#wardrobe');
+  await openMenuItem(page, '#myDecko');
+  await page.locator('#deckoStyleTab').click();
   await page.selectOption('#kind', 'blue');
   await page.selectOption('#accessory', 'leaf');
   await page.click('#saveStyle');
@@ -463,7 +464,8 @@ test('shape changes preserve the dye, and dragging a Decko squishes its body wit
 }, testInfo) => {
   await boot(page, '/?test');
   await clearDay(page);
-  await openMenuItem(page, '#wardrobe');
+  await openMenuItem(page, '#myDecko');
+  await page.locator('#deckoStyleTab').click();
   await page.locator('#avatarColor summary').click();
   await page.locator('#avatarColor-custom').fill('#a64caf');
   await page.selectOption('#kind', 'green');
@@ -850,7 +852,11 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await openMenuItem(page, '[data-panel="menu"] [data-go="plaza"]');
+  await page.click('#menuToggle');
+  await expect(page.locator('[data-panel="menu"] [data-go]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.click('#mapButton');
+  await page.locator('[data-panel="map"] [data-go="plaza"]').click();
   await expect(page.locator('#actionLabel')).toHaveText('채팅 열기', { timeout: 15_000 });
   await page.keyboard.press('e');
   const close = page.locator('#chatClose');

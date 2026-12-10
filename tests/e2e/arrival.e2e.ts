@@ -85,7 +85,8 @@ test('the bag shows its actual item art and roof changes update the house previe
   await page.screenshot({ path: info.outputPath('bag.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.locator('#menuToggle').click();
-  await page.locator('#wardrobe').click();
+  await page.locator('#myDecko').click();
+  await page.locator('#deckoStyleTab').click();
   const before = await signature('#housePreview');
   await page.locator('#roof').selectOption('coral');
   expect(await signature('#housePreview')).not.toEqual(before);

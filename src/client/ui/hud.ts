@@ -605,6 +605,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       map: '섬 지도',
       bag: '가방',
       profile: '내 덱코',
+      style: '내 덱코',
       residents: '마을 주민',
       forecast: '마을 일주일 날씨',
       harbor: '다른 마을로 가기',
@@ -614,6 +615,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
     buttonEl('menuBack').hidden = !backToMenu;
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
+    el('deckoPanelHeading').hidden = name !== 'profile' && name !== 'style';
+    buttonEl('deckoIdentityTab').setAttribute('aria-pressed', String(name === 'profile'));
+    buttonEl('deckoStyleTab').setAttribute('aria-pressed', String(name === 'style'));
     if (name === 'bag') {
       drawBagArt();
       drawBag();
@@ -846,7 +850,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('focus').onclick = act;
   buttonEl('career-upgrade').onclick = () => game.improveCareer();
   buttonEl('go').onclick = act;
-  buttonEl('wardrobe').onclick = () => openPanel('style');
+  buttonEl('deckoIdentityTab').onclick = () => {
+    if (game.modal !== 'profile') openPanel('profile');
+    buttonEl('deckoIdentityTab').focus();
+  };
+  buttonEl('deckoStyleTab').onclick = () => {
+    if (game.modal !== 'style') openPanel('style');
+    buttonEl('deckoStyleTab').focus();
+  };
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
   buttonEl('worldSelect').onclick = () => {
