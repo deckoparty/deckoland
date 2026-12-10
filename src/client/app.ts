@@ -1,7 +1,15 @@
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
-import { COIN_EVERY_MS, COINS_PER_TICK, FOCUS_MS, POT_PRICE, STARTING_COINS } from '../shared/content';
+import {
+  COIN_EVERY_MS,
+  COINS_PER_TICK,
+  FOCUS_MS,
+  IDLE_SLEEP_MS,
+  IDLE_WALK_HOME_MS,
+  POT_PRICE,
+  STARTING_COINS,
+} from '../shared/content';
 import { CAST_RANGE, canCast, castLine, type Fishing, reelLine } from '../shared/fishing';
 import {
   actionSpot,
@@ -37,6 +45,8 @@ export type ActionKey =
   | 'rename'
   | 'focus-start'
   | 'focus-stop'
+  | 'auto-work-start'
+  | 'auto-work-stop'
   | 'buy-pot'
   | 'place-pot'
   | 'tend'
@@ -175,6 +185,9 @@ export class Game {
   p: Point = { x: 468, y: 472 };
   route: Point[] = [];
   target: { goal: Point; action: (() => void) | null } | null = null;
+  idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
+  autoWorking = false;
+  private idleSince = performance.now();
   friendChat = false;
   tool: Tool = 'hand';
   heading: Point = { x: 0, y: 1 };
@@ -259,6 +272,59 @@ export class Game {
     return `${room.toLowerCase()}|${name.normalize('NFC')}`;
   }
 
+  get indoors(): boolean {
+    return !!this.state.start || this.autoWorking;
+  }
+
+  /** Wakes before the input is handled, so the same input can move or act. */
+  recordActivity(): void {
+    this.resetIdle();
+    // The start packet may already be in flight. WebSocket order puts the exit after it.
+    if (!this.autoWorking && this.actionPending.has('auto-work-start::')) this.locationAction('auto-work-stop');
+  }
+
+  resetIdle(): void {
+    if (this.idle === 'going-home') {
+      this.route = [];
+      this.target = null;
+      this.vx = this.vy = 0;
+    }
+    this.idle = 'awake';
+    this.idleSince = performance.now();
+  }
+
+  updateIdle(now: number, heldInput: boolean): void {
+    if (
+      heldInput ||
+      this.arriving ||
+      this.modal ||
+      this.friendChat ||
+      this.indoors ||
+      (this.netStatus !== 'solo' && (this.netStatus !== 'online' || !this.worldReady)) ||
+      (this.idle !== 'going-home' && this.route.length)
+    ) {
+      this.resetIdle();
+      return;
+    }
+    const elapsed = now - this.idleSince;
+    if (this.idle === 'awake' && elapsed >= IDLE_SLEEP_MS) {
+      this.cancelFishing();
+      this.idle = 'sleeping';
+      this.idleSince = now;
+    } else if (this.idle === 'sleeping' && elapsed >= IDLE_WALK_HOME_MS) {
+      const door = arrival(this.places.home!);
+      if (this.go(door, () => this.startAutoWork(door))) this.idle = 'going-home';
+      else this.resetIdle();
+    }
+  }
+
+  private startAutoWork(door: Point): void {
+    this.resetIdle();
+    if (this.distanceTo(door) > 24) return;
+    if (this.netStatus === 'online') this.locationAction('auto-work-start');
+    else if (this.netStatus === 'solo') this.autoWorking = true;
+  }
+
   saveRoomToken(room: string, name: string, token: string): void {
     const key = this.tokenKey(room, name);
     // Don't overwrite another local resident's token if two names collide.
@@ -329,7 +395,9 @@ export class Game {
       if (self[k] !== undefined) (this.state as unknown as Record<string, unknown>)[k] = self[k];
     }
     this.state.start = self.focusStarted ?? (self.busyUntil ? self.busyUntil - FOCUS_MS : 0);
-    if (this.state.start) {
+    this.autoWorking = self.autoWorking === true;
+    if (this.indoors) {
+      this.resetIdle();
       this.friendChat = false;
       this.route = [];
       this.target = null;
@@ -419,8 +487,8 @@ export class Game {
   /** Walks to a spot, then runs an action. */
   go(goal: Point, action: (() => void) | null = null): boolean {
     this.cancelFishing();
-    if (this.state.start) {
-      this.notice('집중을 마치면 나갈 수 있어.');
+    if (this.indoors) {
+      this.notice('먼저 집에서 나와 줘.');
       return false;
     }
     this.route = plan(this.p, goal, (x, y) => this.isClear(x, y));
@@ -430,7 +498,7 @@ export class Game {
   }
 
   equip(tool: Tool): void {
-    if (this.state.start || this.modal || this.tool === tool) return;
+    if (this.indoors || this.modal || this.tool === tool) return;
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = tool;
     this.route = [];
@@ -512,7 +580,7 @@ export class Game {
   }
 
   private tend({ op, index }: LandAction): void {
-    if (this.state.start || this.modal) return;
+    if (this.indoors || this.modal) return;
     const spot = actionSpot(index);
     if (!spot || this.distanceTo(spot) > REACH) return void this.notice('조금 더 가까이 가 봐.');
     if (op === 'rest') {
@@ -549,7 +617,7 @@ export class Game {
   }
 
   castAt(spot: Point): void {
-    if (this.state.start || this.modal || this.state.fishing) return;
+    if (this.indoors || this.modal || this.state.fishing) return;
     if (!canCast(this.p, spot)) {
       let closest: Point | null = null;
       let best = Infinity;
@@ -600,6 +668,12 @@ export class Game {
   /** Explicit destinations (such as the focus button) do not use the equipped tool. */
   act(key?: string | null): void {
     this.sync();
+    if (this.autoWorking) {
+      if (this.owner) this.locationAction('auto-work-stop');
+      else this.autoWorking = false;
+      this.resetIdle();
+      return;
+    }
     if (key === undefined && !this.state.start) {
       if (this.tool === 'rod') {
         if (this.state.fishing) this.reel();
@@ -665,24 +739,24 @@ export class Game {
   }
 
   toggleChat(): void {
-    if (this.arriving || this.modal || this.state.start) return;
+    if (this.arriving || this.modal || this.indoors) return;
     this.friendChat = !this.friendChat;
     if (this.friendChat) this.queued = 0;
   }
 
   /** Shares my position and look; packets are throttled and deduplicated. */
   publish(force = false): void {
-    if (!this.owner) return;
-    const o: { type: 'move'; x?: number; y?: number } = { type: 'move' };
-    if (!this.state.start) {
-      o.x = Math.round(this.p.x);
-      o.y = Math.round(this.p.y);
-    }
-    const packet = JSON.stringify(o);
+    if (!this.owner || this.indoors) return;
+    const packet = JSON.stringify({
+      type: 'move',
+      x: Math.round(this.p.x),
+      y: Math.round(this.p.y),
+      ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
+    });
     if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
     this.sentAt = Date.now();
     this.lastPacket = packet;
-    this.send(o);
+    if (this.socket?.readyState === 1) this.socket.send(packet);
   }
 
   send(message: unknown): void {
@@ -691,6 +765,8 @@ export class Game {
 
   /** Points `home` and `pot` at my house and stands me at the door. */
   setSlot(n: number): void {
+    this.resetIdle();
+    this.autoWorking = false;
     this.slot = Number.isInteger(n) && villageMap.homes[n] ? n : 0;
     this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };

@@ -35,7 +35,9 @@ interface DeckoTestSnapshot {
   owner: string | null;
   netStatus: string;
   route: number;
-  peers: { id: string; name: string; x?: number; y?: number; busy: boolean }[];
+  idle: 'awake' | 'sleeping' | 'going-home';
+  autoWorking: boolean;
+  peers: Pick<import('../shared/protocol').Presence, 'id' | 'name' | 'x' | 'y' | 'busy' | 'sleeping' | 'autoWorking'>[];
   cam: { x: number; y: number } | null;
   scale: number;
 }
@@ -59,6 +61,7 @@ interface DeckoTestHandle {
     frame: string;
     width: number;
     faceWidth: number;
+    faceTexture: string;
     grabbed: boolean;
   } | null;
   groundAt(point: { x: number; y: number }): import('../shared/gardening').GroundKind;

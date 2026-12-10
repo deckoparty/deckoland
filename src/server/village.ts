@@ -22,6 +22,7 @@ import {
   type ActionMessage,
   actionSchema,
   type ChatEntry,
+  moveFields,
   type PasskeyMode,
   passkeyFinish,
   passkeyStart,
@@ -42,6 +43,7 @@ import {
   closeFocus,
   createProfile,
   isBusy,
+  isIndoors,
   presence,
   type Space,
   selfState,
@@ -52,12 +54,6 @@ import {
 } from './rules';
 import { VillageStore } from './storage';
 
-interface Player {
-  id: string;
-  x?: number;
-  y?: number;
-}
-
 /** Per-socket state, stored on the hibernating WebSocket. Only token hashes live here. */
 interface Attachment {
   room: string;
@@ -66,7 +62,7 @@ interface Attachment {
   updated: number;
   lastChat: number;
   hash?: string;
-  player?: Player;
+  player?: User['player'];
   origin?: string;
   passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
@@ -95,7 +91,6 @@ const joinEnvelope = z.object({ type: z.literal('join') }).passthrough();
 const syncEnvelope = z.object({ type: z.literal('sync') }).passthrough();
 const moveEnvelope = z.object({ type: z.literal('move') }).passthrough();
 const chatEnvelope = z.object({ type: z.literal('chat') }).passthrough();
-const moveFields = z.object({ x: z.number(), y: z.number() });
 const chatFields = z.object({ text: z.string() });
 
 export class VillageSpace extends DurableObject {
@@ -390,7 +385,7 @@ export class VillageSpace extends DurableObject {
     const completed = this.syncFinish(user, time);
     if (completed) space.rev++;
     if (completed || closeFocus(user.profile, time)) this.store.write(space);
-    this.send(ws, { type: 'state', self: selfState(user.profile, time), world: worldState(space, time) });
+    this.send(ws, { type: 'state', self: selfState(user.profile, time, user.player), world: worldState(space, time) });
     if (completed) {
       this.share({ type: 'presence', ...presence(user, time) }, ws);
       this.broadcastWorld(space, time);
@@ -402,23 +397,23 @@ export class VillageSpace extends DurableObject {
     const { profile, player } = user;
     const replay = profile.receipts.find((r) => r.id === input.id);
     if (replay) {
-      this.send(ws, { type: 'result', ...replay, self: selfState(profile, time) });
+      this.send(ws, { type: 'result', ...replay, self: selfState(profile, time, player) });
       return;
     }
     const occupants =
       input.action === 'tend'
-        ? this.allUsers(space, ws).flatMap(({ profile, player }) => {
-            const { x, y } = player;
-            return isBusy(profile, time) || x == null || y == null ? [] : [{ x, y }];
+        ? this.allUsers(space, ws).flatMap((other) => {
+            const { x, y } = other.player;
+            return isIndoors(other, time) || x == null || y == null ? [] : [{ x, y }];
           })
         : [];
     const { result, refreshPresence, publicChanged, effect } = applyAction(user, space, input, time, occupants);
     this.store.write(space);
     if (refreshPresence) ws.serializeAttachment(user.attachment);
-    this.send(ws, { type: 'result', ...result, self: selfState(profile, time) });
+    this.send(ws, { type: 'result', ...result, self: selfState(profile, time, player) });
     if (refreshPresence) this.share({ type: 'presence', ...presence(user, time) }, ws);
     if (publicChanged) this.broadcastWorld(space, time);
-    if (effect && !isBusy(profile, time) && player.x != null && Number.isFinite(player.x) && player.y != null) {
+    if (effect && !isIndoors(user, time) && player.x != null && Number.isFinite(player.x) && player.y != null) {
       this.share({
         type: 'effect',
         action: input.action,
@@ -491,7 +486,7 @@ export class VillageSpace extends DurableObject {
       return;
     }
     attachment = user.attachment;
-    const { profile, player } = user;
+    const { player } = user;
 
     if (syncEnvelope.safeParse(input).success) {
       this.handleMessageSync(ws, user, space);
@@ -499,8 +494,8 @@ export class VillageSpace extends DurableObject {
     }
     if (moveEnvelope.safeParse(input).success) {
       const move = moveFields.safeParse(input);
-      if (isBusy(profile, time) || !move.success) return;
-      const { x: rawX, y: rawY } = move.data;
+      if (isIndoors(user, time) || !move.success) return;
+      const { x: rawX, y: rawY, sleeping = false } = move.data;
       if (
         !validPosition(rawX, villageMap.bounds.x, villageMap.width) ||
         !validPosition(rawY, villageMap.bounds.y, villageMap.bounds.y + villageMap.bounds.h)
@@ -508,9 +503,10 @@ export class VillageSpace extends DurableObject {
         return;
       const x = Math.round(rawX * 10) / 10;
       const y = Math.round(rawY * 10) / 10;
-      if (player.x === x && player.y === y) return;
+      if (player.x === x && player.y === y && !!player.sleeping === sleeping) return;
       player.x = x;
       player.y = y;
+      player.sleeping = sleeping;
       ws.serializeAttachment(attachment);
       this.share({ type: 'presence', ...presence(user, time) }, ws);
       return;
@@ -518,10 +514,10 @@ export class VillageSpace extends DurableObject {
     if (chatEnvelope.safeParse(input).success) {
       const chat = chatFields.safeParse(input);
       const text = chat.success ? cleanText(chat.data.text, CHAT_MAX_LENGTH) : null;
-      if (!text || time - attachment.lastChat < CHAT_COOLDOWN_MS) return;
+      if (!text || player.autoWorking || time - attachment.lastChat < CHAT_COOLDOWN_MS) return;
       attachment.lastChat = time;
       ws.serializeAttachment(attachment);
-      const entry: ChatEntry = { type: 'chat', id: player.id, name: profile.name, text };
+      const entry: ChatEntry = { type: 'chat', id: player.id, name: user.profile.name, text };
       space.messages = [...space.messages.slice(-(MAX_HISTORY - 1)), entry];
       this.store.write(space);
       this.share(entry);

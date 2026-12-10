@@ -30,7 +30,7 @@ bun run dev                 # 로컬 Wrangler dev + 클라이언트 자동 리�
 bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 확인 후)
 ```
 
-`bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`.
+`bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`. 다른 작업 트리에서 브라우저 테스트를 동시에 돌릴 때는 각각 다른 `DECKO_E2E_PORT`(기본 `8799`)와 `DECKO_INSPECTOR_PORT`를 지정합니다.
 
 ## 구조
 

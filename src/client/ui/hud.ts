@@ -240,8 +240,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   const act = (): void => {
+    const wasIndoors = game.indoors;
     game.act();
     syncChat();
+    if (wasIndoors) focusCanvas();
   };
   function toggleChat(compose = false): void {
     game.toggleChat();
@@ -282,7 +284,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('wave').onclick = () => {
-    if (!game.owner || game.state.start || Date.now() - game.lastWave < 1200) return;
+    if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
     if (game.locationAction('wave')) {
       game.lastWave = Date.now();
       game.waveEnds = game.t + 2;
@@ -398,7 +400,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   el('chatForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !game.friendChat || game.composing || game.state.start) return;
+    if (!text || !game.friendChat || game.composing || game.indoors) return;
     if (game.netStatus !== 'solo') {
       if (!game.owner || game.socket?.readyState !== 1) {
         el('chatStatus').textContent = '연결이 돌아오면 다시 보내 줘.';
@@ -484,7 +486,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';
     el('clock').textContent = clockFormat.format(new Date());
 
-    const land = !game.state.start ? game.landHint() : null;
+    const land = !game.indoors ? game.landHint() : null;
     const line = game.state.fishing;
     const now = game.worldNow();
     const bite = line && now >= line.biteAt && now <= line.until;
@@ -504,7 +506,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
-    buttonEl('go').hidden = !label || !!game.state.start || game.friendChat;
+    buttonEl('go').hidden = !label || game.indoors || game.friendChat;
     el('equipped').textContent = TOOL_LABEL[game.tool];
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
     paintMap(canvasEl('miniMap'), game, false);
@@ -513,7 +515,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
     buttonEl('wave').hidden =
       !game.owner ||
-      !!game.state.start ||
+      game.indoors ||
       game.friendChat ||
       ![...game.peers.values()].some(
         (m) => !m.busy && Number.isFinite(m.x) && Math.hypot(game.p.x - (m.x ?? 0), game.p.y - (m.y ?? 0)) < 132,
@@ -524,15 +526,21 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     syncUnread();
     if (!game.spaceEvents.some((e) => e.expires > Date.now())) el('spaceEvent').hidden = true;
 
-    const focusing = !!game.state.start;
-    el('focusRoom').hidden = !focusing;
-    el('stage').classList.toggle('in-focus', focusing);
-    if (focusing) {
+    el('focusRoom').hidden = !game.indoors;
+    el('stage').classList.toggle('in-focus', game.indoors);
+    const status = game.autoWorking ? '일하는 중' : '집중 중';
+    if (el('focusStatus').textContent !== status) {
+      el('focusStatus').textContent = status;
+      buttonEl('focus').textContent = game.autoWorking ? '밖으로 나가기' : '집중 마치기';
+    }
+    el('timer').hidden = game.autoWorking;
+    el('focusProgress').hidden = game.autoWorking;
+    if (game.state.start) {
       const seconds = Math.ceil(msLeft / 1000);
       el('timer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
       (el('focusProgress') as HTMLProgressElement).value = (FOCUS_MS - msLeft) / FOCUS_MS;
     }
-    for (const b of dockButtons) b.disabled = focusing;
+    for (const b of dockButtons) b.disabled = game.indoors;
     if (game.toastUntil && Date.now() > game.toastUntil) {
       el('note').textContent = '';
       game.toastUntil = 0;

@@ -161,16 +161,34 @@ export class ActorArt {
       // Separate the face so body drag and squash don't rescale either eye.
       const face = canvas(w, h);
       const lit = canvas(w, h);
+      const asleep = canvas(w, h);
+      asleep.lineCap = 'round';
+      asleep.strokeStyle = '#311a0d';
+      asleep.lineWidth = 5;
       const glance = Math.round(w * (s.tail === 'left' ? 0.035 : 0.085));
       for (const eye of eyes) {
         face.drawImage(eye.canvas, eye.x + glance, eye.y);
         lit.drawImage(eye.canvas, eye.x + glance, eye.y);
+        const x = eye.x + glance;
+        const y = eye.y + eye.canvas.height * 0.55;
+        const width = eye.canvas.width;
+        asleep.beginPath();
+        asleep.moveTo(x + width * 0.14, y);
+        asleep.quadraticCurveTo(x + width * 0.5, y + 7, x + width * 0.86, y);
+        asleep.stroke();
       }
       lit.globalCompositeOperation = 'source-in';
       lit.fillStyle = '#f5e9d3';
       lit.fillRect(0, 0, w, h);
+      const asleepLit = canvas(w, h);
+      asleepLit.drawImage(asleep.canvas, 0, 0);
+      asleepLit.globalCompositeOperation = 'source-in';
+      asleepLit.fillStyle = '#f5e9d3';
+      asleepLit.fillRect(0, 0, w, h);
       textures.addCanvas(`eyes-${kind}`, face.canvas);
       textures.addCanvas(`eyes-${kind}-lit`, lit.canvas);
+      textures.addCanvas(`asleep-${kind}`, asleep.canvas);
+      textures.addCanvas(`asleep-${kind}-lit`, asleepLit.canvas);
       this.shapes.set(kind, {
         body: [turned.canvas, walkingFrame(turned.canvas, true), walkingFrame(turned.canvas, false)],
         face: face.canvas,
@@ -206,6 +224,7 @@ export class ActorArt {
     return {
       body: key,
       face: `eyes-${kind}${lit ? '-lit' : ''}`,
+      asleep: `asleep-${kind}${lit ? '-lit' : ''}`,
       atlas: texture.canvas,
       eyes: lit ? shape.litFace : shape.face,
     };

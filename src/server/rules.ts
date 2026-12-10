@@ -64,7 +64,7 @@ export interface Space {
 /** A connected, joined player: their live socket state plus the persisted profile. */
 export interface User {
   profile: Profile;
-  player: { id: string; x?: number; y?: number };
+  player: { id: string; x?: number; y?: number; sleeping?: boolean; autoWorking?: boolean };
 }
 
 export interface ActionOutcome {
@@ -144,7 +144,11 @@ export function isBusy(profile: Profile, now: number): boolean {
   return profile.busyUntil > now;
 }
 
-export function selfState(profile: Profile, now: number): SelfState {
+export function isIndoors(user: User, now: number): boolean {
+  return !!user.player.autoWorking || isBusy(user.profile, now);
+}
+
+export function selfState(profile: Profile, now: number, player?: User['player']): SelfState {
   const busy = isBusy(profile, now);
   return {
     name: profile.name,
@@ -159,6 +163,7 @@ export function selfState(profile: Profile, now: number): SelfState {
     pocket: profile.pocket,
     busyUntil: busy ? profile.busyUntil : 0,
     focusStarted: busy ? profile.focusStarted : 0,
+    ...(player?.autoWorking ? { autoWorking: true } : {}),
     kind: profile.kind,
     color: avatarColor(profile.color, profile.kind),
     accessory: profile.accessory,
@@ -182,7 +187,7 @@ export function worldState(space: Space, now: number): WorldState {
 
 export function presence(user: User, now: number): Presence {
   const { player, profile } = user;
-  const busy = isBusy(profile, now);
+  const busy = isIndoors(user, now);
   const base: Presence = {
     id: player.id,
     name: profile.name,
@@ -194,10 +199,12 @@ export function presence(user: User, now: number): Presence {
     roof: profile.roof,
     decor: profile.decor,
   };
-  // While focusing, the interior position never leaves the server.
+  // Indoor positions are never shared, regardless of how the Decko entered.
+  if (player.autoWorking) base.autoWorking = true;
   if (!busy && player.x != null && player.y != null) {
     base.x = player.x;
     base.y = player.y;
+    if (player.sleeping) base.sleeping = true;
   }
   return base;
 }
@@ -226,6 +233,7 @@ export function setDoor(user: User): void {
   const spot = arrival(HOME_SPOTS[user.profile.slot] ?? HOME_SPOTS[0]!);
   user.player.x = spot.x;
   user.player.y = spot.y;
+  delete user.player.sleeping;
 }
 
 function inRange(user: User, spot: Point, radius: number): boolean {
@@ -261,7 +269,9 @@ export function applyAction(
     effect = fx;
   };
 
-  if (busy && m.action !== 'focus-stop') {
+  if (user.player.autoWorking && m.action !== 'auto-work-stop') {
+    message = '밖으로 나간 뒤 할 수 있어.';
+  } else if (busy && m.action !== 'focus-stop') {
     message = '집중을 끝낸 뒤 할 수 있어.';
   } else {
     switch (m.action) {
@@ -362,6 +372,26 @@ export function applyAction(
         }
         break;
       }
+      case 'auto-work-start': {
+        const door = arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
+        if (!inRange(user, door, 24)) {
+          message = '내 집 앞에서 들어갈 수 있어.';
+          break;
+        }
+        profile.fishing = null;
+        user.player.autoWorking = true;
+        delete user.player.sleeping;
+        delete user.player.x;
+        delete user.player.y;
+        mark('', false, true);
+        break;
+      }
+      case 'auto-work-stop':
+        if (!user.player.autoWorking) break;
+        delete user.player.autoWorking;
+        setDoor(user);
+        mark('', false, true);
+        break;
       case 'focus-start': {
         const home = HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!;
         if (!inRange(user, home, 95)) {
@@ -372,6 +402,7 @@ export function applyAction(
         profile.focusStarted = now;
         profile.busyUntil = now + FOCUS_MS;
         profile.paid = 0;
+        delete user.player.sleeping;
         delete user.player.x;
         delete user.player.y;
         mark('집에서 집중을 시작했어.', true, true);

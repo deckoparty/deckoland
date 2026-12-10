@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page, test } from '@playwright/test';
+import { IDLE_SLEEP_MS, IDLE_WALK_HOME_MS } from '../../src/shared/content';
 
 const MEADOW = { w: 192, h: 192 };
 
@@ -63,6 +64,90 @@ test('solo loop: walk, focus and restyle with real input', async ({ page }, test
   await page.click('#focus');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().start)).toBe(0);
   await expect(page.locator('#stage')).not.toHaveClass(/in-focus/);
+});
+
+test('idle solo Decko wakes on input and cancels its automatic walk home', async ({ page }, testInfo) => {
+  await page.clock.install();
+  await boot(page, '/?test');
+  await clearDay(page);
+  await tapWorld(page, 660, 475);
+  await page.waitForFunction(() => window.deckoTest.get().p.x > 640 && window.deckoTest.get().route === 0);
+  await page.clock.fastForward(IDLE_SLEEP_MS - 1000);
+  expect(await page.evaluate(() => window.deckoTest.get().idle)).toBe('awake');
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(() => window.deckoTest.avatar()?.faceTexture.startsWith('asleep-'));
+  await page.screenshot({ path: testInfo.outputPath('idle-sleep.png') });
+
+  const start = await page.evaluate(() => window.deckoTest.get().p.x);
+  await holdKey(page, 'ArrowLeft', 360);
+  expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeLessThan(start - 20);
+  expect(await page.evaluate(() => window.deckoTest.avatar()?.faceTexture)).toMatch(/^eyes-/);
+  await page.clock.fastForward(IDLE_SLEEP_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'sleeping');
+  await page.clock.fastForward(IDLE_WALK_HOME_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'going-home');
+  await page.keyboard.press('2');
+  await expect(page.locator('#equipped')).toHaveText('괭이');
+  expect(await page.evaluate(() => window.deckoTest.get())).toMatchObject({
+    idle: 'awake',
+    route: 0,
+    autoWorking: false,
+  });
+
+  // Start over and let the solo Decko complete the return this time.
+  await page.clock.fastForward(IDLE_SLEEP_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'sleeping');
+  await page.clock.fastForward(IDLE_WALK_HOME_MS);
+  await expect(page.getByRole('button', { name: '밖으로 나가기' })).toBeVisible();
+  await expect(page.locator('#timer')).toBeHidden();
+  await page.getByRole('button', { name: '밖으로 나가기' }).click();
+  await expect(page.locator('#focusRoom')).toBeHidden();
+  await expect(page.locator('#field canvas')).toBeFocused();
+});
+
+test('shared idle Decko walks home before showing work without coins or public coordinates', async ({
+  browser,
+}, testInfo) => {
+  const first = await browser.newContext();
+  const second = await browser.newContext();
+  try {
+    const a = await first.newPage();
+    const b = await second.newPage();
+    await a.clock.install();
+    await boot(a, '/?test');
+    await boot(b, '/?test');
+    const room = await join(a, '', '풀잎');
+    await join(b, room, '민트');
+    await tapWorld(a, 685, 473);
+    await a.waitForFunction(() => window.deckoTest.get().p.x > 670 && window.deckoTest.get().route === 0);
+    const start = await a.evaluate(() => window.deckoTest.get());
+    const peer = () => b.evaluate(() => window.deckoTest.get().peers.find((p) => p.name === '풀잎'));
+
+    await a.clock.fastForward(IDLE_SLEEP_MS);
+    await expect.poll(peer).toMatchObject({ sleeping: true, busy: false, x: expect.any(Number) });
+    await a.clock.fastForward(IDLE_WALK_HOME_MS);
+    await a.waitForFunction((from) => {
+      const s = window.deckoTest.get();
+      return s.idle === 'going-home' && s.p.x < from - 24;
+    }, start.p.x);
+    await expect(a.locator('#focusRoom')).toBeHidden();
+    await expect(a.locator('#focusStatus')).toHaveText('일하는 중');
+    await expect(a.locator('#timer')).toBeHidden();
+    await expect.poll(peer).toMatchObject({ busy: true, autoWorking: true, x: undefined, y: undefined });
+    await a.clock.fastForward(61_000);
+    expect(await a.evaluate(() => window.deckoTest.get())).toMatchObject({
+      autoWorking: true,
+      coins: start.coins,
+      start: 0,
+    });
+    await a.screenshot({ path: testInfo.outputPath('idle-working.png') });
+    await a.keyboard.press('e');
+    await expect(a.locator('#focusRoom')).toBeHidden();
+    await expect.poll(peer).toMatchObject({ busy: false, x: 448, y: 435 });
+  } finally {
+    await first.close();
+    await second.close();
+  }
 });
 
 test('shared space: two players meet, chat and see the same ground edits', async ({ browser }, testInfo) => {

@@ -43,7 +43,14 @@ export class GardenPainter {
     const now = game.worldNow();
     if (ground !== this.previous || now >= this.nextAt) this.refreshGround(ground, now);
     this.cursor.clear();
-    if (!game.state.start && !game.modal && !game.arriving && game.tool !== 'hand' && game.tool !== 'rod') {
+    if (
+      !game.indoors &&
+      game.idle !== 'sleeping' &&
+      !game.modal &&
+      !game.arriving &&
+      game.tool !== 'hand' &&
+      game.tool !== 'rod'
+    ) {
       const hit = hover ? hitObject(ground, hover, now) : -1;
       const index = hit >= 0 ? hit : hover ? cellAt(hover) : game.aimCell();
       if (!editableCell(index) && !objectAt(ground, index)) return;

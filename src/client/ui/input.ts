@@ -52,6 +52,10 @@ export class Input {
     return this.gamePadPrev.length > 0;
   }
 
+  get held(): boolean {
+    return this.keys.size > 0 || this.padPointer !== null || !!this.gamePad || this.gamePadPrev.some(Boolean);
+  }
+
   clear(): void {
     this.keys.clear();
     this.movePad = this.gamePad = null;
@@ -64,6 +68,7 @@ export class Input {
     const game = this.game;
     window.addEventListener('keydown', (e) => {
       if (game.arriving || e.defaultPrevented) return;
+      if (e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey) game.recordActivity();
       const composing = e.isComposing || game.composing || e.keyCode === 229;
       if (e.key === 'Escape') {
         if (composing) return;
@@ -85,7 +90,7 @@ export class Input {
         e.altKey
       )
         return;
-      if (e.key === '/' && !composing && !e.repeat && !game.state.start) {
+      if (e.key === '/' && !composing && !e.repeat && !game.indoors) {
         e.preventDefault();
         this.actions.openChat();
         return;
@@ -100,22 +105,22 @@ export class Input {
       } else if (k === 'e' && !e.repeat) {
         e.preventDefault();
         this.actions.act();
-      } else if (!e.repeat && !game.state.start && /^[1-7]$/.test(k)) {
+      } else if (!e.repeat && !game.indoors && /^[1-7]$/.test(k)) {
         e.preventDefault();
         this.actions.equip(TOOLS[Number(k) - 1]!);
-      } else if (!e.repeat && !game.state.start && k === 'q') {
+      } else if (!e.repeat && !game.indoors && k === 'q') {
         e.preventDefault();
         this.actions.openPanel('bag');
-      } else if (!e.repeat && !game.state.start && k === 'n') {
+      } else if (!e.repeat && !game.indoors && k === 'n') {
         e.preventDefault();
         this.actions.openPanel('map');
-      } else if (!e.repeat && !game.state.start && k === 'm') {
+      } else if (!e.repeat && !game.indoors && k === 'm') {
         e.preventDefault();
         this.actions.openPanel('menu');
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => this.clear());
   }
 
   private bindJoystick(): void {
@@ -139,7 +144,7 @@ export class Input {
       this.nub.style.transform = '';
     };
     pad.onpointerdown = (e) => {
-      if (game.state.start || game.modal || game.friendChat || e.button !== 0) return;
+      if (game.indoors || game.modal || game.friendChat || e.button !== 0) return;
       this.padPointer = e.pointerId;
       pad.setPointerCapture(e.pointerId);
       game.route = [];
@@ -158,10 +163,19 @@ export class Input {
     stage.addEventListener(
       'pointerdown',
       (e) => {
+        if (e.isTrusted && e.button === 0) this.game.recordActivity();
         if (e.button > 0 && !text(e)) {
           e.preventDefault();
           e.stopPropagation();
         }
+      },
+      { capture: true },
+    );
+    // Accessibility activation can arrive without a pointerdown or keydown.
+    stage.addEventListener(
+      'click',
+      (e) => {
+        if (e.isTrusted && e.detail === 0) this.game.recordActivity();
       },
       { capture: true },
     );
@@ -201,13 +215,14 @@ export class Input {
     }
     const buttons = gp.buttons.map((b) => b.pressed);
     const pressed = (i: number) => !!buttons[i] && !this.gamePadPrev[i];
+    if (buttons.some((_, i) => pressed(i))) game.recordActivity();
     if (game.friendChat) {
       if (pressed(1)) this.actions.toggleChat();
       this.gamePad = null;
       this.gamePadPrev = buttons;
       return;
     }
-    if (pressed(9) && !game.state.start) {
+    if (pressed(9) && !game.indoors) {
       if (game.modal) this.actions.closePanel();
       else this.actions.openPanel('menu');
     }
@@ -216,7 +231,7 @@ export class Input {
       else if (game.route.length) {
         game.route = [];
         game.target = null;
-      } else if (game.state.start) this.actions.act();
+      } else if (game.indoors) this.actions.act();
       else if (game.tool !== 'hand') game.equip('hand');
     }
     const active = document.activeElement;
@@ -239,12 +254,13 @@ export class Input {
       const scroll = Number(pressed(5)) - Number(pressed(4));
       if (scroll) this.actions.equip(TOOLS[(TOOLS.indexOf(game.tool) + TOOLS.length + scroll) % TOOLS.length]!);
       if (pressed(2) && !buttonEl('wave').hidden) buttonEl('wave').click();
-      if (pressed(3) && !game.state.start) this.actions.openPanel('style');
+      if (pressed(3) && !game.indoors) this.actions.openPanel('style');
       const x = (buttons[15] ? 1 : 0) - (buttons[14] ? 1 : 0) + (gp.axes[0] ?? 0);
       const y = (buttons[13] ? 1 : 0) - (buttons[12] ? 1 : 0) + (gp.axes[1] ?? 0);
       const len = Math.hypot(x, y);
       const dead = 0.23;
-      if (!game.state.start && len > dead) {
+      if (!game.indoors && len > dead) {
+        game.recordActivity();
         const v = Math.min(1, (len - dead) / (1 - dead));
         this.gamePad = { x: (x / len) * v, y: (y / len) * v };
         if (game.route.length) {

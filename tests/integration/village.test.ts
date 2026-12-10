@@ -39,7 +39,7 @@ const code = randomUUID().replaceAll('-', '');
 const otherCode = randomUUID().replaceAll('-', '');
 
 async function start(): Promise<void> {
-  if (supplied) return;
+  if (supplied || worker?.exitCode === null) return;
   log.length = 0;
   worker = Bun.spawn(
     [
@@ -99,7 +99,7 @@ interface Welcome extends Inbox {
   slot: number;
   id: string;
   token: string;
-  peers: { id: string; busy: boolean; x?: number; y?: number; hash?: string; token?: string }[];
+  peers: { id: string; busy: boolean; x?: number; y?: number; hash?: string; token?: string; autoWorking?: boolean }[];
   self: {
     name: string;
     kind: string;
@@ -108,6 +108,7 @@ interface Welcome extends Inbox {
     pocket: { benches: number };
     coins: number;
     focusStarted: number;
+    autoWorking?: boolean;
     roof: string;
   };
   world: { plots: number[]; ground: GroundState; homes: { roof: string; decor: string; potted: boolean }[] };
@@ -391,6 +392,42 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
     expect(other.world.ground).toEqual({ cells: {}, objects: {} });
   }
 }, 240_000);
+
+test('idle presence and automatic work are live-only; entering requires the player’s own door', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const a = connect(room, '나무', null, undefined, true);
+  const A: Welcome = await a.get('welcome');
+  const b = connect(room, '잎', null);
+  await b.get('welcome');
+
+  a.send({ type: 'move', x: 600, y: 451, sleeping: true });
+  await b.get('presence', (m) => m.id === A.id && m.sleeping === true && m.x === 600);
+  a.move(600, 451);
+  await b.get('presence', (m) => m.id === A.id && m.sleeping === undefined && m.x === 600);
+  expect((await a.action('far', 'auto-work-start')).ok).toBe(false);
+  a.move(448, 435);
+  const entered = await a.action('work', 'auto-work-start');
+  expect(entered.ok).toBe(true);
+  expect(entered.self).toMatchObject({ autoWorking: true, coins: A.self.coins, focusStarted: 0 });
+  const busy = await b.get('presence', (m) => m.id === A.id && m.autoWorking === true);
+  expect(busy.busy).toBe(true);
+  expect(Object.hasOwn(busy, 'x')).toBe(false);
+  expect(Object.hasOwn(busy, 'y')).toBe(false);
+
+  const observer = connect(room, '산책객', null);
+  const C: Welcome = await observer.get('welcome');
+  expect(C.peers.find((p) => p.id === A.id)).toMatchObject({ busy: true, autoWorking: true });
+  expect(C.peers.find((p) => p.id === A.id)?.x).toBeUndefined();
+  a.move(500, 480);
+  expect((await a.action('blocked', 'wave')).ok).toBe(false);
+  expect(b.inbox.some((m) => m.id === A.id && m.x === 500)).toBe(false);
+  a.ws.close();
+  await b.get('leave', (m) => m.id === A.id);
+  const R: Welcome = await connect(room, '나무', A.token).get('welcome');
+  expect(R.self.autoWorking).toBeUndefined();
+  expect(R.self.coins).toBe(A.self.coins);
+}, 30_000);
 
 afterAll(async () => {
   await stop();

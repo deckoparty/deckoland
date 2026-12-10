@@ -231,7 +231,7 @@ export function connect(
       game.roomMessages = game.roomMessages.slice(-30);
       const peer = game.peers.get(entry.id);
       if (peer) peer.spoke = { text: entry.text, until: game.t + 4 };
-      if (game.friendChat && !game.state.start) hooks.drawLog();
+      if (game.friendChat && !game.indoors) hooks.drawLog();
       else if (entry.id !== game.owner) game.queued++;
     } else if (type === 'error') {
       failure = (m.message as string) || '마을에 들어오지 못했어.';
@@ -255,6 +255,8 @@ export function connect(
     game.actionPending.clear();
     if (game.owner || resuming) {
       game.netStatus = 'reconnecting';
+      game.resetIdle();
+      game.autoWorking = false;
       el('netState').textContent = '다시 연결 중';
       game.peers.clear();
       game.route = [];
