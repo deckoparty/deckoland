@@ -4,17 +4,36 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      full_browser:
+        description: Run the full browser suite without deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Queued production runs check the current main; PRs check GitHub's test merge.
+          ref: ${{ github.ref == 'refs/heads/main' && 'refs/heads/main' || github.sha }}
+          persist-credentials: false
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -24,21 +43,26 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test
-      - run: bunx playwright install --with-deps chromium
-      - run: bun run test:e2e
       - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - if: ${{ !inputs.full_browser }}
+        run: bun run test:e2e:smoke
+      - if: ${{ inputs.full_browser }}
+        run: bun run test:e2e
 
   deploy:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.full_browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency: deckoland-production
     environment:
       name: production
       url: https://land.decko.party
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version

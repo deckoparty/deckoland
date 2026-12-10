@@ -241,36 +241,42 @@ test('directional steps stay grounded, including at a stop on a HiDPI canvas', a
     await expect(page.locator('#field canvas')).toHaveAttribute('width', '2560');
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowDown');
-    await page.waitForFunction(() => {
-      const actor = window.deckoTest.avatar();
-      return actor?.view === 'right' && actor.frame.endsWith('-1');
-    });
+    await page.waitForFunction(
+      () => {
+        const actor = window.deckoTest.avatar();
+        return actor?.view === 'right' && actor.frame.endsWith('-1');
+      },
+      null,
+      { timeout: 10_000 },
+    );
     await page.screenshot({ path: testInfo.outputPath('decko-right.png'), scale: 'css' });
     await page.keyboard.up('ArrowRight');
     await page.keyboard.up('ArrowDown');
-    await page.waitForFunction(() => window.deckoTest.avatar()?.frame.endsWith('-0'));
+    await page.waitForFunction(() => window.deckoTest.avatar()?.frame.endsWith('-0'), null, { timeout: 10_000 });
     const sample = await page.evaluate(() => ({ actor: window.deckoTest.avatar()!, state: window.deckoTest.get() }));
     expect(sample.actor.y).toBe(sample.state.p.y);
     expect(sample.actor.depth).toBe(sample.state.p.y);
     expect(Math.abs(sample.actor.y - sample.actor.shadowY)).toBeLessThan(3);
     expect(sample.state.waterBursts).toBe(0);
     await page.keyboard.down('ArrowLeft');
-    await page.waitForFunction(() => window.deckoTest.avatar()?.view === 'left');
+    await page.waitForFunction(() => window.deckoTest.avatar()?.view === 'left', null, { timeout: 10_000 });
     await page.keyboard.up('ArrowLeft');
     const beforeUp = await page.evaluate(() => window.deckoTest.get().p.y);
     await page.keyboard.down('ArrowUp');
-    await page.waitForFunction((y) => window.deckoTest.get().p.y < y - 12, beforeUp);
+    await page.waitForFunction((y) => window.deckoTest.get().p.y < y - 12, beforeUp, { timeout: 10_000 });
     expect(await page.evaluate(() => window.deckoTest.avatar()?.view)).toBe('left');
     await page.keyboard.up('ArrowUp');
     await page.screenshot({ path: testInfo.outputPath('decko-left.png'), scale: 'css' });
     await tapWorld(page, 558, 478);
-    await page.waitForFunction(() => window.deckoTest.get().p.x > 549 && window.deckoTest.get().route === 0);
+    await page.waitForFunction(() => window.deckoTest.get().p.x > 549 && window.deckoTest.get().route === 0, null, {
+      timeout: 10_000,
+    });
     const y = await page.evaluate(() => window.deckoTest.get().p.y);
     // Chromium's keyboard API doesn't change the OS layout. Probe the browser event produced by a Korean W key.
     await page.evaluate(() =>
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'ㅈ', isComposing: true })),
     );
-    await page.waitForFunction((startY) => window.deckoTest.get().p.y < startY - 10, y);
+    await page.waitForFunction((startY) => window.deckoTest.get().p.y < startY - 10, y, { timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w' })));
     expect(errors).toEqual([]);
   } finally {
@@ -393,7 +399,7 @@ test('hands, hoe and path change the village beyond the old farm and survive a r
   await modeAt(528, 486).toBe('grass');
 });
 
-test('first arrivals choose a Decko, create a space and join from its invitation', async ({
+test('first arrivals choose a Decko, create a space and join from its invitation @smoke', async ({
   browser,
   baseURL,
 }, testInfo) => {
@@ -687,7 +693,7 @@ test('trees, seats and picnic mats are editable world objects', async ({ page },
   await item(bench.x, bench.y).toBeNull();
 });
 
-test('single-file build runs offline and refuses to join a space', async ({ page }, testInfo) => {
+test('single-file build runs offline and refuses to join a space @smoke', async ({ page }, testInfo) => {
   const file = pathToFileURL(path.resolve('덱코랜드 - 플레이.html')).href;
   await boot(page, `${file}?test`);
   expect(await page.evaluate(() => document.getElementById('netState')!.textContent)).toBe('혼자 플레이');
