@@ -13,10 +13,16 @@
   --line: #ecdcb5;
   --rim: 3px solid #fffdf6;
   --shadow: 0 4px 0 #dfc99b, 0 8px 18px #5b43301c;
-  --edge-left: max(16px, calc(env(safe-area-inset-left) + 8px));
-  --edge-right: max(16px, calc(env(safe-area-inset-right) + 8px));
-  --edge-top: max(16px, calc(env(safe-area-inset-top) + 8px));
-  --edge-bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+  --splash-sea: #244844;
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-left: max(16px, calc(var(--safe-left) + 8px));
+  --edge-right: max(16px, calc(var(--safe-right) + 8px));
+  --edge-top: max(16px, calc(var(--safe-top) + 8px));
+  --edge-bottom: max(16px, calc(var(--safe-bottom) + 8px));
+  --safe-width: calc(100% - var(--edge-left) - var(--edge-right));
 }
 * {
   box-sizing: border-box;
@@ -49,6 +55,9 @@ button:disabled {
 }
 [hidden] {
   display: none !important;
+}
+:root:has(#loading:not([hidden]), #crossing:not([hidden])) {
+  background: var(--splash-sea);
 }
 #stage {
   height: 100vh;
@@ -122,11 +131,12 @@ button {
   z-index: 7;
   inset: 0;
   display: grid;
-  grid-template-rows: 1fr auto auto 1fr;
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(34px, 1fr);
   justify-items: center;
   align-content: center;
   padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
-  background: #244844;
+  background: var(--splash-sea);
+  overflow: hidden;
   color: #f7e7bf;
   text-align: center;
 }
@@ -140,18 +150,22 @@ button {
   line-height: 1.05;
 }
 .crossing-mark {
-  width: clamp(100px, 29vmin, 182px);
+  width: clamp(84px, 42vmin, 220px);
+  max-width: 100%;
   height: auto;
+  overflow: visible;
 }
 .crossing-mark .ferry {
-  animation: ferry-bob 2.35s ease-in-out infinite;
+  animation: ferry-sail 5s ease-in-out infinite;
   transform-origin: 90px 61px;
 }
 .crossing-mark .wake {
+  animation: ferry-wake 3.1s linear infinite;
   fill: none;
   stroke: #92c0ab;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-dasharray: 33 7 19 13;
 }
 .crossing p {
   margin: 5px 0 0;
@@ -171,13 +185,36 @@ button {
     visibility: visible;
   }
 }
-@keyframes ferry-bob {
-  50% {
-    transform: translateY(-3px) rotate(-2deg);
+@keyframes ferry-sail {
+  0%,
+  100% {
+    transform: translate(-11px, 1px) rotate(-1deg);
+  }
+  35% {
+    transform: translate(7px, -4px) rotate(1deg);
+  }
+  68% {
+    transform: translate(13px, 0) rotate(-1deg);
+  }
+}
+@keyframes ferry-wake {
+  to {
+    stroke-dashoffset: 72;
+  }
+}
+@media (max-height: 275px) {
+  .crossing-brand {
+    font-size: 22px;
+  }
+  .crossing-mark {
+    width: 94px;
+  }
+  .crossing-reload {
+    margin-top: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .crossing-mark .ferry {
+  .crossing-mark :is(.ferry, .wake) {
     animation: none;
   }
 }
@@ -370,8 +407,11 @@ button {
 .tool-control {
   position: absolute;
   bottom: var(--edge-bottom);
-  left: 50%;
-  transform: translateX(-50%);
+  left: var(--edge-left);
+  right: var(--edge-right);
+  width: max-content;
+  max-width: var(--safe-width);
+  margin-inline: auto;
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -680,11 +720,12 @@ button {
 }
 #note {
   position: absolute;
-  left: 50%;
+  left: var(--edge-left);
+  right: var(--edge-right);
   bottom: calc(var(--edge-bottom) + 82px);
-  transform: translateX(-50%);
+  margin-inline: auto;
   width: max-content;
-  max-width: min(80vw, 420px);
+  max-width: min(var(--safe-width), 420px);
   text-align: center;
 }
 #note:not(:empty),
@@ -703,7 +744,7 @@ button {
   position: absolute;
   top: calc(var(--edge-top) + 53px);
   right: var(--edge-right);
-  max-width: 74vw;
+  max-width: min(74vw, var(--safe-width));
 }
 #joystick {
   display: none;
@@ -914,7 +955,15 @@ dialog[open] {
   }
 }
 #drawer {
-  width: min(430px, calc(100vw - var(--edge-left) - var(--edge-right)));
+  inset: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  width: min(430px, var(--safe-width));
+}
+#focusRoom {
+  left: var(--edge-left);
+  right: var(--edge-right);
+  margin-inline: auto;
+  transform: none;
+  max-width: var(--safe-width);
 }
 .panel {
   padding: 14px 18px 18px;
@@ -1141,7 +1190,7 @@ input[type="checkbox"] {
   padding: var(--edge-top) max(var(--edge-right), 6vw) var(--edge-bottom) max(var(--edge-left), 7vw);
   animation: none;
 }
-.low-motion .crossing-mark .ferry,
+.low-motion .crossing-mark :is(.ferry, .wake),
 .low-motion #drawer[open] {
   animation: none;
 }
