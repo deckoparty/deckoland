@@ -5,15 +5,17 @@ import { AVATAR_COLOR_PATTERN } from './avatar';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
 import type { Fishing } from './fishing';
 import type { GroundState } from './gardening';
+import type { MapRecipe } from './map-recipe';
 import type { Pocket } from './pocket';
 
-const position = { x: z.number(), y: z.number() };
+export const moveFields = z.object({ x: z.number(), y: z.number(), sleeping: z.boolean().optional() });
 
 export const joinSchema = z.object({
   type: z.literal('join'),
   room: z.string(),
   name: z.string(),
   token: z.string().optional(),
+  session: z.string().optional(),
   kind: z.enum(PLAYABLE_DECKOS).optional(),
   color: z.string().regex(AVATAR_COLOR_PATTERN).optional(),
   create: z.boolean().optional(),
@@ -35,14 +37,25 @@ export const actionSchema = z.object({
   accessory: z.unknown().optional(),
   roof: z.unknown().optional(),
   decor: z.unknown().optional(),
+  name: z.unknown().optional(),
 });
+
+export const passkeyMode = z.enum(['register', 'sign-in']);
+export const passkeyStart = z.object({ type: z.literal('passkey-start'), mode: passkeyMode });
+export const passkeyFinish = z.object({
+  type: z.literal('passkey-finish'),
+  response: z.object({ id: z.string() }).passthrough(),
+});
+export type PasskeyMode = z.infer<typeof passkeyMode>;
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   joinSchema,
-  z.object({ type: z.literal('move'), ...position }),
+  moveFields.extend({ type: z.literal('move') }),
   z.object({ type: z.literal('chat'), text: z.string() }),
   z.object({ type: z.literal('sync') }),
   actionSchema,
+  passkeyStart,
+  passkeyFinish,
 ]);
 
 export const homeOptionSchema = z.string().regex(/^[a-z0-9_-]{1,20}$|^#[a-f0-9]{6}$/);
@@ -56,6 +69,8 @@ export type ActionMessage = z.infer<typeof actionSchema>;
 // ---- server -> client
 
 export interface SelfState {
+  name: string;
+  hasPasskey: boolean;
   coins: number;
   bought: boolean;
   potted: boolean;
@@ -66,6 +81,7 @@ export interface SelfState {
   fishing: Fishing | null;
   busyUntil: number;
   focusStarted: number;
+  autoWorking?: boolean;
   kind: string;
   color: string;
   accessory: string;
@@ -99,6 +115,8 @@ export interface Presence {
   kind: string;
   color: string;
   busy: boolean;
+  sleeping?: boolean;
+  autoWorking?: boolean;
   accessory: string;
   roof: string;
   decor: string;
@@ -125,8 +143,10 @@ export type ServerMessage =
       id: string;
       slot: number;
       token: string | null;
+      session?: string;
       peers: Presence[];
       messages: ChatEntry[];
+      map?: MapRecipe;
       serverNow?: number;
     } & {
       self: SelfState;

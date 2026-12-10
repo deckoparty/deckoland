@@ -2,6 +2,7 @@ import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
 import type { Game } from '../app';
 import { connect, type NetHooks } from '../net';
+import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId } from '../world-library';
 import { buttonEl, canvasEl, el, inputEl } from './dom';
@@ -32,6 +33,8 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   const params = new URLSearchParams(location.search);
   const library = el('arrival-library');
   const form = el('arrival-identity');
+  const passkey = el('arrival-passkey');
+  const passkeyCode = inputEl('arrival-resume-code');
   const options = el('arrival-avatars');
   const heading = el('arrival-title');
   const name = inputEl('arrival-name');
@@ -56,7 +59,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     for (const control of ticket.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
       control.disabled = value;
     }
-    status.textContent = message;
+    (passkey.hidden ? status : el('arrival-resume-status')).textContent = message;
   }
 
   function finish(): void {
@@ -104,7 +107,10 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
           role.textContent =
             entry.founder === undefined ? '저장된 월드' : entry.founder ? '내가 만든 월드' : '참가한 월드';
           button.append(role);
-          button.onclick = () => join(entry.id, { name: entry.name });
+          button.onclick = () => {
+            if (entry.token) join(entry.id, { name: entry.name });
+            else showPasskey(entry.id, button);
+          };
         } else {
           button.onclick = () => {
             const saved = game.openSolo(entry.id, entry.title);
@@ -123,7 +129,9 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     game.arriving = true;
     heading.textContent = '내 월드';
     form.hidden = true;
+    passkey.hidden = true;
     library.hidden = false;
+    buttonEl('arrival-resume').hidden = !canUsePasskeys();
     drawLibrary();
     setBusy(false);
     if (!ticket.open) ticket.showModal();
@@ -152,9 +160,43 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     (next.mode === 'join' ? name : title).focus();
   }
 
+  let passkeyReturn: HTMLElement | undefined;
+  function showPasskey(room = '', trigger?: HTMLElement): void {
+    if (!canUsePasskeys()) {
+      status.textContent = '패스키를 지원하는 브라우저에서 이 월드를 열어 줘.';
+      return;
+    }
+    passkeyReturn = trigger;
+    library.hidden = true;
+    passkey.hidden = false;
+    heading.textContent = '내 덱코로 돌아가기';
+    passkeyCode.hidden = el('arrival-resume-room').hidden = !!room;
+    passkeyCode.value = room || code.value;
+    setBusy(false);
+    (room ? buttonEl('arrival-sign-in') : passkeyCode).focus();
+  }
+
+  buttonEl('arrival-resume').onclick = () => showPasskey(inviteCode(code.value), buttonEl('arrival-resume'));
+  buttonEl('arrival-resume-back').onclick = () =>
+    showLibrary(passkeyReturn?.classList.contains('world-row') ? undefined : passkeyReturn);
+  passkey.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const room = inviteCode(passkeyCode.value);
+    if (!room) {
+      el('arrival-resume-status').textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      passkeyCode.focus();
+      return;
+    }
+    retryFocus = buttonEl('arrival-sign-in');
+    setBusy(true, '기기에서 패스키를 선택해 줘.');
+    connect(game, room, '', networkHooks, { usePasskey: true });
+  });
+
   ticket.addEventListener('cancel', (event) => {
     event.preventDefault();
-    if (!busy && task) buttonEl('arrival-back').click();
+    if (!busy && !passkey.hidden) buttonEl('arrival-resume-back').click();
+    else if (!busy && task) buttonEl('arrival-back').click();
   });
   name.addEventListener('input', () => name.setCustomValidity(''));
   title.addEventListener('input', () => title.setCustomValidity(''));
@@ -197,7 +239,8 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       return;
     }
     const saved = game.library.shared(room);
-    if (saved) join(room, { name: saved.name });
+    if (saved?.token) join(room, { name: saved.name });
+    else if (saved) showPasskey(room, buttonEl('arrival-join'));
     else configure({ mode: 'join', room });
   });
   buttonEl('arrival-solo').onclick = () => configure({ mode: 'solo' });
@@ -230,7 +273,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (params.has('test') && !params.has('intro') && !invited) {
         const position = game.p;
         game.openSolo(LEGACY_SOLO, '내 첫 마을');
-        if (!game.state.start) game.p = position;
+        if (!game.state.start && !game.layout.recipe) game.p = position;
         return;
       }
       if (invited) code.value = invited;

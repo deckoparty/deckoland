@@ -49,7 +49,9 @@ tests/e2e/    Playwright 브라우저 테스트
 
 `maps/village.json`을 Tiled에서 열어 편집합니다. 게임이 읽는 레이어와 오브젝트 이름은 `src/shared/map.ts`의 스키마가 정의하고, `tests/unit/map.test.ts`가 검증합니다. 이미지 레이어의 `image` 경로는 Tiled 미리보기용이고, 실제 에셋은 `src/client/render/atlas.ts`가 번들에 포함합니다.
 
-`src/shared/island.ts`가 해안선, 숲 연못, 동일한 집 크기와 서쪽 해안의 추가 집터 두 곳을 정의합니다. 월드·길찾기·미니맵은 이 지형을 공유하며 기존 집과 저장된 그리드 좌표는 옮기지 않습니다. `src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
+`src/shared/island.ts`는 기본 지형, 공통 집 크기, 서쪽 해안의 추가 집터 두 곳을 정의합니다. 새 월드는 `src/shared/terrain.ts`에서 해안선·강·연못·숲을, `src/shared/gardening.ts`에서 야생 과일나무와 잡초를 생성합니다. 집터, 상점, 다리와 저장 그리드 좌표는 옮기지 않습니다. 월드·길찾기·지도·서버 규칙은 `src/shared/layout.ts`가 조립한 같은 지형을 사용합니다. 저장된 시드로 지형을 재현해야 하므로 기존 생성 규칙을 바꿀 때는 새 버전을 추가합니다. 서쪽 확장은 기존 편집 그리드와 식생 생성에 영향을 주지 않습니다. `tests/unit/layout.test.ts`가 시드별 결과와 주요 장소의 경로를 검증합니다.
+
+ `src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
 
 ### 렌더러
 
@@ -75,11 +77,11 @@ tests/e2e/    Playwright 브라우저 테스트
 - 같은 방의 땅·나무·가구와 집 장식은 서버를 다시 띄워도 남습니다. 혼자 할 때의 변경은 그 브라우저에 따로 남습니다.
 - 집중하면 내 화면은 집 단면으로 줌인되고, 다른 사람은 집 외관과 팻말만 봅니다(내부 좌표는 공유되지 않음).
 - 시연 시간: 집중 최대 60초(5초당 +2코인), 작물 14초.
-- 이름과 외형은 브라우저의 프로필이지 계정 로그인이 아닙니다. 초대 링크는 아는 사람만 들어오는 방식이며 전달된 링크는 다시 쓸 수 있습니다. 프로필 복귀는 브라우저의 토큰을 사용합니다.
+- `메뉴 → 내 덱코`에서 이름을 바꿉니다. 멀티플레이 월드는 로그인 없이 시작할 수 있고, 기기를 바꾸려면 여기서 패스키를 등록한 뒤 새 기기에서 같은 초대 링크를 열어 `패스키로 이어하기`를 누릅니다. 별도 인증 서비스는 필요하지 않습니다. [멀티플레이 설계](docs/MULTIPLAYER.md)에 복귀·복구 범위가 있습니다.
 
 ## 운영 배포
 
-`main` 푸시는 검증만 실행합니다. 운영 배포는 소유자가 요청할 때 `main`에서 [CI](.github/workflows/ci.yml)를 수동 실행(`workflow_dispatch`)해 검증을 통과한 뒤 Wrangler로 `land.decko.party`에 반영합니다. GitHub 저장소 또는 `production` 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`이 필요합니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
+기본 설정에서 `main` 푸시와 `workflow_dispatch`는 [CI](.github/workflows/ci.yml) 검증을 통과한 뒤 Wrangler로 `land.decko.party`에 배포합니다. GitHub 저장소 또는 `production` 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`이 필요합니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
 
 ## UI 참고
 

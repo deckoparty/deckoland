@@ -10,15 +10,19 @@ import {
   type DeckoKind,
   FOCUS_MS,
   GROW_MS,
+  NAME_MAX_LENGTH,
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
 import { castLine, type Fishing, reelLine } from '../shared/fishing';
-import { actionSpot, emptyGround, type GroundState, tendGround } from '../shared/gardening';
+import { emptyGround, type GroundState } from '../shared/gardening';
+import { type Layout, loadLayout } from '../shared/layout';
+import type { MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
-import { arrival } from '../shared/walkable';
+import { legacyWalkable, type Walkable } from '../shared/walkable';
+import type { SavedPasskey } from './passkeys';
 
 export interface Receipt {
   id: string;
@@ -30,6 +34,8 @@ export interface Profile {
   hash: string;
   slot: number;
   name: string;
+  passkey?: SavedPasskey;
+  passkeySession?: { hash: string; until: number };
   kind: string;
   color: string;
   accessory: string;
@@ -51,6 +57,7 @@ export interface Profile {
 
 export interface Space {
   title: string;
+  map?: MapRecipe;
   rev: number;
   plots: number[];
   ground: GroundState;
@@ -61,7 +68,7 @@ export interface Space {
 /** A connected, joined player: their live socket state plus the persisted profile. */
 export interface User {
   profile: Profile;
-  player: { id: string; x?: number; y?: number };
+  player: { id: string; x?: number; y?: number; sleeping?: boolean; autoWorking?: boolean };
 }
 
 export interface ActionOutcome {
@@ -83,6 +90,7 @@ export interface ActionInput {
   accessory?: unknown;
   roof?: unknown;
   decor?: unknown;
+  name?: unknown;
 }
 
 export function createProfile(hash: string, slot: number, name: string): Profile {
@@ -147,9 +155,15 @@ export function isBusy(profile: Profile, now: number): boolean {
   return profile.busyUntil > now;
 }
 
-export function selfState(profile: Profile, now: number): SelfState {
+export function isIndoors(user: User, now: number): boolean {
+  return !!user.player.autoWorking || isBusy(user.profile, now);
+}
+
+export function selfState(profile: Profile, now: number, player?: User['player']): SelfState {
   const busy = isBusy(profile, now);
   return {
+    name: profile.name,
+    hasPasskey: !!profile.passkey,
     coins: profile.coins,
     bought: profile.bought,
     potted: profile.potted,
@@ -160,6 +174,7 @@ export function selfState(profile: Profile, now: number): SelfState {
     pocket: profile.pocket,
     busyUntil: busy ? profile.busyUntil : 0,
     focusStarted: busy ? profile.focusStarted : 0,
+    ...(player?.autoWorking ? { autoWorking: true } : {}),
     kind: profile.kind,
     color: avatarColor(profile.color, profile.kind),
     accessory: profile.accessory,
@@ -183,7 +198,7 @@ export function worldState(space: Space, now: number): WorldState {
 
 export function presence(user: User, now: number): Presence {
   const { player, profile } = user;
-  const busy = isBusy(profile, now);
+  const busy = isIndoors(user, now);
   const base: Presence = {
     id: player.id,
     name: profile.name,
@@ -195,10 +210,12 @@ export function presence(user: User, now: number): Presence {
     roof: profile.roof,
     decor: profile.decor,
   };
-  // While focusing, the interior position never leaves the server.
+  // Indoor positions are never shared, regardless of how the Decko entered.
+  if (player.autoWorking) base.autoWorking = true;
   if (!busy && player.x != null && player.y != null) {
     base.x = player.x;
     base.y = player.y;
+    if (player.sleeping) base.sleeping = true;
   }
   return base;
 }
@@ -223,10 +240,11 @@ export function closeFocus(profile: Profile, now: number, force = false): boolea
 }
 
 /** Puts the player back at their own front door. */
-export function setDoor(user: User): void {
+export function setDoor(user: User, { arrival }: Walkable = legacyWalkable): void {
   const spot = arrival(HOME_SPOTS[user.profile.slot] ?? HOME_SPOTS[0]!);
   user.player.x = spot.x;
   user.player.y = spot.y;
+  delete user.player.sleeping;
 }
 
 function inRange(user: User, spot: Point, radius: number): boolean {
@@ -242,11 +260,12 @@ export function applyAction(
   m: ActionInput,
   now: number,
   occupants: Point[] = [],
+  { walking, garden }: Layout = loadLayout(space.map),
 ): ActionOutcome {
   const { profile } = user;
   const expired = profile.busyUntil > 0 && now >= profile.busyUntil;
   closeFocus(profile, now);
-  if (expired) setDoor(user);
+  if (expired) setDoor(user, walking);
 
   const busy = isBusy(profile, now);
   let ok = false;
@@ -262,16 +281,29 @@ export function applyAction(
     effect = fx;
   };
 
-  if (busy && m.action !== 'focus-stop') {
+  if (user.player.autoWorking && m.action !== 'auto-work-stop') {
+    message = '밖으로 나간 뒤 할 수 있어.';
+  } else if (busy && m.action !== 'focus-stop') {
     message = '집중을 끝낸 뒤 할 수 있어.';
   } else {
     switch (m.action) {
+      case 'rename': {
+        const name = cleanText(m.name, NAME_MAX_LENGTH);
+        if (!name) {
+          message = `이름은 1~${NAME_MAX_LENGTH}자로 적어 줘.`;
+          break;
+        }
+        const changed = profile.name !== name;
+        profile.name = name;
+        mark('이름을 바꿨어.', changed, changed);
+        break;
+      }
       case 'cast': {
         const { x, y } = user.player;
         const line =
           x == null || y == null || typeof m.x !== 'number' || typeof m.y !== 'number'
             ? null
-            : castLine({ x, y }, { x: m.x, y: m.y }, now);
+            : castLine({ x, y }, { x: m.x, y: m.y }, now, walking);
         if (!line) {
           message = '물가에서 낚싯대를 던져야 해.';
           break;
@@ -288,7 +320,7 @@ export function applyAction(
         const { x, y } = user.player;
         const line = profile.fishing;
         profile.fishing = null;
-        if (x != null && y != null && line && reelLine({ x, y }, line, now)) {
+        if (x != null && y != null && line && reelLine({ x, y }, line, now, walking)) {
           profile.fish++;
           mark('물고기를 잡았어.');
         } else message = '물고기를 놓쳤어.';
@@ -304,14 +336,14 @@ export function applyAction(
           break;
         }
         if ((m.op === 'plant-tree' || m.op === 'place-bench') && typeof m.index === 'number') {
-          const at = actionSpot(m.index);
+          const at = garden.actionSpot(m.index);
           if (at && occupants.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 29)) {
             message = '다른 덱코가 비켜나면 놓을 수 있어.';
             break;
           }
         }
         const { x, y } = user.player;
-        const text = x == null || y == null ? null : tendGround(space.ground, { x, y }, m.op, m.index, now);
+        const text = x == null || y == null ? null : garden.tendGround(space.ground, { x, y }, m.op, m.index, now);
         if (!text) {
           message = '그 자리는 가꿀 수 없거나, 이미 달라졌어.';
           break;
@@ -352,6 +384,26 @@ export function applyAction(
         }
         break;
       }
+      case 'auto-work-start': {
+        const door = walking.arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
+        if (!inRange(user, door, 24)) {
+          message = '내 집 앞에서 들어갈 수 있어.';
+          break;
+        }
+        profile.fishing = null;
+        user.player.autoWorking = true;
+        delete user.player.sleeping;
+        delete user.player.x;
+        delete user.player.y;
+        mark('', false, true);
+        break;
+      }
+      case 'auto-work-stop':
+        if (!user.player.autoWorking) break;
+        delete user.player.autoWorking;
+        setDoor(user);
+        mark('', false, true);
+        break;
       case 'focus-start': {
         const home = HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!;
         if (!inRange(user, home, 95)) {
@@ -362,6 +414,7 @@ export function applyAction(
         profile.focusStarted = now;
         profile.busyUntil = now + FOCUS_MS;
         profile.paid = 0;
+        delete user.player.sleeping;
         delete user.player.x;
         delete user.player.y;
         mark('집에서 집중을 시작했어.', true, true);
@@ -373,7 +426,7 @@ export function applyAction(
           break;
         }
         closeFocus(profile, now, true);
-        setDoor(user);
+        setDoor(user, walking);
         mark('집중을 마쳤어.', true, true);
         break;
       case 'buy-pot': {

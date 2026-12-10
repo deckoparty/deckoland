@@ -62,11 +62,11 @@
         </div>
       </div>
 
-      <section id="focusRoom" class="focus-meter glass" hidden aria-label="집중 시간">
-        <span class="overline">집중 중</span>
+      <section id="focusRoom" class="focus-meter glass" hidden aria-labelledby="focusStatus">
+        <span class="overline" id="focusStatus" role="status">집중 중</span>
         <span id="timer" aria-label="집중 남은 시간">1:00</span>
         <progress id="focusProgress" aria-label="집중 진행률" max="1" value="0"></progress>
-        <button id="focus" class="world-chip primary-action">집중 마치기</button>
+        <button id="focus" class="world-chip primary-action" aria-keyshortcuts="E">집중 마치기</button>
       </section>
 
       <dialog id="arrival" aria-labelledby="arrival-title">
@@ -88,8 +88,16 @@
                 <div class="invite-entry"><input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" aria-describedby="arrival-status" />
                   <button class="hudbtn" id="arrival-join">참가</button></div>
               </form>
+              <button type="button" class="textbtn" id="arrival-resume" hidden>패스키로 이어하기</button>
             </section>
           </div>
+          <form class="stack" id="arrival-passkey" hidden>
+            <label id="arrival-resume-room" for="arrival-resume-code">초대 링크 또는 마을 코드</label>
+            <input id="arrival-resume-code" maxlength="280" autocomplete="off" autocapitalize="none" />
+            <button class="hudbtn green" id="arrival-sign-in">패스키로 입장</button>
+            <p id="arrival-resume-status" class="form-status" role="status"></p>
+            <button type="button" class="textbtn" id="arrival-resume-back">← 내 월드</button>
+          </form>
           <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
             <label id="world-title-field" for="world-name">월드 이름 <input id="world-name" required autocomplete="off" /></label>
             <label for="arrival-name">내 이름 <input id="arrival-name" maxlength="24" required autocomplete="nickname" /></label>
@@ -125,6 +133,7 @@
               <button id="residents" hidden>주민 <span id="spaceCount"></span></button>
               <button id="worldSelect">월드 나가기</button>
               <button id="wardrobe">꾸미기</button>
+              <button id="myDecko">내 덱코</button>
               <button id="settings">설정</button>
             </div>
           </div>
@@ -179,6 +188,28 @@
               </label>
             </div>
             <button class="hudbtn green" id="saveStyle">꾸미기 적용</button>
+          </div>
+
+          <div data-panel="profile" hidden>
+            <h2>내 덱코</h2>
+            <form class="stack" id="renameForm">
+              <label for="profileName">이름</label>
+              <div class="invite-entry">
+                <input id="profileName" maxlength="24" required autocomplete="nickname" aria-describedby="rename-status" />
+                <button class="hudbtn green">이름 저장</button>
+              </div>
+              <p id="rename-status" class="form-status" role="status"></p>
+            </form>
+            <section id="profilePasskey" aria-labelledby="passkeyTitle" hidden>
+              <h3 id="passkeyTitle">다른 기기에서 이어하기</h3>
+              <p id="passkeyHelp"></p>
+              <div class="passkey-actions">
+                <button class="hudbtn" type="button" id="copyProfileInvite" hidden>초대 링크 복사</button>
+                <button class="hudbtn" type="button" id="registerPasskey">패스키 등록</button>
+              </div>
+              <input id="profileInvite" readonly aria-label="초대 링크" hidden />
+              <p id="passkeyStatus" class="form-status" role="status"></p>
+            </section>
           </div>
 
           <div data-panel="settings" hidden>

@@ -1,7 +1,7 @@
 // The 2D overlay above the Phaser canvas: name tags and particle bursts.
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
-import type { ActorArt } from './actor-art';
+import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
 
 export interface View {
@@ -54,6 +54,26 @@ export class PropsPainter {
     const w = c.measureText(s).width + 20;
     this.rr(x - w / 2, y - 18, w, 24, 9, '#fff6da');
     this.text(s, x, y, 13);
+  }
+
+  private snooze(x: number, y: number, kind: string, t: number, quiet: boolean): void {
+    const c = this.c!;
+    const { w, h } = avatarSize(SPRITES[frameFor(kind)]!);
+    for (let i = 0; i < 3; i++) {
+      const rise = quiet ? (i + 1) * 0.22 : (t * 0.65 + i / 3) % 1;
+      const zx = x + w * 0.27 + rise * 22;
+      const zy = y - h * 0.64 - rise * 26;
+      c.globalAlpha = quiet ? 1 : Math.min(1, rise * 9, (1 - rise) * 6);
+      c.font = `700 ${Math.round(11 + rise * 8)}px system-ui,sans-serif`;
+      c.textAlign = 'center';
+      c.strokeStyle = '#514935';
+      c.lineWidth = 2.5;
+      c.lineJoin = 'round';
+      c.strokeText('z', zx, zy);
+      c.fillStyle = '#fff6da';
+      c.fillText('z', zx, zy);
+    }
+    c.globalAlpha = 1;
   }
 
   private plant(x: number, y: number, ready: boolean): void {
@@ -180,14 +200,16 @@ export class PropsPainter {
       const tip = { x: home.door.x - 29, y: home.door.y - 156 };
       const publicHome = game.worldState?.homes?.find((m) => m && m.slot === i);
       const ownerName = peer?.name ?? publicHome?.name ?? '덱코';
-      if (!mine && (peer?.busy || publicHome?.busy)) this.tag(`${ownerName} · 집중 중`, tip.x, tip.y);
-      else if (!mine && (peer || publicHome) && distance(game.p, home.door) < 280)
+      if (!mine && (peer?.busy || publicHome?.busy)) {
+        this.tag(`${ownerName} · ${peer?.autoWorking ? '일하는 중' : '집중 중'}`, tip.x, tip.y);
+      } else if (!mine && (peer || publicHome) && distance(game.p, home.door) < 280)
         this.tag(`${ownerName}의 집`, tip.x, tip.y);
     }
 
-    if (game.owner && game.waveEnds > game.t) this.tag('안녕!', game.p.x, game.p.y - 65);
+    if (!game.indoors && game.idle === 'sleeping') this.snooze(game.p.x, game.p.y, game.state.kind, game.t, view.quiet);
+    else if (game.owner && !game.indoors && game.waveEnds > game.t) this.tag('안녕!', game.p.x, game.p.y - 65);
 
-    if (!game.state.start && game.tool === 'rod') {
+    if (!game.indoors && game.idle !== 'sleeping' && game.tool === 'rod') {
       const line = game.state.fishing;
       const direction = line ? Math.sign(line.x - game.p.x) || 1 : Math.sign(game.heading.x) || 1;
       const hand = { x: game.p.x + 15 * direction, y: game.p.y - 12 };
@@ -221,7 +243,7 @@ export class PropsPainter {
       }
     }
 
-    if (game.target) {
+    if (game.target && game.idle !== 'going-home') {
       const g = game.route.at(-1) ?? game.target.goal;
       const zz = 0.77 + 0.23 * Math.sin(game.t * 7) ** 2;
       c.strokeStyle = '#fff7d7';
@@ -247,8 +269,10 @@ export class PropsPainter {
     }
 
     for (const m of game.peers.values()) {
-      if (m.busy || !Number.isFinite(m.drawX) || distance(game.p, { x: m.drawX!, y: m.drawY! }) >= 310) continue;
-      this.tag(m.name, m.drawX!, m.drawY! - 62);
+      if (m.busy || m.drawX == null || m.drawY == null) continue;
+      if (m.sleeping) this.snooze(m.drawX, m.drawY, m.kind, game.t, view.quiet);
+      if (distance(game.p, { x: m.drawX, y: m.drawY }) >= 310) continue;
+      this.tag(m.name, m.drawX, m.drawY - 62);
       if (m.spoke && m.spoke.until > game.t) this.tag(m.spoke.text.slice(0, 24), m.drawX!, m.drawY! - 88);
     }
 

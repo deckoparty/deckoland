@@ -4,6 +4,7 @@ import { FOCUS_MS, MAX_PLAYERS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
 import type { Game, ModalName, Profile } from '../app';
 import { leaveWorld, type NetHooks } from '../net';
+import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import type { Sky } from '../render/weather';
 import { arrival, inviteLink } from './arrival';
@@ -45,6 +46,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-tool]')];
   let input: Input;
   let backToMenu = false;
+  let passkeyWait = 0;
+  let passkeyPending = false;
   const drawer = document.querySelector<HTMLDialogElement>('#drawer')!;
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
@@ -83,7 +86,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         game.netStatus !== 'online'
           ? '접속 확인 중'
           : mine
-            ? game.state.start
+            ? game.indoors
               ? '집중 중'
               : '접속 중'
             : peer
@@ -143,6 +146,32 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     focusCanvas();
   }
 
+  function drawPasskey(): void {
+    const button = buttonEl('registerPasskey');
+    const online = !!game.owner;
+    const supported = canUsePasskeys();
+    const saved = game.onlineSelf?.hasPasskey;
+    el('profilePasskey').hidden = __BUILD_TARGET__ === 'solo';
+    buttonEl('copyProfileInvite').hidden = !online || !saved;
+    button.hidden = !online || !supported;
+    button.disabled = passkeyPending || game.netStatus !== 'online';
+    button.textContent = saved ? '패스키 바꾸기' : '패스키 등록';
+    el('passkeyHelp').textContent = !online
+      ? '공유 마을에서만 이어할 수 있어. 혼자 플레이한 내용은 이 브라우저에 남아.'
+      : !supported
+        ? '패스키를 지원하는 브라우저에서 HTTPS 주소로 열어 줘. 로컬 개발에서는 localhost를 써.'
+        : saved
+          ? '다른 기기에서 이 마을 초대 링크를 열고 패스키로 이어해. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어.'
+          : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어.';
+  }
+
+  function setPasskeyStatus(message: string, pending: boolean): void {
+    clearTimeout(passkeyWait);
+    passkeyPending = pending;
+    el('passkeyStatus').textContent = message;
+    if (game.modal === 'profile') drawPasskey();
+  }
+
   function openPanel(name: ModalName): void {
     input.clear();
     game.cancelFishing();
@@ -151,10 +180,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     backToMenu = name !== 'menu' && (backToMenu || game.modal === 'menu');
     game.modal = name;
-    drawer.setAttribute(
-      'aria-label',
-      name === 'map' ? '섬 지도' : name === 'bag' ? '가방' : name === 'residents' ? '마을 주민' : '마을 메뉴',
-    );
+    const title = { map: '섬 지도', bag: '가방', profile: '내 덱코', residents: '마을 주민' };
+    drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
     buttonEl('menuBack').hidden = !backToMenu;
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
     if (name === 'bag') drawBag();
@@ -170,6 +197,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       for (const k of ['kind', 'accessory', 'roof', 'decor'] as const) selectEl(k).value = game.draft[k];
       inputEl('avatarColor').value = game.draft.color;
       painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
+    }
+    if (name === 'profile') {
+      inputEl('profileName').value = game.state.name;
+      el('rename-status').textContent = '';
+      if (!passkeyPending) el('passkeyStatus').textContent = '';
+      inputEl('profileInvite').hidden = true;
+      drawPasskey();
     }
     if (name === 'menu') el('currentWorld').textContent = game.worldTitle || '마을 메뉴';
     if (name === 'residents') {
@@ -224,8 +258,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   const act = (): void => {
+    const wasIndoors = game.indoors;
     game.act();
     syncChat();
+    if (wasIndoors) focusCanvas();
   };
   function toggleChat(compose = false): void {
     game.toggleChat();
@@ -247,12 +283,18 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     closePanel: () => {
       if (drawer.open) closePanel();
     },
+    profileChanged: (message, ok) => {
+      if (game.modal !== 'profile') return;
+      if (ok) inputEl('profileName').value = game.state.name;
+      el('rename-status').textContent = message;
+    },
+    passkeyStatus: setPasskeyStatus,
   };
   const start = arrival(game, painter, enterWorld, hooks);
 
   // ---- actions ----
   buttonEl('wave').onclick = () => {
-    if (!game.owner || game.state.start || Date.now() - game.lastWave < 1200) return;
+    if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
     if (game.locationAction('wave')) {
       game.lastWave = Date.now();
       game.waveEnds = game.t + 2;
@@ -283,6 +325,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('worldSelect').onclick = () => {
     closePanel();
     leaveWorld(game);
+    setPasskeyStatus('', false);
     chatInput.value = '';
     drawLog();
     start.show();
@@ -313,6 +356,35 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.save();
     closePanel();
     game.notice('덱코와 집 외관을 꾸몄어.');
+  };
+  buttonEl('myDecko').onclick = () => openPanel('profile');
+  const nameInput = inputEl('profileName');
+  nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
+  nameInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
+  });
+  el('renameForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = nameInput.value.normalize('NFC').trim();
+    if (!name) {
+      nameInput.setCustomValidity('이름을 입력해 줘.');
+      nameInput.reportValidity();
+      return;
+    }
+    if (game.netStatus !== 'solo') {
+      if (!game.locationAction('rename', { name }))
+        el('rename-status').textContent = '지금은 저장할 수 없어. 잠시 뒤 다시 시도해 줘.';
+      return;
+    }
+    game.state.name = name;
+    game.save();
+    el('rename-status').textContent = '이름을 바꿨어.';
+  });
+  buttonEl('registerPasskey').onclick = () => {
+    if (passkeyPending || !game.owner || game.socket?.readyState !== WebSocket.OPEN) return;
+    setPasskeyStatus('패스키를 준비하고 있어…', true);
+    game.send({ type: 'passkey-start', mode: 'register' });
+    passkeyWait = window.setTimeout(() => setPasskeyStatus('마을에서 응답이 없어. 다시 시도해 줘.', false), 9_000);
   };
   for (const k of ['weather', 'time'] as const) {
     selectEl(`set-${k}`).onchange = () => {
@@ -345,7 +417,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   el('chatForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !game.friendChat || game.composing || game.state.start) return;
+    if (!text || !game.friendChat || game.composing || game.indoors) return;
     if (game.netStatus !== 'solo') {
       if (!game.owner || game.socket?.readyState !== 1) {
         el('chatStatus').textContent = '연결이 돌아오면 다시 보내 줘.';
@@ -364,20 +436,22 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   });
 
   // ---- shared space ----
-  buttonEl('copyInvite').onclick = async () => {
+  async function copyInvite(statusId: string, fallbackId: string): Promise<void> {
     if (!game.owner) return;
     const link = inviteLink(game.activeRoom);
     try {
       await navigator.clipboard.writeText(link);
-      el('inviteStatus').textContent = '초대 링크를 복사했어.';
+      el(statusId).textContent = '초대 링크를 복사했어.';
     } catch {
-      const field = inputEl('visibleInvite');
+      const field = inputEl(fallbackId);
       field.hidden = false;
       field.value = link;
       field.focus();
       field.select();
     }
-  };
+  }
+  buttonEl('copyInvite').onclick = () => void copyInvite('inviteStatus', 'visibleInvite');
+  buttonEl('copyProfileInvite').onclick = () => void copyInvite('passkeyStatus', 'profileInvite');
   window.addEventListener('focus', () => {
     if (game.owner) game.send({ type: 'sync' });
   });
@@ -403,7 +477,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';
     el('clock').textContent = clockFormat.format(new Date());
 
-    const land = !game.state.start ? game.landHint() : null;
+    const land = !game.indoors ? game.landHint() : null;
     const line = game.state.fishing;
     const now = game.worldNow();
     const bite = line && now >= line.biteAt && now <= line.until;
@@ -423,7 +497,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
-    buttonEl('go').hidden = !label || !!game.state.start || game.friendChat;
+    buttonEl('go').hidden = !label || game.indoors || game.friendChat;
     el('equipped').textContent = TOOL_LABEL[game.tool];
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
     paintMap(canvasEl('miniMap'), game, false);
@@ -432,7 +506,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
     buttonEl('wave').hidden =
       !game.owner ||
-      !!game.state.start ||
+      game.indoors ||
       game.friendChat ||
       ![...game.peers.values()].some(
         (m) => !m.busy && Number.isFinite(m.x) && Math.hypot(game.p.x - (m.x ?? 0), game.p.y - (m.y ?? 0)) < 132,
@@ -443,15 +517,21 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     syncUnread();
     if (!game.spaceEvents.some((e) => e.expires > Date.now())) el('spaceEvent').hidden = true;
 
-    const focusing = !!game.state.start;
-    el('focusRoom').hidden = !focusing;
-    el('stage').classList.toggle('in-focus', focusing);
-    if (focusing) {
+    el('focusRoom').hidden = !game.indoors;
+    el('stage').classList.toggle('in-focus', game.indoors);
+    const status = game.autoWorking ? '일하는 중' : '집중 중';
+    if (el('focusStatus').textContent !== status) {
+      el('focusStatus').textContent = status;
+      buttonEl('focus').textContent = game.autoWorking ? '밖으로 나가기' : '집중 마치기';
+    }
+    el('timer').hidden = game.autoWorking;
+    el('focusProgress').hidden = game.autoWorking;
+    if (game.state.start) {
       const seconds = Math.ceil(msLeft / 1000);
       el('timer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
       (el('focusProgress') as HTMLProgressElement).value = (FOCUS_MS - msLeft) / FOCUS_MS;
     }
-    for (const b of dockButtons) b.disabled = focusing;
+    for (const b of dockButtons) b.disabled = game.indoors;
     if (game.toastUntil && Date.now() > game.toastUntil) {
       el('note').textContent = '';
       game.toastUntil = 0;

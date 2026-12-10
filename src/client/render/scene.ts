@@ -1,11 +1,9 @@
 // The Phaser scene: tiled terrain, depth-sorted actors, the zoom into the home cutaway,
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
-import { brushesShrub } from '../../shared/scenery';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import type { Input } from '../ui/input';
-import { isWater } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { GardenPainter } from './garden';
@@ -49,6 +47,7 @@ export class VillageScene extends Phaser.Scene {
   private actors = new Map<string, Actor>();
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
+  private idleStall = 0;
   private hudAt = 0;
   private starting = true;
   private travel: Point = { x: 0, y: 0 };
@@ -119,7 +118,7 @@ export class VillageScene extends Phaser.Scene {
     this.client.painter.setAvatarArt(this.art);
     this.buildStamps();
 
-    this.landscape = new Landscape(this);
+    this.landscape = new Landscape(this, this.app.layout.terrain);
     this.client.painter.setLandscape((canvas) => this.landscape.preview(canvas));
     this.garden = new GardenPainter(this);
     this.bindAvatarTouch();
@@ -143,9 +142,11 @@ export class VillageScene extends Phaser.Scene {
     const observer = new ResizeObserver(this.resize);
     observer.observe(document.getElementById('stage')!);
     window.addEventListener('resize', this.resize);
+    const stopHiddenWalk = this.bindHiddenWalk();
     this.events.once('shutdown', () => {
       observer.disconnect();
       window.removeEventListener('resize', this.resize);
+      stopHiddenWalk();
     });
     document.getElementById('loading')!.hidden = true;
   }
@@ -157,7 +158,7 @@ export class VillageScene extends Phaser.Scene {
         event.button ||
         this.grab ||
         this.app.tool !== 'hand' ||
-        this.app.state.start ||
+        this.app.indoors ||
         this.app.arriving ||
         this.app.modal ||
         this.app.friendChat
@@ -205,6 +206,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   enter(): void {
+    this.app.resetIdle();
     this.snapView = true;
     if (!this.quiet()) this.cameras.main.fadeIn(420, 45, 62, 35);
     this.game.canvas.focus({ preventScroll: true });
@@ -213,7 +215,7 @@ export class VillageScene extends Phaser.Scene {
   /** A tap on the ground: refuse other homes, water and locked spots, or walk there. */
   private tap(g: Point): void {
     const game = this.app;
-    if (game.modal || game.state.start || game.arriving) return;
+    if (game.modal || game.indoors || game.arriving) return;
     if (game.tapLand(g)) return;
     for (const [i, h] of villageMap.homes.entries()) {
       if (i !== game.slot && Math.hypot(h.door.x - g.x, h.door.y - g.y) < 27) {
@@ -224,7 +226,7 @@ export class VillageScene extends Phaser.Scene {
     const spot = Object.keys(game.places)
       .filter((k) => k !== 'pot' || (game.state.bought && !game.state.potted))
       .find((k) => Math.hypot(game.places[k]!.x - g.x, game.places[k]!.y - g.y) < 26);
-    if (!spot && isWater(g.x, g.y)) {
+    if (!spot && game.layout.walking.isWater(g.x, g.y)) {
       game.notice('물 위로는 걸을 수 없어.');
       return;
     }
@@ -354,6 +356,7 @@ export class VillageScene extends Phaser.Scene {
     step: Point,
     accessory = 'none',
     rest = 0,
+    sleeping = false,
   ): void {
     const a = this.actor(id);
     const key = frameFor(kind);
@@ -368,8 +371,9 @@ export class VillageScene extends Phaser.Scene {
     const moving = this.quiet() ? 0 : Math.min(1, distance / 2);
     const sway = Math.sin(a.stride) * moving;
     const stepFrame = sway > 0.32 ? 1 : sway < -0.32 ? 2 : 0;
-    const spring = id === 'player' ? this.spring : 0;
-    const pull = id === 'player' ? this.pull : 0;
+    const breath = this.quiet() ? 0 : Math.sin(this.app.t * 2.8) * 0.027;
+    const spring = sleeping ? 0.22 + breath : id === 'player' ? this.spring : 0;
+    const pull = !sleeping && id === 'player' ? this.pull : 0;
     const tilt = sway * 0.023 + rest * 0.018 + pull;
     const { w, h } = avatarSize(s);
     const sprite = this.art.sprite(key, color);
@@ -390,7 +394,7 @@ export class VillageScene extends Phaser.Scene {
       .setRotation(tilt)
       .setVisible(true);
     a.face
-      .setTexture(sprite.face)
+      .setTexture(sleeping ? sprite.asleep : sprite.face)
       .setOrigin(origin, s.sole)
       .setPosition(x, faceY)
       .setDepth(y + 0.005)
@@ -425,6 +429,7 @@ export class VillageScene extends Phaser.Scene {
       frame: a.image.frame.name,
       width: a.image.displayWidth,
       faceWidth: a.face.displayWidth,
+      faceTexture: a.face.texture.key,
       grabbed: this.grab !== null,
     };
   }
@@ -449,8 +454,91 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  override update(ms: number): void {
+  private walk(dt: number, x: number, y: number, analog = false): void {
     const game = this.app;
+    const { x: fromX, y: fromY } = game.p;
+    let dx = x;
+    let dy = y;
+    const next = game.route[0];
+    // Following a planned route: steer toward the next waypoint, stepping onto it when close.
+    if (!x && !y && next) {
+      dx = next.x - game.p.x;
+      dy = next.y - game.p.y;
+      if (Math.hypot(dx, dy) < SPEED * dt + 1.6) {
+        if (game.isClear(next.x, next.y)) game.p = { ...next };
+        game.route.shift();
+        if (!game.route.length) {
+          const done = game.target?.action ?? null;
+          game.target = null;
+          done?.();
+        }
+        dx = dy = 0;
+        game.vx = game.vy = 0;
+      }
+    }
+    const length = Math.hypot(dx, dy);
+    if (length && next) {
+      game.vx = (dx / length) * SPEED;
+      game.vy = (dy / length) * SPEED;
+    } else {
+      const ease = Math.min(1, dt * (length ? 26 : 35));
+      const throttle = analog ? Math.min(1, length) : 1;
+      game.vx += ((length ? (dx / length) * SPEED * throttle : 0) - game.vx) * ease;
+      game.vy += ((length ? (dy / length) * SPEED * throttle : 0) - game.vy) * ease;
+    }
+    if (!length && Math.hypot(game.vx, game.vy) < 9) game.vx = game.vy = 0;
+    const brush = game.layout.walking.brushesShrub(game.p.x, game.p.y) ? 0.86 : 1;
+    this.move(game.vx * dt * brush, game.vy * dt * brush);
+    // Another player may have placed a solid object after the route was planned.
+    this.idleStall =
+      game.idle === 'going-home' && next === game.route[0] && fromX === game.p.x && fromY === game.p.y
+        ? this.idleStall + dt
+        : 0;
+    if (this.idleStall >= 0.75) game.resetIdle();
+  }
+
+  /** Phaser pauses rendering in hidden tabs. Step only queued walking and idle state while timers can run. */
+  private bindHiddenWalk(): () => void {
+    const game = this.app;
+    let timer = 0;
+    const toggle = () => {
+      window.clearInterval(timer);
+      if (!document.hidden) return;
+      let last = performance.now();
+      timer = window.setInterval(() => {
+        const now = performance.now();
+        game.updateIdle(now, false);
+        // Keep the collision step small and don't fast-forward travel after a browser freeze.
+        for (
+          let left = Math.min(1, (now - last) / 1000);
+          left > 0 && game.route.length && !game.indoors && !game.modal && !game.friendChat && !game.arriving;
+        ) {
+          const step = Math.min(left, 0.04);
+          this.walk(step, 0, 0);
+          left -= step;
+        }
+        last = now;
+        game.publish();
+        game.sync();
+      }, 250);
+    };
+    document.addEventListener('visibilitychange', toggle);
+    toggle();
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', toggle);
+    };
+  }
+
+  override update(ms: number): void {
+    if (document.hidden) return;
+    const game = this.app;
+    if (this.landscape.terrain !== game.layout.terrain) {
+      this.landscape.destroy();
+      this.landscape = new Landscape(this, game.layout.terrain);
+      this.snapView = true;
+      this.hover = null;
+    }
     const input = this.client.input;
     if (game.modal || game.arriving) {
       input.keys.clear();
@@ -467,55 +555,21 @@ export class VillageScene extends Phaser.Scene {
     const before = { ...game.p };
     const castBeforeWalking = game.state.fishing;
     input.poll();
+    game.updateIdle(performance.now(), input.held || this.grab !== null);
 
     for (const f of game.fx) f.life += dt;
     game.fx = game.fx.filter((f) => f.life < f.duration);
 
-    if (!game.state.start && !game.arriving && !game.modal && !game.friendChat && !this.grab) {
+    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat && !this.grab && game.idle !== 'sleeping') {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
       const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
       const down = +(input.keys.has('s') || input.keys.has('arrowdown'));
       const up = +(input.keys.has('w') || input.keys.has('arrowup'));
-      const ix = right - left;
-      const iy = down - up;
       const axis = input.movePad ?? input.gamePad;
-      const x = axis?.x ?? ix;
-      const y = axis?.y ?? iy;
-      let dx = x;
-      let dy = y;
-      const next = game.route[0];
-      // Following a planned route: steer toward the next waypoint, stepping onto it when close.
-      if (!x && !y && next) {
-        dx = next.x - game.p.x;
-        dy = next.y - game.p.y;
-        if (Math.hypot(dx, dy) < SPEED * dt + 1.6) {
-          if (game.isClear(next.x, next.y)) game.p = { ...next };
-          game.route.shift();
-          if (!game.route.length) {
-            const done = game.target?.action ?? null;
-            game.target = null;
-            done?.();
-          }
-          dx = dy = 0;
-          game.vx = game.vy = 0;
-        }
-      }
-      const length = Math.hypot(dx, dy);
-      if (length && next) {
-        game.vx = (dx / length) * SPEED;
-        game.vy = (dy / length) * SPEED;
-      } else {
-        const ease = Math.min(1, dt * (length ? 26 : 35));
-        const throttle = axis ? Math.min(1, length) : 1;
-        game.vx += ((length ? (dx / length) * SPEED * throttle : 0) - game.vx) * ease;
-        game.vy += ((length ? (dy / length) * SPEED * throttle : 0) - game.vy) * ease;
-      }
-      if (!length && Math.hypot(game.vx, game.vy) < 9) game.vx = game.vy = 0;
-      const brush = brushesShrub(game.p.x, game.p.y) ? 0.86 : 1;
-      this.move(game.vx * dt * brush, game.vy * dt * brush);
+      this.walk(dt, axis?.x ?? right - left, axis?.y ?? down - up, !!axis);
     } else game.vx = game.vy = 0;
 
-    this.travel = game.state.start ? { x: 0, y: 0 } : { x: game.p.x - before.x, y: game.p.y - before.y };
+    this.travel = game.indoors ? { x: 0, y: 0 } : { x: game.p.x - before.x, y: game.p.y - before.y };
     game.walked = Math.hypot(this.travel.x, this.travel.y) > 0.4;
     if (game.walked) {
       if (castBeforeWalking && game.state.fishing === castBeforeWalking) game.cancelFishing();
@@ -531,7 +585,7 @@ export class VillageScene extends Phaser.Scene {
     const quiet = this.quiet();
     const ease = quiet ? 1 : Math.min(1, dt * 5.6);
     const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
-    const focusing = Number(!!game.state.start);
+    const focusing = Number(game.indoors);
     this.focusMix += (focusing - this.focusMix) * ease;
     if (Math.abs(focusing - this.focusMix) < 0.002) this.focusMix = focusing;
     const rest = this.baseZoom();
@@ -652,7 +706,7 @@ export class VillageScene extends Phaser.Scene {
     if (game.arriving) {
       this.hideActor('player');
       this.hideActor('working');
-    } else if (game.state.start) {
+    } else if (game.indoors) {
       this.hideActor('player');
       const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
       const s = SPRITES[frameFor(kind)]!;
@@ -697,6 +751,7 @@ export class VillageScene extends Phaser.Scene {
         this.travel,
         game.draft?.accessory ?? game.state.accessory,
         rest,
+        game.idle === 'sleeping',
       );
     }
 
@@ -721,6 +776,8 @@ export class VillageScene extends Phaser.Scene {
         m.color,
         { x: m.drawX - a, y: m.drawY - b },
         m.accessory,
+        0,
+        m.sleeping,
       );
     }
     this.client.painter.paint(game, this.view);

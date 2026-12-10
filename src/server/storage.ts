@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { fishingSchema } from '../shared/fishing';
 import { expandLegacyBeds, groundSchema } from '../shared/gardening';
+import { mapRecipeSchema } from '../shared/map-recipe';
 import { pocketSchema, starterPocket } from '../shared/pocket';
 import { PLOT_COUNT } from '../shared/village';
 import { emptySpace, type Space } from './rules';
@@ -43,6 +44,8 @@ const profileSchema = z.object({
   hash: z.string(),
   slot: z.number(),
   name: z.string(),
+  passkey: z.object({ id: z.string(), userHandle: z.string(), publicKey: z.string(), counter: z.number() }).optional(),
+  passkeySession: z.object({ hash: z.string(), until: z.number() }).optional(),
   kind: z.string(),
   color: z.string().default(''),
   accessory: z.string(),
@@ -64,6 +67,7 @@ const profileSchema = z.object({
 
 const spaceSchema = z.object({
   title: z.string().default(''),
+  map: z.unknown(),
   rev: z.number(),
   plots: z.array(z.number()),
   ground: groundSchema.optional(),
@@ -92,8 +96,10 @@ export class VillageStore {
       console.error('village_world payload failed validation; starting from an empty space', parsed.error.message);
       return emptySpace();
     }
+    // Don't overwrite edits on a map this build cannot reconstruct.
+    const map = mapRecipeSchema.optional().parse(parsed.data.map);
     const plots = normalizePlots(parsed.data.plots);
-    return { ...parsed.data, plots, ground: parsed.data.ground ?? expandLegacyBeds(plots) };
+    return { ...parsed.data, map, plots, ground: parsed.data.ground ?? expandLegacyBeds(plots) };
   }
 
   write(space: Space): void {

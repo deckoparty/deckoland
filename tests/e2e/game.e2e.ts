@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect, type Page, test } from '@playwright/test';
+import { IDLE_SLEEP_MS, IDLE_WALK_HOME_MS } from '../../src/shared/content';
 
 const MEADOW = { w: 192, h: 192 };
 
@@ -71,6 +72,98 @@ test('solo loop: walk, focus and restyle with real input', async ({ page }, test
   await expect(page.locator('#stage')).not.toHaveClass(/in-focus/);
 });
 
+test('idle solo Decko wakes on input and cancels its automatic walk home', async ({ page }, testInfo) => {
+  await page.clock.install();
+  await boot(page, '/?test');
+  await clearDay(page);
+  await tapWorld(page, 660, 475);
+  await page.waitForFunction(() => window.deckoTest.get().p.x > 640 && window.deckoTest.get().route === 0);
+  await page.clock.fastForward(IDLE_SLEEP_MS - 1000);
+  expect(await page.evaluate(() => window.deckoTest.get().idle)).toBe('awake');
+  await page.clock.fastForward(1000);
+  await page.waitForFunction(() => window.deckoTest.avatar()?.faceTexture.startsWith('asleep-'));
+  await page.screenshot({ path: testInfo.outputPath('idle-sleep.png') });
+
+  const start = await page.evaluate(() => window.deckoTest.get().p.x);
+  await holdKey(page, 'ArrowLeft', 360);
+  expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeLessThan(start - 20);
+  expect(await page.evaluate(() => window.deckoTest.avatar()?.faceTexture)).toMatch(/^eyes-/);
+  await page.clock.fastForward(IDLE_SLEEP_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'sleeping');
+  await page.clock.fastForward(IDLE_WALK_HOME_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'going-home');
+  await page.keyboard.press('2');
+  await expect(page.locator('#equipped')).toHaveText('괭이');
+  expect(await page.evaluate(() => window.deckoTest.get())).toMatchObject({
+    idle: 'awake',
+    route: 0,
+    autoWorking: false,
+  });
+
+  // Start over and let the solo Decko complete the return this time.
+  await page.clock.fastForward(IDLE_SLEEP_MS);
+  await page.waitForFunction(() => window.deckoTest.get().idle === 'sleeping');
+  await page.clock.fastForward(IDLE_WALK_HOME_MS);
+  await expect(page.getByRole('button', { name: '밖으로 나가기' })).toBeVisible();
+  await expect(page.locator('#timer')).toBeHidden();
+  await page.getByRole('button', { name: '밖으로 나가기' }).click();
+  await expect(page.locator('#focusRoom')).toBeHidden();
+  await expect(page.locator('#field canvas')).toBeFocused();
+});
+
+test('shared idle Decko walks home before showing work without coins or public coordinates', async ({
+  browser,
+}, testInfo) => {
+  const first = await browser.newContext();
+  const second = await browser.newContext();
+  try {
+    const a = await first.newPage();
+    const b = await second.newPage();
+    await a.clock.install();
+    await boot(a, '/?test&intro');
+    await boot(b, '/?test&intro');
+    await a.click('#arrival-new');
+    await a.fill('#world-name', '조용한 마을');
+    const room = await enterShared(a, '풀잎', 'red');
+    await b.fill('#arrival-code', room);
+    await b.click('#arrival-join');
+    await enterShared(b, '민트', 'red');
+    const goal = await a.evaluate(() =>
+      [685, 729, 773].find((x) => window.deckoTest.groundAt({ x, y: 473 }) === 'grass'),
+    );
+    expect(goal).toBeDefined();
+    await tapWorld(a, goal!, 473);
+    await a.waitForFunction(() => window.deckoTest.get().p.x > 670 && window.deckoTest.get().route === 0);
+    const start = await a.evaluate(() => window.deckoTest.get());
+    const peer = () => b.evaluate(() => window.deckoTest.get().peers.find((p) => p.name === '풀잎'));
+
+    await a.clock.fastForward(IDLE_SLEEP_MS);
+    await expect.poll(peer).toMatchObject({ sleeping: true, busy: false, x: expect.any(Number) });
+    await a.clock.fastForward(IDLE_WALK_HOME_MS);
+    await a.waitForFunction((from) => {
+      const s = window.deckoTest.get();
+      return s.idle === 'going-home' && s.p.x < from - 24;
+    }, start.p.x);
+    await expect(a.locator('#focusRoom')).toBeHidden();
+    await expect(a.locator('#focusStatus')).toHaveText('일하는 중');
+    await expect(a.locator('#timer')).toBeHidden();
+    await expect.poll(peer).toMatchObject({ busy: true, autoWorking: true, x: undefined, y: undefined });
+    await a.clock.fastForward(61_000);
+    expect(await a.evaluate(() => window.deckoTest.get())).toMatchObject({
+      autoWorking: true,
+      coins: start.coins,
+      start: 0,
+    });
+    await a.screenshot({ path: testInfo.outputPath('idle-working.png') });
+    await a.keyboard.press('e');
+    await expect(a.locator('#focusRoom')).toBeHidden();
+    await expect.poll(peer).toMatchObject({ busy: false, x: 448, y: 435 });
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});
+
 test('shared space: two players meet, chat and see the same ground edits', async ({ browser }, testInfo) => {
   const first = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const second = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -125,8 +218,12 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await expect(b.locator('#field canvas')).toBeFocused();
   await b.keyboard.press('3');
   await expect(b.locator('#equipped')).toHaveText('흙길');
-  await tapWorld(b, 572, 486);
-  await expect.poll(() => a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('path');
+  const patch = await b.evaluate(() =>
+    [572, 616, 660, 704].map((x) => ({ x, y: 486 })).find((p) => window.deckoTest.groundAt(p) === 'grass'),
+  );
+  expect(patch).toBeDefined();
+  await tapWorld(b, patch!.x, patch!.y);
+  await expect.poll(() => a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
 
   // Disconnecting removes presence, but the house and the resident remain in the roster.
   await openMenuItem(b, '#worldSelect');
@@ -139,13 +236,13 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await openMenuItem(a, '#worldSelect');
   await a.getByRole('button', { name: '내 첫 마을', exact: true }).click();
   await expect(a.locator('#netState')).toHaveText('혼자 월드');
-  expect(await a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('grass');
+  expect(await a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).not.toBe('path');
   await boot(a, '/?test&intro');
   await expect(a.getByRole('heading', { name: '내 월드', exact: true })).toBeVisible();
   await a.getByRole('button', { name: '봄 강변 내가 만든 월드' }).click();
   await expect(a.locator('#arrival')).toBeHidden();
   expect(await a.evaluate(() => window.deckoTest.get().slot)).toBe(0);
-  expect(await a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('path');
+  expect(await a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
   await b.reload();
   await b.getByRole('button', { name: '봄 강변 참가한 월드' }).click();
   await expect(b.locator('#arrival')).toBeHidden();
@@ -372,9 +469,19 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await expect(visitor.locator('#arrival')).toBeHidden();
     expect(await visitor.evaluate(() => window.deckoTest.get().kind)).toBe('green');
     expect(await visitor.evaluate(() => document.activeElement?.parentElement?.id)).toBe('field');
+    const sharedPond = await host.evaluate(() => window.deckoTest.places.pond);
+    expect(await visitor.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
     const before = await host.evaluate(() => window.deckoTest.get().p.x);
     await holdKey(host, 'd', 330);
     expect(await host.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThan(before + 10);
+    await openMenuItem(host, '#worldSelect');
+    await createSolo(host, '내 숲', '새싹');
+    const soloPond = await host.evaluate(() => window.deckoTest.places.pond);
+    expect(soloPond).not.toEqual(sharedPond);
+    await openMenuItem(host, '#worldSelect');
+    await host.getByRole('button', { name: '강 너머 내가 만든 월드' }).click();
+    await expect(host.locator('#arrival')).toBeHidden();
+    expect(await host.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
   } finally {
     await first.close();
     await guest.close();
@@ -519,6 +626,58 @@ test('touch: the chat tap target and composer work in a narrow viewport', async 
   } finally {
     await context.close();
   }
+});
+
+test('a new solo island keeps its rendered map and edits after reload', async ({ page }, testInfo) => {
+  await boot(page, '/?test&intro');
+  const originalPond = await page.evaluate(() => window.deckoTest.places.pond);
+  await createSolo(page, '새봄 섬', '새봄');
+  await clearDay(page);
+  const pond = await page.evaluate(() => window.deckoTest.places.pond!);
+  expect(pond).not.toEqual(originalPond);
+  expect(await page.evaluate(({ x, y }) => window.deckoTest.clear(x, y - 50), pond)).toBe(false);
+
+  const patch = await page.evaluate(() =>
+    [528, 572, 616, 660].map((x) => ({ x, y: 486 })).find((p) => window.deckoTest.groundAt(p) === 'grass'),
+  );
+  expect(patch).toBeDefined();
+  await page.keyboard.press('3');
+  await tapWorld(page, patch!.x, patch!.y);
+  await expect.poll(() => page.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
+  await boot(page, '/?test&intro');
+  await page.getByRole('button', { name: '새봄 섬', exact: true }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.places.pond)).toEqual(pond);
+  expect(await page.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
+
+  await page.click('#mapButton');
+  const map = page.locator('#fullMap');
+  await expect(map).toBeVisible();
+  const bankPixel = await map.evaluate((canvas: HTMLCanvasElement, pond) => {
+    const bounds = window.deckoTest.bounds;
+    const scale = Math.min((canvas.width - 12) / bounds.w, (canvas.height - 12) / bounds.h);
+    const x = (canvas.width - bounds.w * scale) / 2 + (pond.x - bounds.x) * scale;
+    const y = (canvas.height - bounds.h * scale) / 2 + (pond.y - bounds.y) * scale;
+    // Sample the far half of the pond, away from the map label drawn above the bank.
+    const pixel = canvas.getContext('2d')!.getImageData(Math.round(x), Math.round(y - 105 * scale), 1, 1).data;
+    return {
+      x: (x * canvas.clientWidth) / canvas.width,
+      y: (y * canvas.clientHeight) / canvas.height,
+      pixel: [...pixel],
+    };
+  }, pond);
+  expect(bankPixel.pixel).toEqual([129, 169, 175, 255]);
+  await page.screenshot({ path: testInfo.outputPath('generated-island-map.png'), animations: 'disabled' });
+  await map.click({ position: { x: bankPixel.x, y: bankPixel.y } });
+  await page.waitForFunction(
+    ({ x, y }) => {
+      const { p, route } = window.deckoTest.get();
+      return route === 0 && Math.hypot(p.x - x, p.y - y) < 10;
+    },
+    pond,
+    { timeout: 15_000 },
+  );
+  await page.screenshot({ path: testInfo.outputPath('generated-pond.png') });
 });
 
 test('short viewport: first arrival validation and plaza chat return keyboard focus to the world', async ({ page }) => {

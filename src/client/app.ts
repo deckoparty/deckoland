@@ -1,42 +1,47 @@
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
-import { COIN_EVERY_MS, COINS_PER_TICK, FOCUS_MS, POT_PRICE, STARTING_COINS } from '../shared/content';
+import {
+  COIN_EVERY_MS,
+  COINS_PER_TICK,
+  FOCUS_MS,
+  IDLE_SLEEP_MS,
+  IDLE_WALK_HOME_MS,
+  POT_PRICE,
+  STARTING_COINS,
+} from '../shared/content';
 import { CAST_RANGE, canCast, castLine, type Fishing, reelLine } from '../shared/fishing';
 import {
-  actionSpot,
-  blockedByObject,
   cellAt,
   cellCenter,
   emptyGround,
   expandLegacyBeds,
   type GroundState,
-  gridObjects,
-  groundKind,
   groundSchema,
-  hitObject,
   type LandAction,
-  landAction,
-  objectAt,
   REACH,
   type Tool,
-  tendGround,
   treeObject,
 } from '../shared/gardening';
+import { loadLayout } from '../shared/layout';
+import { type MapRecipe, mapRecipeSchema, newMapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { type Point, villageMap } from '../shared/village';
-import { arrival, houseBlocked } from '../shared/walkable';
+import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
 import { el } from './ui/dom';
-import { clear, isWater, plan } from './world';
+import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
 export type NetStatus = 'solo' | 'connecting' | 'online' | 'reconnecting';
-export type ModalName = 'menu' | 'style' | 'settings' | 'residents' | 'bag' | 'map';
+export type ModalName = 'menu' | 'style' | 'settings' | 'residents' | 'bag' | 'map' | 'profile';
 export type ActionKey =
+  | 'rename'
   | 'focus-start'
   | 'focus-stop'
+  | 'auto-work-start'
+  | 'auto-work-stop'
   | 'buy-pot'
   | 'place-pot'
   | 'tend'
@@ -53,6 +58,7 @@ export interface SoloMessage {
 
 /** The player's own profile, as saved in this browser for solo play. */
 export interface Profile extends Identity {
+  map?: MapRecipe;
   coins: number;
   /** Epoch start of the current solo focus session, or 0. */
   start: number;
@@ -139,6 +145,7 @@ export class Game {
   readonly library = new WorldLibrary();
   private view = { ...viewSettings(loadObject(LEGACY_SOLO)), ...viewSettings(loadObject(VIEW_KEY)) };
   state: Profile = this.freshState();
+  layout = loadLayout();
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
@@ -160,6 +167,9 @@ export class Game {
   p: Point = { x: 468, y: 472 };
   route: Point[] = [];
   target: { goal: Point; action: (() => void) | null } | null = null;
+  idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
+  autoWorking = false;
+  private idleSince = performance.now();
   friendChat = false;
   tool: Tool = 'hand';
   heading: Point = { x: 0, y: 1 };
@@ -177,6 +187,8 @@ export class Game {
   retryTimer = 0;
   roomName = '';
   profileName = '';
+  guestToken?: string;
+  passkeySession?: string;
   worldState: (WorldState & { serverNow?: number }) | null = null;
   onlineSelf: SelfState | null = null;
   clockSkew = 0;
@@ -193,9 +205,13 @@ export class Game {
   readonly sound = new Sound();
 
   constructor() {
-    for (const [name, place] of Object.entries(villageMap.places)) this.places[name] = { ...place };
-    this.places.home = { ...this.homePlace(0), label: '내 집' };
-    this.places.pot = this.potPlace(0);
+    this.refreshPlaces();
+  }
+
+  private refreshPlaces(): void {
+    for (const [name, place] of Object.entries(this.layout.terrain.places)) this.places[name] = { ...place };
+    this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
+    this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
     this.places.farm!.label = '들판';
     this.places.trail!.label = '과수원';
     this.places.shop!.label = '상점';
@@ -208,8 +224,16 @@ export class Game {
     return { ...defaultProfile(), ...this.view };
   }
 
+  useMap(recipe?: MapRecipe): void {
+    const next = loadLayout(recipe, this.layout);
+    if (next === this.layout) return;
+    this.layout = next;
+    this.refreshPlaces();
+    this.fx = [];
+  }
+
   openSolo(id: string, title: string, identity?: Identity): boolean {
-    const { ground, plots, pocket, messages, ...other } = loadObject(soloKey(id));
+    const { ground, plots, pocket, messages, map, ...other } = loadObject(soloKey(id));
     const loaded = groundSchema.safeParse(ground);
     const savedPocket = pocketSchema.safeParse(pocket);
     this.state = {
@@ -217,6 +241,7 @@ export class Game {
       ...other,
       ...this.view,
       ...identity,
+      map: identity ? newMapRecipe() : mapRecipeSchema.safeParse(map).data,
       fishing: null,
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
       pocket: savedPocket.success ? savedPocket.data : starterPocket(),
@@ -225,6 +250,7 @@ export class Game {
     this.soloId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
+    this.useMap(this.state.map);
     this.setSlot(0);
     this.sync();
     const saved = this.save();
@@ -249,6 +275,59 @@ export class Game {
     this.view = viewSettings({ ...this.state });
     storeObject(VIEW_KEY, this.view);
     this.save();
+  }
+
+  get indoors(): boolean {
+    return !!this.state.start || this.autoWorking;
+  }
+
+  /** Wakes before the input is handled, so the same input can move or act. */
+  recordActivity(): void {
+    this.resetIdle();
+    // The start packet may already be in flight. WebSocket order puts the exit after it.
+    if (!this.autoWorking && this.actionPending.has('auto-work-start::')) this.locationAction('auto-work-stop');
+  }
+
+  resetIdle(): void {
+    if (this.idle === 'going-home') {
+      this.route = [];
+      this.target = null;
+      this.vx = this.vy = 0;
+    }
+    this.idle = 'awake';
+    this.idleSince = performance.now();
+  }
+
+  updateIdle(now: number, heldInput: boolean): void {
+    if (
+      heldInput ||
+      this.arriving ||
+      this.modal ||
+      this.friendChat ||
+      this.indoors ||
+      (this.netStatus !== 'solo' && (this.netStatus !== 'online' || !this.worldReady)) ||
+      (this.idle !== 'going-home' && this.route.length)
+    ) {
+      this.resetIdle();
+      return;
+    }
+    const elapsed = now - this.idleSince;
+    if (this.idle === 'awake' && elapsed >= IDLE_SLEEP_MS) {
+      this.cancelFishing();
+      this.idle = 'sleeping';
+      this.idleSince = now;
+    } else if (this.idle === 'sleeping' && elapsed >= IDLE_WALK_HOME_MS) {
+      const door = this.layout.walking.arrival(this.places.home!);
+      if (this.go(door, () => this.startAutoWork(door))) this.idle = 'going-home';
+      else this.resetIdle();
+    }
+  }
+
+  private startAutoWork(door: Point): void {
+    this.resetIdle();
+    if (this.distanceTo(door) > 24) return;
+    if (this.netStatus === 'online') this.locationAction('auto-work-start');
+    else if (this.netStatus === 'solo') this.autoWorking = true;
   }
 
   /** Server time, corrected by the latest observed clock skew. */
@@ -287,6 +366,11 @@ export class Game {
   /** Applies the server's view of my profile. */
   palette(self: SelfState): void {
     this.onlineSelf = self;
+    if (self.name) {
+      this.state.name = this.profileName = self.name;
+      const saved = this.library.shared(this.activeRoom);
+      if (saved && saved.name !== self.name) this.library.remember({ ...saved, name: self.name });
+    }
     for (const k of [
       'coins',
       'bought',
@@ -305,7 +389,9 @@ export class Game {
       if (self[k] !== undefined) (this.state as unknown as Record<string, unknown>)[k] = self[k];
     }
     this.state.start = self.focusStarted ?? (self.busyUntil ? self.busyUntil - FOCUS_MS : 0);
-    if (this.state.start) {
+    this.autoWorking = self.autoWorking === true;
+    if (this.indoors) {
+      this.resetIdle();
       this.friendChat = false;
       this.route = [];
       this.target = null;
@@ -324,7 +410,8 @@ export class Game {
     this.state.ground = w.ground ?? expandLegacyBeds(w.plots);
     this.worldReady = true;
     if (!this.arriving && built.length) {
-      if (houseBlocked(this.p.x, this.p.y, built)) this.p = arrival(this.p, (x, y) => this.isClear(x, y));
+      if (houseBlocked(this.p.x, this.p.y, built))
+        this.p = this.layout.walking.arrival(this.p, (x, y) => this.isClear(x, y));
       if (this.target) this.go(this.target.goal, this.target.action);
     }
   }
@@ -402,8 +489,8 @@ export class Game {
   /** Walks to a spot, then runs an action. */
   go(goal: Point, action: (() => void) | null = null): boolean {
     this.cancelFishing();
-    if (this.state.start) {
-      this.notice('집중을 마치면 나갈 수 있어.');
+    if (this.indoors) {
+      this.notice('먼저 집에서 나와 줘.');
       return false;
     }
     this.route = plan(this.p, goal, (x, y) => this.isClear(x, y));
@@ -413,7 +500,7 @@ export class Game {
   }
 
   equip(tool: Tool): void {
-    if (this.state.start || this.modal || this.tool === tool) return;
+    if (this.indoors || this.modal || this.tool === tool) return;
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = tool;
     this.route = [];
@@ -428,6 +515,7 @@ export class Game {
     const now = this.worldNow();
     const ground = this.state.ground;
     if (this.tool === 'rod') return null;
+    const { gridObjects, landAction } = this.layout.garden;
     if (this.tool !== 'hand') return landAction(ground, this.tool, this.aimCell(), now);
     const ahead = this.aimCell();
     let best: LandAction | null = null;
@@ -453,12 +541,13 @@ export class Game {
         this.reel();
         return true;
       }
-      if (!isWater(point.x, point.y)) return false;
+      if (!this.layout.walking.isWater(point.x, point.y)) return false;
       this.castAt(point);
       return true;
     }
     const ground = this.state.ground;
     const now = this.worldNow();
+    const { actionSpot, groundKind, hitObject, landAction, objectAt } = this.layout.garden;
     const picked = hitObject(ground, point, now);
     const index = picked >= 0 ? picked : cellAt(point);
     const action = landAction(ground, this.tool, index, now);
@@ -495,7 +584,8 @@ export class Game {
   }
 
   private tend({ op, index }: LandAction): void {
-    if (this.state.start || this.modal) return;
+    if (this.indoors || this.modal) return;
+    const { actionSpot, tendGround } = this.layout.garden;
     const spot = actionSpot(index);
     if (!spot || this.distanceTo(spot) > REACH) return void this.notice('조금 더 가까이 가 봐.');
     if (op === 'rest') {
@@ -526,14 +616,15 @@ export class Game {
   fishTarget(): Point | null {
     for (const d of [21, 36, 51, 70, 88]) {
       const p = { x: this.p.x + this.heading.x * d, y: this.p.y + this.heading.y * d };
-      if (canCast(this.p, p)) return p;
+      if (canCast(this.p, p, this.layout.walking)) return p;
     }
     return null;
   }
 
   castAt(spot: Point): void {
-    if (this.state.start || this.modal || this.state.fishing) return;
-    if (!canCast(this.p, spot)) {
+    if (this.indoors || this.modal || this.state.fishing) return;
+    const { walking } = this.layout;
+    if (!canCast(this.p, spot, walking)) {
       let closest: Point | null = null;
       let best = Infinity;
       for (const r of [22, 45, CAST_RANGE - 7])
@@ -541,14 +632,14 @@ export class Game {
           const a = (i * Math.PI) / 8;
           const stand = { x: spot.x + Math.cos(a) * r, y: spot.y + Math.sin(a) * r };
           const d = this.distanceTo(stand);
-          if (d < best && this.isClear(stand.x, stand.y) && canCast(stand, spot)) {
+          if (d < best && this.isClear(stand.x, stand.y) && canCast(stand, spot, walking)) {
             closest = stand;
             best = d;
           }
         }
       if (closest)
         this.go(closest, () => {
-          if (canCast(this.p, spot)) this.castAt(spot);
+          if (canCast(this.p, spot, walking)) this.castAt(spot);
         });
       else this.notice('해안 가까운 물에 던져 봐.');
       return;
@@ -557,7 +648,7 @@ export class Game {
     this.target = null;
     this.vx = this.vy = 0;
     if (this.netStatus !== 'solo') return void this.locationAction('cast', { ...spot });
-    this.state.fishing = castLine(this.p, spot, this.worldNow());
+    this.state.fishing = castLine(this.p, spot, this.worldNow(), walking);
     this.notice('입질을 기다려.');
   }
 
@@ -566,7 +657,7 @@ export class Game {
     if (!line) return;
     if (this.netStatus !== 'solo') return void this.locationAction('reel');
     this.state.fishing = null;
-    if (reelLine(this.p, line, this.worldNow())) {
+    if (reelLine(this.p, line, this.worldNow(), this.layout.walking)) {
       this.state.fish++;
       this.burst(line.x, line.y, 'bloom');
       this.notice('물고기를 잡았어.');
@@ -583,6 +674,12 @@ export class Game {
   /** Explicit destinations (such as the focus button) do not use the equipped tool. */
   act(key?: string | null): void {
     this.sync();
+    if (this.autoWorking) {
+      if (this.owner) this.locationAction('auto-work-stop');
+      else this.autoWorking = false;
+      this.resetIdle();
+      return;
+    }
     if (key === undefined && !this.state.start) {
       if (this.tool === 'rod') {
         if (this.state.fishing) this.reel();
@@ -597,7 +694,7 @@ export class Game {
       if (hint) return void this.tend(hint);
       if (this.tool !== 'hand') {
         this.notice(
-          groundKind(this.state.ground, this.aimCell(), this.worldNow()) === 'seed'
+          this.layout.garden.groundKind(this.state.ground, this.aimCell(), this.worldNow()) === 'seed'
             ? '새싹이 크는 중이야.'
             : '앞에 가꿀 수 있는 땅을 바라봐.',
         );
@@ -619,7 +716,7 @@ export class Game {
       this.notice('집중을 마쳤어.');
     } else if (key === 'home') {
       this.cancelFishing();
-      this.p = arrival(this.places.home!);
+      this.p = this.layout.walking.arrival(this.places.home!);
       this.state.start = Date.now();
       this.state.paid = 0;
       this.route = [];
@@ -648,24 +745,24 @@ export class Game {
   }
 
   toggleChat(): void {
-    if (this.arriving || this.modal || this.state.start) return;
+    if (this.arriving || this.modal || this.indoors) return;
     this.friendChat = !this.friendChat;
     if (this.friendChat) this.queued = 0;
   }
 
   /** Shares my position and look; packets are throttled and deduplicated. */
   publish(force = false): void {
-    if (!this.owner) return;
-    const o: { type: 'move'; x?: number; y?: number } = { type: 'move' };
-    if (!this.state.start) {
-      o.x = Math.round(this.p.x);
-      o.y = Math.round(this.p.y);
-    }
-    const packet = JSON.stringify(o);
+    if (!this.owner || this.indoors) return;
+    const packet = JSON.stringify({
+      type: 'move',
+      x: Math.round(this.p.x),
+      y: Math.round(this.p.y),
+      ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
+    });
     if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
     this.sentAt = Date.now();
     this.lastPacket = packet;
-    this.send(o);
+    if (this.socket?.readyState === 1) this.socket.send(packet);
   }
 
   send(message: unknown): void {
@@ -674,10 +771,12 @@ export class Game {
 
   /** Points `home` and `pot` at my house and stands me at the door. */
   setSlot(n: number): void {
+    this.resetIdle();
+    this.autoWorking = false;
     this.slot = Number.isInteger(n) && villageMap.homes[n] ? n : 0;
     this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
-    this.p = arrival(this.places.home!, (x, y) => clear(x, y, this.homeSlots));
+    this.p = this.layout.walking.arrival(this.places.home!);
     this.heading = { x: 0, y: 1 };
     this.route = [];
     this.target = null;
@@ -685,6 +784,8 @@ export class Game {
 
   /** Whether a tap on the ground is on walkable ground (used when resuming). */
   isClear(x: number, y: number): boolean {
-    return clear(x, y, this.homeSlots) && !blockedByObject(this.state.ground, x, y);
+    return (
+      this.layout.walking.clear(x, y, this.homeSlots) && !this.layout.garden.blockedByObject(this.state.ground, x, y)
+    );
   }
 }

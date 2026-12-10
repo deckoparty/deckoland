@@ -24,10 +24,10 @@ export function shrubContact(s: Shrub, x: number, y: number): number {
   return Math.hypot((x - s.x) / (s.rx + 5), (y - s.y) / (s.ry + 9));
 }
 
-export function sceneryBlocked(x: number, y: number): boolean {
-  return scenery.some((s) => Math.hypot((x - s.x) / s.rx, (y - s.y) / s.ry) < 0.57);
+export function sceneryBlocked(x: number, y: number, shrubs = scenery): boolean {
+  return shrubs.some((s) => Math.hypot((x - s.x) / s.rx, (y - s.y) / s.ry) < 0.57);
 }
 
-export function brushesShrub(x: number, y: number): boolean {
-  return scenery.some((s) => shrubContact(s, x, y) < 1);
+export function brushesShrub(x: number, y: number, shrubs = scenery): boolean {
+  return shrubs.some((s) => shrubContact(s, x, y) < 1);
 }

@@ -19,15 +19,36 @@ import {
   TOKEN_REFILL_PER_MS,
   WORLD_TITLE_MAX_LENGTH,
 } from '../shared/content';
-import { type ActionMessage, actionSchema, type ChatEntry } from '../shared/protocol';
+import { legacyLayout, loadLayout } from '../shared/layout';
+import { newMapRecipe } from '../shared/map-recipe';
+import {
+  type ActionMessage,
+  actionSchema,
+  type ChatEntry,
+  moveFields,
+  type PasskeyMode,
+  passkeyFinish,
+  passkeyStart,
+  type ServerMessage,
+} from '../shared/protocol';
 import { villageMap } from '../shared/village';
-import { arrival, clear, houseBlocked } from '../shared/walkable';
+import { houseBlocked } from '../shared/walkable';
+import {
+  authenticationOptions,
+  PASSKEY_SESSION_MS,
+  PASSKEY_TIMEOUT_MS,
+  passkeyContext,
+  registerPasskey,
+  registrationOptions,
+  verifyPasskey,
+} from './passkeys';
 import {
   applyAction,
   cleanText,
   closeFocus,
   createProfile,
   isBusy,
+  isIndoors,
   presence,
   type Space,
   selfState,
@@ -38,12 +59,6 @@ import {
 } from './rules';
 import { VillageStore } from './storage';
 
-interface Player {
-  id: string;
-  x?: number;
-  y?: number;
-}
-
 /** Per-socket state, stored on the hibernating WebSocket. Only token hashes live here. */
 interface Attachment {
   room: string;
@@ -52,7 +67,9 @@ interface Attachment {
   updated: number;
   lastChat: number;
   hash?: string;
-  player?: Player;
+  player?: User['player'];
+  origin?: string;
+  passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
 
 type Connected = User & { ws: WebSocket; attachment: Attachment };
@@ -71,15 +88,24 @@ async function tokenHash(token: string): Promise<string> {
   return Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+const PASSKEY_MAX_BYTES = 8192;
+const PASSKEY_ERROR = '패스키를 확인하지 못했어. 다시 시도해 줘.';
+const attachmentOf = (ws: WebSocket): Attachment | null => ws.deserializeAttachment() ?? null;
+
 const joinEnvelope = z.object({ type: z.literal('join') }).passthrough();
 const syncEnvelope = z.object({ type: z.literal('sync') }).passthrough();
 const moveEnvelope = z.object({ type: z.literal('move') }).passthrough();
 const chatEnvelope = z.object({ type: z.literal('chat') }).passthrough();
-const moveFields = z.object({ x: z.number(), y: z.number() });
 const chatFields = z.object({ text: z.string() });
 
 export class VillageSpace extends DurableObject {
   private readonly store: VillageStore;
+  private layout = legacyLayout;
+
+  private layoutFor(space: Space) {
+    this.layout = loadLayout(space.map, this.layout);
+    return this.layout;
+  }
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -125,10 +151,10 @@ export class VillageSpace extends DurableObject {
   }
 
   /** Ends a finished focus session for this user. Returns true when it just completed. */
-  private syncFinish(user: Connected, time: number): boolean {
+  private syncFinish(user: Connected, space: Space, time: number): boolean {
     if (user.profile.busyUntil && time >= user.profile.busyUntil) {
       closeFocus(user.profile, time);
-      setDoor(user);
+      setDoor(user, this.layoutFor(space).walking);
       user.ws.serializeAttachment(user.attachment);
       return true;
     }
@@ -165,6 +191,7 @@ export class VillageSpace extends DurableObject {
     this.ctx.acceptWebSocket(pair[1], ['pending']);
     pair[1].serializeAttachment({
       room,
+      origin: url.origin,
       joinBy: now() + PENDING_JOIN_MS,
       tokens: TOKEN_BUCKET,
       updated: now(),
@@ -175,18 +202,23 @@ export class VillageSpace extends DurableObject {
   }
 
   private async join(ws: WebSocket, input: z.infer<typeof joinEnvelope>): Promise<void> {
-    const init = ws.deserializeAttachment();
+    const init = attachmentOf(ws);
     const name = cleanText(input.name, NAME_MAX_LENGTH);
     if (!init || init.hash || !name || roomCode(input.room) !== init.room) {
       ws.close(1008, 'invalid join');
       return;
     }
     const candidate = typeof input.token === 'string' && TOKEN_PATTERN.test(input.token) ? input.token : null;
+    const resume = typeof input.session === 'string' && TOKEN_PATTERN.test(input.session) ? input.session : null;
     const fresh = crypto.randomUUID();
     // Hash credentials before touching live state; only hashes are persisted.
-    const [supplied, generated] = await Promise.all([candidate ? tokenHash(candidate) : null, tokenHash(fresh)]);
+    const [supplied, session, generated] = await Promise.all([
+      candidate ? tokenHash(candidate) : null,
+      resume ? tokenHash(resume) : null,
+      tokenHash(fresh),
+    ]);
 
-    const attachment = ws.deserializeAttachment();
+    const attachment = attachmentOf(ws);
     if (ws.readyState !== 1 || !attachment || attachment.hash) return;
     const time = now();
     const space = this.store.read();
@@ -199,13 +231,15 @@ export class VillageSpace extends DurableObject {
       ws.close(1008, 'join timeout');
       return;
     }
-    let profile = supplied ? space.profiles.find((p) => p.hash === supplied) : undefined;
-    if (!profile && (input.resume === true || input.token != null)) {
+    let profile = space.profiles.find(
+      (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
+    );
+    if (!profile && (input.resume === true || input.session != null || input.token != null)) {
       this.send(ws, {
         type: 'error',
-        message: '저장된 주민 정보를 확인하지 못했어. 이 월드에 처음 들어갔던 브라우저인지 확인해 줘.',
+        message: '저장된 주민 정보를 확인하지 못했어. 처음 들어간 브라우저나 패스키로 다시 시도해 줘.',
       });
-      ws.close(1008, 'invalid member');
+      ws.close(1008, 'invalid saved profile');
       return;
     }
     if (!profile && input.create === true && space.profiles.length) {
@@ -213,30 +247,45 @@ export class VillageSpace extends DurableObject {
       ws.close(1008, 'space exists');
       return;
     }
-    const active = this.allUsers(space);
-    if (profile && active.some((x) => x.profile.hash === profile?.hash)) {
-      this.send(ws, { type: 'error', message: '이 집은 다른 탭에서 이미 사용 중이야.' });
-      ws.close(1008, 'profile active');
-      return;
-    }
-    if ((!profile && space.profiles.length >= MAX_PLAYERS) || active.length >= MAX_PLAYERS) {
-      this.send(ws, { type: 'error', message: `이 월드는 주민 ${MAX_PLAYERS}명이 모두 찼어.` });
-      ws.close(1008, 'room full');
-      return;
-    }
     const first = !profile;
     if (!profile) {
       if (!space.profiles.length) space.title = cleanText(input.title, WORLD_TITLE_MAX_LENGTH) ?? `${name}의 마을`;
+      // Explicit creation of an empty space is the only time its geography can change.
+      if (!space.profiles.length && input.create === true) space.map ??= newMapRecipe();
       profile = createProfile(generated, space.profiles.length, name);
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
-      space.profiles.push(profile);
     }
+    this.admit(ws, attachment, space, profile, { first, token: first ? fresh : candidate });
+  }
+
+  private admit(
+    ws: WebSocket,
+    attachment: Attachment,
+    space: Space,
+    profile: User['profile'],
+    { first = false, token = null, session }: { first?: boolean; token?: string | null; session?: string },
+  ): void {
+    const time = now();
+    const active = this.allUsers(space);
+    if (active.some((x) => x.profile.hash === profile.hash)) {
+      this.send(ws, {
+        type: 'error',
+        message: '다른 탭이나 기기에서 이 집을 사용 중이야. 거기서 마을을 나간 뒤 다시 들어와 줘.',
+      });
+      ws.close(1008, 'profile active');
+      return;
+    }
+    if ((first && space.profiles.length >= MAX_PLAYERS) || active.length >= MAX_PLAYERS) {
+      this.send(ws, { type: 'error', message: `이 월드는 주민 ${MAX_PLAYERS}명이 모두 찼어.` });
+      ws.close(1008, 'room full');
+      return;
+    }
+    if (first) space.profiles.push(profile);
     const expired = profile.busyUntil > 0 && time >= profile.busyUntil;
-    const changed = first || profile.name !== name || expired;
+    const changed = first || expired;
     profile.fishing = null;
-    profile.name = name;
     closeFocus(profile, time);
     if (changed) space.rev++;
     this.store.write(space);
@@ -244,20 +293,24 @@ export class VillageSpace extends DurableObject {
     attachment.hash = profile.hash;
     attachment.player = { id: crypto.randomUUID() };
     delete attachment.joinBy;
+    delete attachment.passkey;
     const user: Connected = { ws, profile, player: attachment.player, attachment };
-    if (!isBusy(profile, time)) setDoor(user);
+    const { walking } = this.layoutFor(space);
+    if (!isBusy(profile, time)) setDoor(user, walking);
     ws.serializeAttachment(attachment);
 
     this.send(ws, {
       type: 'welcome',
       id: attachment.player.id,
       slot: profile.slot,
-      token: first ? fresh : candidate,
+      token,
+      ...(session ? { session } : {}),
       peers: active.map((x) => presence(x, time)),
       messages: space.messages,
+      map: space.map,
       self: selfState(profile, time),
       world: worldState(space, time),
-    });
+    } satisfies ServerMessage);
     if (changed) this.broadcastWorld(space, time, ws);
     if (first) {
       // A walker on a newly built footprint stands just outside it, rather than getting stuck indoors.
@@ -267,7 +320,7 @@ export class VillageSpace extends DurableObject {
         if (x == null || y == null || !houseBlocked(x, y, [profile.slot])) continue;
         Object.assign(
           peer.player,
-          arrival({ x, y }, (a, b) => clear(a, b, slots)),
+          walking.arrival({ x, y }, (a, b) => walking.clear(a, b, slots)),
         );
         peer.ws.serializeAttachment(peer.attachment);
         this.share({ type: 'presence', ...presence(peer, time) }, peer.ws);
@@ -277,12 +330,100 @@ export class VillageSpace extends DurableObject {
     this.ctx.waitUntil(this.schedule());
   }
 
+  private passkeyError(ws: WebSocket, message = PASSKEY_ERROR): void {
+    this.send(ws, { type: 'passkey-error', message });
+  }
+
+  private async beginPasskey(ws: WebSocket, init: Attachment, mode: PasskeyMode): Promise<void> {
+    const context = init.origin && passkeyContext(init.origin);
+    if (!context || (mode === 'register') !== !!init.hash) return this.passkeyError(ws);
+    if (!init.hash && (init.passkey || (init.joinBy ?? 0) < now())) return this.passkeyError(ws);
+    const space = this.store.read();
+    const profile = space.profiles.find((p) => p.hash === init.hash);
+    const keys = space.profiles.flatMap((p) => (p.passkey ? [p.passkey] : []));
+    if (mode === 'register' && !profile) return this.passkeyError(ws);
+    if (mode === 'sign-in' && !keys.length)
+      return this.passkeyError(ws, '이 마을에 등록된 패스키가 없어. 기존 기기에서 먼저 등록해 줘.');
+
+    const options = profile
+      ? await registrationOptions(context, profile.name, init.room, profile.slot)
+      : await authenticationOptions(context, keys);
+    const attachment = attachmentOf(ws);
+    if (ws.readyState !== 1 || !attachment || attachment.hash !== init.hash) return;
+    const until = now() + PASSKEY_TIMEOUT_MS + 5_000;
+    if (!attachment.hash) attachment.joinBy = until;
+    attachment.passkey = {
+      mode,
+      challenge: options.challenge,
+      until,
+      ...('user' in options ? { userHandle: options.user.id } : {}),
+    };
+    ws.serializeAttachment(attachment);
+    this.send(ws, { type: 'passkey-options', mode, options });
+    if (!attachment.hash) this.ctx.waitUntil(this.schedule());
+  }
+
+  private async finishPasskey(
+    ws: WebSocket,
+    init: Attachment,
+    response: z.infer<typeof passkeyFinish>['response'],
+  ): Promise<void> {
+    const attempt = init.passkey;
+    const context = init.origin && passkeyContext(init.origin);
+    if (!attempt || !context || attempt.until < now()) return this.passkeyError(ws);
+    delete init.passkey;
+    ws.serializeAttachment(init); // Consume before awaiting verification; challenges are single-use.
+    const before = this.store.read();
+    if (attempt.mode === 'register' && init.hash && attempt.userHandle) {
+      const original = before.profiles.find((p) => p.hash === init.hash);
+      if (!original) return this.passkeyError(ws);
+      const session = crypto.randomUUID();
+      const [key, hash] = await Promise.all([
+        registerPasskey(context, attempt.challenge, attempt.userHandle, response),
+        tokenHash(session),
+      ]);
+      const live = attachmentOf(ws);
+      if (!key || ws.readyState !== 1 || live?.hash !== init.hash || live.passkey) return this.passkeyError(ws);
+      const next = this.store.read();
+      const profile = next.profiles.find((p) => p.hash === init.hash);
+      if (
+        !profile ||
+        profile.passkey?.id !== original.passkey?.id ||
+        next.profiles.some((p) => p.passkey?.id === key.id)
+      )
+        return this.passkeyError(ws);
+      profile.passkey = key;
+      profile.passkeySession = { hash, until: now() + PASSKEY_SESSION_MS };
+      this.store.write(next);
+      this.send(ws, { type: 'passkey-saved', session });
+      return;
+    }
+    if (attempt.mode !== 'sign-in' || init.hash) return this.passkeyError(ws);
+    const original = before.profiles.find((p) => p.passkey?.id === response.id);
+    if (!original?.passkey) return this.passkeyError(ws);
+    const session = crypto.randomUUID();
+    const [counter, hash] = await Promise.all([
+      verifyPasskey(context, attempt.challenge, original.passkey, response),
+      tokenHash(session),
+    ]);
+    const live = attachmentOf(ws);
+    if (counter === null || ws.readyState !== 1 || !live || live.hash || live.passkey || attempt.until < now())
+      return this.passkeyError(ws);
+    const space = this.store.read();
+    const profile = space.profiles.find((p) => p.hash === original.hash);
+    if (!profile?.passkey || profile.passkey.id !== response.id || profile.passkey.counter !== original.passkey.counter)
+      return this.passkeyError(ws);
+    profile.passkey.counter = counter;
+    profile.passkeySession = { hash, until: now() + PASSKEY_SESSION_MS };
+    this.admit(ws, live, space, profile, { session });
+  }
+
   private handleMessageSync(ws: WebSocket, user: Connected, space: Space): void {
     const time = now();
-    const completed = this.syncFinish(user, time);
+    const completed = this.syncFinish(user, space, time);
     if (completed) space.rev++;
     if (completed || closeFocus(user.profile, time)) this.store.write(space);
-    this.send(ws, { type: 'state', self: selfState(user.profile, time), world: worldState(space, time) });
+    this.send(ws, { type: 'state', self: selfState(user.profile, time, user.player), world: worldState(space, time) });
     if (completed) {
       this.share({ type: 'presence', ...presence(user, time) }, ws);
       this.broadcastWorld(space, time);
@@ -294,23 +435,30 @@ export class VillageSpace extends DurableObject {
     const { profile, player } = user;
     const replay = profile.receipts.find((r) => r.id === input.id);
     if (replay) {
-      this.send(ws, { type: 'result', ...replay, self: selfState(profile, time) });
+      this.send(ws, { type: 'result', ...replay, self: selfState(profile, time, player) });
       return;
     }
     const occupants =
       input.action === 'tend'
-        ? this.allUsers(space, ws).flatMap(({ profile, player }) => {
-            const { x, y } = player;
-            return isBusy(profile, time) || x == null || y == null ? [] : [{ x, y }];
+        ? this.allUsers(space, ws).flatMap((other) => {
+            const { x, y } = other.player;
+            return isIndoors(other, time) || x == null || y == null ? [] : [{ x, y }];
           })
         : [];
-    const { result, refreshPresence, publicChanged, effect } = applyAction(user, space, input, time, occupants);
+    const { result, refreshPresence, publicChanged, effect } = applyAction(
+      user,
+      space,
+      input,
+      time,
+      occupants,
+      this.layoutFor(space),
+    );
     this.store.write(space);
     if (refreshPresence) ws.serializeAttachment(user.attachment);
-    this.send(ws, { type: 'result', ...result, self: selfState(profile, time) });
+    this.send(ws, { type: 'result', ...result, self: selfState(profile, time, player) });
     if (refreshPresence) this.share({ type: 'presence', ...presence(user, time) }, ws);
     if (publicChanged) this.broadcastWorld(space, time);
-    if (effect && !isBusy(profile, time) && player.x != null && Number.isFinite(player.x) && player.y != null) {
+    if (effect && !isIndoors(user, time) && player.x != null && Number.isFinite(player.x) && player.y != null) {
       this.share({
         type: 'effect',
         action: input.action,
@@ -326,7 +474,7 @@ export class VillageSpace extends DurableObject {
   }
 
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
-    let attachment = ws.deserializeAttachment();
+    let attachment = attachmentOf(ws);
     if (!attachment) return;
     const time = now();
     attachment.tokens = Math.min(
@@ -334,7 +482,8 @@ export class VillageSpace extends DurableObject {
       attachment.tokens + Math.max(0, time - attachment.updated) * TOKEN_REFILL_PER_MS,
     );
     attachment.updated = time;
-    if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_MESSAGE_BYTES || attachment.tokens < 1) {
+    const bytes = typeof raw === 'string' ? new TextEncoder().encode(raw).length : Infinity;
+    if (typeof raw !== 'string' || bytes > PASSKEY_MAX_BYTES || attachment.tokens < 1) {
       ws.close(1008, 'invalid message rate or size');
       return;
     }
@@ -349,6 +498,21 @@ export class VillageSpace extends DurableObject {
       return;
     }
     if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+    const finish = passkeyFinish.safeParse(input);
+    if (bytes > MAX_MESSAGE_BYTES && !finish.success) {
+      ws.close(1008, 'invalid message size');
+      return;
+    }
+    const start = passkeyStart.safeParse(input);
+    if (start.success || finish.success) {
+      try {
+        if (start.success) await this.beginPasskey(ws, attachment, start.data.mode);
+        else if (finish.success) await this.finishPasskey(ws, attachment, finish.data.response);
+      } catch {
+        this.passkeyError(ws);
+      }
+      return;
+    }
 
     if (!attachment.hash) {
       const join = joinEnvelope.safeParse(input);
@@ -367,7 +531,7 @@ export class VillageSpace extends DurableObject {
       return;
     }
     attachment = user.attachment;
-    const { profile, player } = user;
+    const { player } = user;
 
     if (syncEnvelope.safeParse(input).success) {
       this.handleMessageSync(ws, user, space);
@@ -375,8 +539,8 @@ export class VillageSpace extends DurableObject {
     }
     if (moveEnvelope.safeParse(input).success) {
       const move = moveFields.safeParse(input);
-      if (isBusy(profile, time) || !move.success) return;
-      const { x: rawX, y: rawY } = move.data;
+      if (isIndoors(user, time) || !move.success) return;
+      const { x: rawX, y: rawY, sleeping = false } = move.data;
       if (
         !validPosition(rawX, villageMap.bounds.x, villageMap.width) ||
         !validPosition(rawY, villageMap.bounds.y, villageMap.bounds.y + villageMap.bounds.h)
@@ -390,11 +554,12 @@ export class VillageSpace extends DurableObject {
           y,
           space.profiles.map((p) => p.slot),
         ) ||
-        (player.x === x && player.y === y)
+        (player.x === x && player.y === y && !!player.sleeping === sleeping)
       )
         return;
       player.x = x;
       player.y = y;
+      player.sleeping = sleeping;
       ws.serializeAttachment(attachment);
       this.share({ type: 'presence', ...presence(user, time) }, ws);
       return;
@@ -402,10 +567,10 @@ export class VillageSpace extends DurableObject {
     if (chatEnvelope.safeParse(input).success) {
       const chat = chatFields.safeParse(input);
       const text = chat.success ? cleanText(chat.data.text, CHAT_MAX_LENGTH) : null;
-      if (!text || time - attachment.lastChat < CHAT_COOLDOWN_MS) return;
+      if (!text || player.autoWorking || time - attachment.lastChat < CHAT_COOLDOWN_MS) return;
       attachment.lastChat = time;
       ws.serializeAttachment(attachment);
-      const entry: ChatEntry = { type: 'chat', id: player.id, name: profile.name, text };
+      const entry: ChatEntry = { type: 'chat', id: player.id, name: user.profile.name, text };
       space.messages = [...space.messages.slice(-(MAX_HISTORY - 1)), entry];
       this.store.write(space);
       this.share(entry);
@@ -451,7 +616,7 @@ export class VillageSpace extends DurableObject {
         if (user) {
           user.attachment = user.ws.deserializeAttachment();
           user.player = user.attachment.player ?? user.player;
-          setDoor(user);
+          setDoor(user, this.layoutFor(space).walking);
           user.ws.serializeAttachment(user.attachment);
         }
       }

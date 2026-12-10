@@ -1,6 +1,7 @@
 import type { Home, Point, Rect, Room, VillageMap } from './map';
 
-export const SHORE: readonly Point[] = [
+// Recipe v1 starts from these original vertices; their order determines the seed's random draws.
+export const BASE_SHORE: readonly Point[] = [
   [-665, -428],
   [-245, -458],
   [96, -422],
@@ -21,16 +22,29 @@ export const SHORE: readonly Point[] = [
   [-156, 1340],
   [-482, 1390],
   [-848, 1304],
-  [-1165, 1144],
-  [-1452, 979],
-  [-1530, 816],
-  [-1546, 602],
-  [-1575, 365],
-  [-1512, 135],
-  [-1310, -55],
+  [-1104, 1144],
+  [-1186, 872],
+  [-1164, 655],
+  [-1196, 425],
+  [-1208, 126],
   [-1084, -141],
   [-897, -321],
 ].map(([x, y]) => ({ x: x!, y: y! }));
+
+export function extendWest(shore: readonly Point[]): Point[] {
+  // Insert the coast extension outside the original editable grid. Keep the original adjoining vertices.
+  return [
+    ...shore.slice(0, 22),
+    { x: -1452, y: 979 },
+    { x: -1530, y: 816 },
+    { x: -1546, y: 602 },
+    { x: -1575, y: 365 },
+    { x: -1512, y: 135 },
+    ...shore.slice(26),
+  ];
+}
+
+export const SHORE = extendWest(BASE_SHORE);
 
 export const POND = { x: -387, y: -265, rx: 130, ry: 61 } as const;
 
@@ -44,11 +58,11 @@ export function houseFootprint(door: Point): Rect {
   return { x: box.x + 18, y: door.y - 61, w: box.w - 36, h: 49 };
 }
 
-export function onIsland(x: number, y: number): boolean {
+export function onIsland(x: number, y: number, shore: readonly Point[] = SHORE): boolean {
   let land = false;
-  for (let i = 0, j = SHORE.length - 1; i < SHORE.length; j = i++) {
-    const a = SHORE[i]!;
-    const b = SHORE[j]!;
+  for (let i = 0, j = shore.length - 1; i < shore.length; j = i++) {
+    const a = shore[i]!;
+    const b = shore[j]!;
     if (a.y > y !== b.y > y && x < a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)) land = !land;
   }
   return land;

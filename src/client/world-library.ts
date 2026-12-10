@@ -14,7 +14,7 @@ export interface Identity {
 
 export type SavedWorld =
   | { mode: 'solo'; id: string; title: string }
-  | { mode: 'shared'; id: string; title: string; name: string; token: string; founder?: boolean };
+  | { mode: 'shared'; id: string; title: string; name: string; token?: string; founder?: boolean };
 
 export function loadObject(key: string): Record<string, unknown> {
   try {
@@ -84,8 +84,7 @@ export class WorldLibrary {
         world.mode === 'shared' &&
         ROOM_PATTERN.test(world.id) &&
         typeof world.name === 'string' &&
-        typeof world.token === 'string' &&
-        TOKEN_PATTERN.test(world.token)
+        (world.token === undefined || (typeof world.token === 'string' && TOKEN_PATTERN.test(world.token)))
       ) {
         this.worlds.set(world.id, world);
       }

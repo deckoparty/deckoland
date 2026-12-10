@@ -2,7 +2,7 @@
 // Builds two outputs from the same sources:
 //   dist/                      static assets served by the Worker (hashed, images as files)
 //   덱코랜드 - 플레이.html      one file for offline solo play (scripts, styles and images inlined)
-import { rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -93,7 +93,7 @@ export async function assembleSingleFile(outputs: BuildArtifact[]): Promise<stri
   // The bundled libraries' licenses travel with the file; full texts live in licenses/.
   return html.replace(
     '<!doctype html>',
-    `<!doctype html>\n<!-- Deckoland offline build. Bundles Phaser ${phaserVersion} (MIT, © Richard Davey, Phaser Studio Inc.) and zod ${zodVersion} (MIT, © Colin McDonnell); see licenses/. -->`,
+    `<!doctype html>\n<!-- Deckoland offline build. Bundles Phaser ${phaserVersion} (MIT, © Richard Davey, Phaser Studio Inc.), zod ${zodVersion} (MIT, © Colin McDonnell), and SimpleWebAuthn (MIT, © Matthew Miller); see licenses/. -->`,
   );
 }
 
@@ -108,6 +108,11 @@ async function main(): Promise<void> {
   if (!args.has('--solo')) {
     await rm(WEB_OUTDIR, { recursive: true, force: true });
     const web = await buildClient({ target: 'web', sourcemap: sourcemaps });
+    const licenses = path.join(WEB_OUTDIR, 'licenses');
+    await mkdir(licenses);
+    for (const license of ['phaser.txt', 'zod.txt', 'simplewebauthn.txt']) {
+      await copyFile(path.join(root, 'licenses', license), path.join(licenses, license));
+    }
     const files = web.outputs.filter((o) => !o.path.endsWith('.map'));
     const total = (await Promise.all(files.map(async (o) => (await stat(o.path)).size))).reduce((a, b) => a + b, 0);
     console.log(`dist/: ${files.length} files, ${(total / 1024).toFixed(0)} KB${sourcemaps ? ' (+ sourcemaps)' : ''}`);

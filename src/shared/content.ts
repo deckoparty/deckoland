@@ -2,6 +2,8 @@
 
 /** One focus session lasts a minute. */
 export const FOCUS_MS = 60_000;
+export const IDLE_SLEEP_MS = 30_000;
+export const IDLE_WALK_HOME_MS = 90_000;
 /** Crops mature fourteen seconds after planting. */
 export const GROW_MS = 14_000;
 /** Coins drip in while focusing: two every five seconds. */
