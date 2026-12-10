@@ -15,6 +15,7 @@ import {
 } from '../../shared/gardening';
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
+import { paintDirtTile } from './a-grid-art';
 import { buildGridArt, STAMP_FOOT } from './world-art';
 
 /** The paths and beds are ground; foliage itself is sorted along the same foot-Y axis as Decko. */
@@ -37,7 +38,7 @@ export class GardenPainter {
     const now = game.worldNow();
     const garden = game.layout.garden;
     if (garden !== this.garden || ground !== this.previous || now >= this.nextAt)
-      this.refreshGround(garden, ground, now);
+      this.refreshGround(garden, ground, now, !!game.layout.terrain.grid);
     const { editableCell, hitObject, landAction, objectAt } = garden;
     this.cursor.clear();
     if (
@@ -66,7 +67,7 @@ export class GardenPainter {
     }
   }
 
-  private refreshGround(garden: Garden, state: GroundState, now: number): void {
+  private refreshGround(garden: Garden, state: GroundState, now: number, newTiles: boolean): void {
     const { editableCell, fruitReady, gridObjects, groundKind, objectAt, WEEDS } = garden;
     this.garden = garden;
     this.previous = state;
@@ -81,8 +82,10 @@ export class GardenPainter {
         if (!editableCell(id)) continue;
         const kind = groundKind(state, id, now);
         const { x, y } = cellCenter(id);
-        if (kind === 'path') this.drawPath(garden, state, id, x, y, now, tone === 1);
-        else if (!tone && (kind === 'soil' || kind === 'seed' || kind === 'ready')) this.drawBed(x, y, id);
+        if (kind === 'path') {
+          if (!newTiles) this.drawPath(garden, state, id, x, y, now, tone === 1);
+          else if (!tone) this.drawATile(garden, state, id, x, y, now);
+        } else if (!tone && (kind === 'soil' || kind === 'seed' || kind === 'ready')) this.drawBed(x, y, id);
         if (tone && !objectAt(state, id) && (kind === 'seed' || kind === 'ready' || kind === 'weed')) {
           const sprite = kind === 'ready' ? 'ripe' : kind;
           const s = this.scene.add
@@ -110,6 +113,21 @@ export class GardenPainter {
       if (treeObject(obj) && !mature) this.nextAt = Math.min(this.nextAt, obj.made + TREE_GROW_MS);
       else if (treeObject(obj) && !ready) this.nextAt = Math.min(this.nextAt, obj.picked + FRUIT_GROW_MS);
     }
+  }
+
+  private drawATile(garden: Garden, state: GroundState, id: number, x: number, y: number, now: number): void {
+    const mask = adjoining(id).reduce(
+      (bits, neighbor, direction) =>
+        neighbor >= 0 && garden.groundKind(state, neighbor, now) === 'path' ? bits | (1 << direction) : bits,
+      0,
+    );
+    const key = `a-dirt-${mask}`;
+    if (!this.scene.textures.exists(key)) {
+      const tile = this.scene.textures.createCanvas(key, CELL_W * 2, CELL_H * 2)!;
+      paintDirtTile(tile.getContext(), mask);
+      tile.refresh();
+    }
+    this.plants.push(this.scene.add.image(x, y, key).setDisplaySize(CELL_W, CELL_H).setDepth(-9990));
   }
 
   private drawPath(

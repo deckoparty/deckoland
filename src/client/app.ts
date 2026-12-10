@@ -34,6 +34,7 @@ import { buyItem, withObject } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
+import { gridPreview } from './preview-mode';
 import { el } from './ui/dom';
 import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
@@ -264,7 +265,7 @@ export class Game {
       ...other,
       ...this.view,
       ...identity,
-      map: identity ? newMapRecipe() : mapRecipeSchema.safeParse(map).data,
+      map: identity ? newMapRecipe(gridPreview ? 2 : 1) : mapRecipeSchema.safeParse(map).data,
       fishing: null,
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
       pocket: savedPocket.success ? savedPocket.data : starterPocket(),

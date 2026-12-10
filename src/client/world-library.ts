@@ -1,10 +1,12 @@
 import { ROOM_PATTERN, TOKEN_PATTERN } from '../shared/content';
 
-export const LEGACY_SOLO = 'decko-village-riverside-v2';
+import { previewPrefix } from './preview-mode';
+
+export const LEGACY_SOLO = `${previewPrefix}decko-village-riverside-v2`;
 const LEGACY_TOKENS = `${LEGACY_SOLO}-room-tokens`;
-const LIBRARY_KEY = 'deckoland-worlds';
-const IDENTITY_KEY = 'deckoland-identity';
-export const VIEW_KEY = 'deckoland-view';
+const LIBRARY_KEY = `${previewPrefix}deckoland-worlds`;
+const IDENTITY_KEY = `${previewPrefix}deckoland-identity`;
+export const VIEW_KEY = `${previewPrefix}deckoland-view`;
 
 export interface Identity {
   name: string;
@@ -39,7 +41,7 @@ export function newWorldId(): string {
 }
 
 export function soloKey(id: string): string {
-  return id === LEGACY_SOLO ? LEGACY_SOLO : `deckoland-solo-${id}`;
+  return id === LEGACY_SOLO ? LEGACY_SOLO : `${previewPrefix}deckoland-solo-${id}`;
 }
 
 export function sharedLabel(room: string): string {

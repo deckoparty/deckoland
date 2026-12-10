@@ -33,10 +33,16 @@ export function houseBlocked(x: number, y: number, slots: readonly number[]): bo
 }
 
 export type Walkable = ReturnType<typeof createWalkable>;
-export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs }: Terrain) {
+export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs, grid }: Terrain) {
   const riverBounds = (y: number) => riverEdges(river, y);
 
   function isWater(x: number, y: number): boolean {
+    if (grid)
+      return (
+        !grid.land.contains(x, y) ||
+        grid.pond.contains(x, y) ||
+        (grid.river.contains(x, y) && !inRect(BRIDGE_LANDING, x, y))
+      );
     if (!onIsland(x, y, shore) || Math.hypot((x - pond.x) / pond.rx, (y - pond.y) / pond.ry) < 1) return true;
     const [left, right] = riverBounds(y);
     return x > left - RIVER_PAD.left && x < right + RIVER_PAD.right && !inRect(BRIDGE_LANDING, x, y);
@@ -80,7 +86,8 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs 
     clear,
     arrival,
     // Do not feed new western coastal cells into v1's existing vegetation/gardening recipe.
-    gardenClear: (x: number, y: number) => onIsland(x, y, gardenShore) && clear(x, y),
+    gardenClear: (x: number, y: number) =>
+      (grid ? grid.garden.contains(x, y) : onIsland(x, y, gardenShore)) && clear(x, y),
     brushesShrub: (x: number, y: number) => brushesShrub(x, y, shrubs),
   };
 }

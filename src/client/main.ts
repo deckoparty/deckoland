@@ -81,6 +81,8 @@ if (new URLSearchParams(location.search).has('test')) {
     imageSizes: () => scene?.imageSizes() ?? {},
     renderer: () => scene?.rendererName() ?? 'none',
     avatar: () => scene?.inspectPlayer() ?? null,
+    canLayPath: (point) =>
+      game.layout.garden.landAction(game.state.ground, 'path', cellAt(point), game.worldNow())?.op === 'lay',
     groundAt: (point) => game.layout.garden.groundKind(game.state.ground, cellAt(point), game.worldNow()),
     objectAt: (point) => game.layout.garden.objectAt(game.state.ground, cellAt(point))?.kind ?? null,
   };

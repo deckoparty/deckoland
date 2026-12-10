@@ -6,5 +6,6 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
 export default async function globalSetup(): Promise<void> {
-  execFileSync('bun', ['scripts/build.ts', '--solo'], { cwd: root, stdio: 'inherit' });
+  for (const mode of ['--solo', '--a-grid'])
+    execFileSync('bun', ['scripts/build.ts', mode], { cwd: root, stdio: 'inherit' });
 }

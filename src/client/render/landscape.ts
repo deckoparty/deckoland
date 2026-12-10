@@ -7,6 +7,7 @@ import { type Shrub, shrubContact } from '../../shared/scenery';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
+import { paintGridIsland } from './a-grid-art';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
 
@@ -483,8 +484,23 @@ export class Landscape {
     const { x, y, w, h } = villageMap.bounds;
     const margin = CAMERA_SEA_MARGIN;
     const coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
-    this.add('island-floor', coast, GROUND, (g) => islandFloor(g, coast, this.floor, terrain), 1);
-    this.surf = new Surf(scene, terrain.shore, GROUND + 0.75);
+    this.add(
+      'island-floor',
+      coast,
+      GROUND,
+      (g) => {
+        if (terrain.grid) paintGridIsland(g, coast, terrain.grid);
+        else islandFloor(g, coast, this.floor, terrain);
+      },
+      1,
+    );
+    const grid = terrain.grid;
+    this.surf = new Surf(
+      scene,
+      terrain.shore,
+      GROUND + 0.75,
+      grid ? (x, y) => grid.land.contains(x, y) || grid.river.contains(x, y) : undefined,
+    );
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();
     const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -519,7 +535,7 @@ export class Landscape {
     const riverLeft = Math.floor(Math.min(...terrain.river.map(({ x }) => x))) - 17;
     const riverRight = Math.ceil(Math.max(...terrain.river.map(({ x }) => x))) + 17;
     const riverBox = { x: riverLeft, y, w: riverRight - riverLeft, h };
-    this.add('stream', riverBox, GROUND + 1, (g) => water(g, riverBox, terrain), 1);
+    if (!terrain.grid) this.add('stream', riverBox, GROUND + 1, (g) => water(g, riverBox, terrain), 1);
     const deck = BRIDGE_LANDING;
     this.add('bridge-deck', { ...deck, h: deck.h + 12 }, GROUND + 2, walkway);
     this.add('bridge-north', { x: deck.x, y: deck.y - 15, w: deck.w, h: 29 }, deck.y, railing);

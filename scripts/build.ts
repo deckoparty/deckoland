@@ -18,19 +18,28 @@ export const WEB_OUTDIR = path.join(root, 'dist');
 
 interface BuildOptions {
   target: 'web' | 'solo';
+  gridPreview?: boolean;
   minify?: boolean;
   sourcemap?: boolean;
 }
 
 /** Bundles the client for one target. */
-export async function buildClient({ target, minify = true, sourcemap = false }: BuildOptions): Promise<BuildOutput> {
+export async function buildClient({
+  target,
+  minify = true,
+  sourcemap = false,
+  gridPreview = false,
+}: BuildOptions): Promise<BuildOutput> {
   const result = await Bun.build({
     entrypoints: [path.join(root, 'src/client/index.html')],
     outdir: target === 'web' ? WEB_OUTDIR : undefined,
     target: 'browser',
     minify,
     sourcemap: sourcemap ? 'linked' : 'none',
-    define: { __BUILD_TARGET__: JSON.stringify(target) },
+    define: {
+      __BUILD_TARGET__: JSON.stringify(target),
+      __GRID_PREVIEW__: JSON.stringify(gridPreview && target === 'solo'),
+    },
     loader: { '.webp': 'file', '.json': 'json' },
     naming: { asset: 'assets/[name]-[hash].[ext]', chunk: '[name]-[hash].[ext]', entry: '[name].[ext]' },
   });
@@ -105,6 +114,16 @@ async function writeSingleFile(): Promise<number> {
 }
 
 async function main(): Promise<void> {
+  if (args.has('--a-grid')) {
+    const out = '덱코랜드 - A안 격자 테스트.html';
+    const preview = await buildClient({ target: 'solo', gridPreview: true });
+    const html = (await assembleSingleFile(preview.outputs))
+      .replace('<title>덱코랜드</title>', '<title>덱코랜드 · A안 격자 테스트</title>')
+      .replace('id="arrival-title">내 월드', 'id="arrival-title">A안 테스트 섬');
+    await writeFile(path.join(root, out), html);
+    console.log(out);
+    return;
+  }
   if (!args.has('--solo')) {
     await rm(WEB_OUTDIR, { recursive: true, force: true });
     const web = await buildClient({ target: 'web', sourcemap: sourcemaps });

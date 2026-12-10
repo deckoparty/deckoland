@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'bun:test';
+import { plan, visibleLine } from '../../src/client/world';
+import { CELL_H, CELL_W, cellAt, cellCenter } from '../../src/shared/grid';
+import { gridShape } from '../../src/shared/grid-terrain';
+import { HARBOR, onIsland } from '../../src/shared/island';
+import { loadLayout } from '../../src/shared/layout';
+import { mapRecipeSchema, newMapRecipe } from '../../src/shared/map-recipe';
+import { villageMap } from '../../src/shared/village';
+import { BRIDGE_LANDING } from '../../src/shared/walkable';
+
+describe('A grid terrain', () => {
+  test('existing cell IDs, legacy geometry and the version-one factory are unchanged', () => {
+    expect(newMapRecipe().version).toBe(1);
+    expect(mapRecipeSchema.safeParse({ ...newMapRecipe(), version: 9 }).success).toBe(false);
+    const seed = '0123456789abcdef'.repeat(2);
+    expect(loadLayout().terrain.grid).toBeUndefined();
+    expect(loadLayout({ seed, version: 1 }).terrain.grid).toBeUndefined();
+    for (const id of [0, 66, 67, 2700, 4298, 4950, 6000, 6559]) expect(cellAt(cellCenter(id))).toBe(id);
+  });
+
+  test('rounded contours match point checks, including holes and disconnected islands', () => {
+    const shape = gridShape((x, y) => {
+      const col = Math.round((x - 22 - 22) / CELL_W);
+      const row = Math.round((y - CELL_H / 2) / CELL_H);
+      return (col >= 1 && col <= 3 && row >= 1 && row <= 3 && !(col === 2 && row === 2)) || (col === 4 && row === 4);
+    });
+    expect(shape.rings).toHaveLength(3);
+    for (let x = -60; x <= 280; x += 3) {
+      for (let y = 0; y <= 230; y += 3) {
+        const painted = shape.rings.filter((ring) => onIsland(x, y, ring)).length % 2 === 1;
+        expect(shape.contains(x, y)).toBe(painted);
+      }
+    }
+  });
+
+  test('launch anchors stay dry, bridge spans water, and a true walk routes over the crossing', () => {
+    for (const prefix of ['0', '3', 'a', 'f']) {
+      const seed = prefix.repeat(32);
+      const { terrain, walking } = loadLayout({ seed, version: 2 });
+      const grid = terrain.grid!;
+      expect(grid.river.rings).toHaveLength(1);
+      for (const door of [HARBOR, ...villageMap.homes.map(({ door }) => door)]) {
+        expect(walking.isWater(door.x, door.y)).toBe(false);
+      }
+      const { x, y, w, h } = BRIDGE_LANDING;
+      const mid = { x: x + w / 2, y: y + h / 2 };
+      expect(grid.river.contains(mid.x, mid.y)).toBe(true);
+      expect(walking.isWater(mid.x, mid.y)).toBe(false);
+      expect(walking.isWater(mid.x, y - 21)).toBe(true);
+      const walk = (px: number, py: number) => walking.clear(px, py, [0]);
+      const from = { x: x - 33, y: y - 70 };
+      const to = { x: x + w + 33, y: y - 70 };
+      expect(visibleLine(from, to, walk)).toBe(false);
+      const route = plan(from, to, walk);
+      expect(route.length).toBeGreaterThan(1);
+      expect(route.at(-1)).toEqual(to);
+      let previous = from;
+      for (const next of route) {
+        expect(visibleLine(previous, next, walk)).toBe(true);
+        previous = next;
+      }
+    }
+  });
+});

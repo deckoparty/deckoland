@@ -1,3 +1,4 @@
+import { createGridTerrain, type GridTerrain } from './grid-terrain';
 import { BASE_SHORE, extendWest, onIsland, POND, SHORE } from './island';
 import type { Circle, Place, Point } from './map';
 import { type MapRecipe, seededRandom } from './map-recipe';
@@ -5,6 +6,7 @@ import { type Shrub, scenery } from './scenery';
 import { villageMap } from './village';
 
 export interface Terrain {
+  grid?: GridTerrain;
   shore: readonly Point[];
   gardenShore: readonly Point[];
   pond: Point & { rx: number; ry: number };
@@ -93,5 +95,19 @@ export function createTerrain(recipe: MapRecipe): Terrain {
       else roots.push({ ...p, r: between(22, 30) });
     }
   }
-  return { shore: extendWest(baseShore), gardenShore: baseShore, pond, river, roots, shrubs, places };
+  const shore = extendWest(baseShore);
+  if (recipe.version === 1) return { shore, gardenShore: baseShore, pond, river, roots, shrubs, places };
+  const grid = createGridTerrain(shore, baseShore, pond, (y) => riverEdges(river, y));
+  const dryCell = ({ x, y }: Point) =>
+    grid.land.contains(x, y) && !grid.river.contains(x, y) && !grid.pond.contains(x, y);
+  return {
+    grid,
+    shore: grid.land.rings[0]!,
+    gardenShore: grid.garden.rings[0]!,
+    river: grid.river.rings[0]!,
+    pond,
+    roots: roots.filter(dryCell),
+    shrubs: shrubs.filter(dryCell),
+    places,
+  };
 }

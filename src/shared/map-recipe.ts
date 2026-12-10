@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
 // A missing recipe means the original island. Never reinterpret a saved version.
-export const mapRecipeSchema = z.object({ version: z.literal(1), seed: z.string().regex(/^[0-9a-f]{32}$/) });
+export const mapRecipeSchema = z.object({
+  version: z.union([z.literal(1), z.literal(2)]),
+  seed: z.string().regex(/^[0-9a-f]{32}$/),
+});
 export type MapRecipe = z.infer<typeof mapRecipeSchema>;
 
-export function newMapRecipe(): MapRecipe {
+export function newMapRecipe(version: MapRecipe['version'] = 1): MapRecipe {
   const seed = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return { version: 1, seed };
+  return { version, seed };
 }
 
 export function seededRandom(seed: string, domain: string): () => number {

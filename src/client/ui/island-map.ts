@@ -1,5 +1,6 @@
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
+import { A_TERRAIN_INK as ink } from '../render/a-surfaces';
 
 const bounds = villageMap.bounds;
 
@@ -19,7 +20,7 @@ export function mapClick(canvas: HTMLCanvasElement, event: MouseEvent): Point {
 
 export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): void {
   const c = canvas.getContext('2d')!;
-  const { shore, pond: lake, river, places } = game.layout.terrain;
+  const { grid, shore, pond: lake, river, places } = game.layout.terrain;
   const { width, height } = canvas;
   const view = fit(width, height);
   const at = (p: Point) => ({ x: view.x + p.x * view.scale, y: view.y + p.y * view.scale });
@@ -34,23 +35,46 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     c.closePath();
     c.fill();
   };
-  c.fillStyle = '#83afb3';
+  const trace = (rings: readonly (readonly Point[])[]) => {
+    c.beginPath();
+    for (const ring of rings) {
+      for (const [i, p] of ring.entries()) {
+        const q = at(p);
+        if (i) c.lineTo(q.x, q.y);
+        else c.moveTo(q.x, q.y);
+      }
+      c.closePath();
+    }
+  };
+  c.fillStyle = grid ? ink.water : '#83afb3';
   c.fillRect(0, 0, width, height);
-  polygon(shore, '#b6c594');
+  if (grid) {
+    trace(grid.land.rings);
+    c.fillStyle = ink.grass;
+    c.fill('evenodd');
+  } else polygon(shore, '#b6c594');
   if (full) {
     c.strokeStyle = '#e4d7b6';
     c.lineWidth = 3;
     c.stroke();
   }
   c.save();
-  c.clip();
-  polygon(river, '#81a9af');
+  c.clip('evenodd');
+  if (grid) {
+    c.fillStyle = ink.water;
+    for (const shape of [grid.river, grid.pond]) {
+      trace(shape.rings);
+      c.fill('evenodd');
+    }
+  } else {
+    polygon(river, '#81a9af');
+    const pond = at(lake);
+    c.fillStyle = '#81a9af';
+    c.beginPath();
+    c.ellipse(pond.x, pond.y, lake.rx * view.scale, lake.ry * view.scale, 0, 0, Math.PI * 2);
+    c.fill();
+  }
   c.restore();
-  const pond = at(lake);
-  c.fillStyle = '#81a9af';
-  c.beginPath();
-  c.ellipse(pond.x, pond.y, lake.rx * view.scale, lake.ry * view.scale, 0, 0, Math.PI * 2);
-  c.fill();
   const bridge = at({ x: villageMap.bridge.x, y: villageMap.bridge.y + villageMap.bridge.h / 2 });
   c.fillStyle = '#766b53';
   c.fillRect(bridge.x, bridge.y, villageMap.bridge.w * view.scale, full ? 4 : 2);

@@ -111,9 +111,11 @@ export class Surf {
     scene: Phaser.Scene,
     private readonly shore: readonly Point[],
     depth: number,
+    private readonly gridContains?: (x: number, y: number) => boolean,
   ) {
     this.ink = scene.add.graphics().setDepth(depth);
     for (const [i, edge] of banks(shore).entries()) {
+      if (gridContains && edge.length < 29) continue;
       const count = Math.max(1, Math.round(edge.length / 112));
       const step = edge.length / count;
       for (let k = 0; k < count; k++) {
@@ -158,7 +160,7 @@ export class Surf {
       const u = i / 8;
       return bankPoint(edge, along + (u - 0.5) * length, offset + (u - 0.5) ** 2 * 18 + Math.sin(u * 9) * 1.6);
     });
-    if (points.some(({ x, y }) => onIsland(x, y, this.shore))) return;
+    if (points.some(({ x, y }) => this.gridContains?.(x, y) ?? onIsland(x, y, this.shore))) return;
     const first = points[0]!;
     this.ink.lineStyle(width, 0xe5f2de, alpha).beginPath().moveTo(first.x, first.y);
     for (const { x, y } of points.slice(1)) this.ink.lineTo(x, y);

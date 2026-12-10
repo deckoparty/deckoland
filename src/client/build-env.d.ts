@@ -9,6 +9,7 @@ declare module '*.webp' {
 
 interface DeckoTestSnapshot {
   p: { x: number; y: number };
+  map?: import('../shared/map-recipe').MapRecipe;
   coins: number;
   start: number;
   paid: number;
@@ -45,6 +46,7 @@ interface DeckoTestSnapshot {
 }
 
 interface DeckoTestHandle {
+  canLayPath(point: { x: number; y: number }): boolean;
   bounds: Readonly<import('../shared/map').Rect>;
   places: Record<string, { x: number; y: number; label?: string }>;
   clear(x: number, y: number): boolean;
@@ -75,3 +77,5 @@ interface Window {
   /** Present when the page is opened with `?test`. */
   deckoTest: DeckoTestHandle;
 }
+
+declare const __GRID_PREVIEW__: boolean;
