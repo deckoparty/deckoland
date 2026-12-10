@@ -28,7 +28,20 @@ test('the ferry waits for the village and restores the same ticket after a faile
   const canAbort = new Promise<void>((resolve) => {
     abort = resolve;
   });
-  await page.routeWebSocket('**/village?room=*', async (ws) => {
+  // Intercept only the abandoned room, so the retry uses an actual unproxied socket.
+  await page.evaluate(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    let first = true;
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      if (first && array instanceof Uint8Array && array.length === 16) {
+        first = false;
+        array.fill(221);
+        return array;
+      }
+      return random(array);
+    };
+  });
+  await page.routeWebSocket(`**/village?room=${'dd'.repeat(16)}`, async (ws) => {
     await canAbort;
     ws.close({ code: 1013, reason: 'test retry' });
   });
@@ -49,7 +62,6 @@ test('the ferry waits for the village and restores the same ticket after a faile
   await expect(page.locator('#world-name')).toHaveValue('버드나무 마을');
   await expect(page.locator('#arrival-name')).toHaveValue('점박이');
   await expect(action).toBeFocused();
-  await page.unrouteWebSocket('**/village?room=*');
   await action.click();
   await expect(ticket).toBeHidden({ timeout: 12_000 });
   await expect(page.locator('#field canvas')).toBeFocused();
