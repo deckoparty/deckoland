@@ -9,7 +9,7 @@ import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
 import { paintGridIsland } from './a-grid-art';
-import { paintAHouse, paintAHouseShadow } from './a-house';
+import { paintAHouse, paintAHouseShadow, paintAShop } from './a-house';
 import { paintAPalm } from './a-palm';
 import { paintAShrub } from './a-surfaces';
 import { paintATree } from './a-trees';
@@ -689,9 +689,21 @@ export class Landscape {
     }
 
     const footprint = villageMap.blocks[3]!;
-    const shop = { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 };
+    // In A, align the shared facade's 25–166 span and foundation to the
+    // existing blocked lot, independently of the roof overhang and threshold.
+    const shopWidth = (footprint.w * 190) / (166 - 25);
+    const shop = grid
+      ? {
+          x: footprint.x - (shopWidth * 25) / 190,
+          y: footprint.y + footprint.h - (162 * 135) / 150,
+          w: shopWidth,
+          h: 162,
+        }
+      : { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 };
+    const shopDoor = (villageMap.places.shop!.x - shop.x) / shop.w;
+    if (grid) this.add('village-shop-shadow', shop, -9987, paintAHouseShadow);
     this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
-      building(g, w, h, (villageMap.places.shop!.x - shop.x) / w, 'blue', true),
+      grid ? paintAShop(g, w, h, ROOFS.blue, shopDoor) : building(g, w, h, shopDoor, 'blue', true),
     );
     const exteriorBox = (position: Point): Rect => {
       const box = houseBox(position);

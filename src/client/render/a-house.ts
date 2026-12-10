@@ -11,7 +11,15 @@ function poly(g: CanvasRenderingContext2D, paint: string, points: P[]): void {
   g.fill();
 }
 
-function rect(g: CanvasRenderingContext2D, paint: string, x: number, y: number, w: number, h: number, r = 1): void {
+function rect(
+  g: CanvasRenderingContext2D,
+  paint: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number | number[] = 1,
+): void {
   g.fillStyle = paint;
   g.beginPath();
   g.roundRect(x, y, w, h, r);
@@ -82,15 +90,8 @@ export function paintAHouseShadow(g: CanvasRenderingContext2D, w: number, h: num
   g.restore();
 }
 
-export function paintAHouse(
-  g: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  colors: readonly [string, string],
-): void {
-  g.save();
-  g.scale(w / 190, h / 150);
-
+/** Shared front elevation, square foundation and narrow shaded right reveal. */
+function facade(g: CanvasRenderingContext2D): void {
   rect(g, '#e2d6b6', 25, 62, 140, 73, 4);
   poly(g, '#c8b897', [
     [157, 71],
@@ -113,6 +114,18 @@ export function paintAHouse(
     [25, 76],
   ]);
   rect(g, '#ac9e7f', 26, 128, 138, 7, 2);
+}
+
+export function paintAHouse(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  colors: readonly [string, string],
+): void {
+  g.save();
+  g.scale(w / 190, h / 150);
+
+  facade(g);
 
   // A simple inset timber window; warm lights and no reflective gloss.
   rect(g, '#a38660', 46, 88, 39, 31, 4);
@@ -135,5 +148,64 @@ export function paintAHouse(
   rect(g, '#cbbb99', 111, 134, 36, 5, 2);
   roof(g, ...colors);
 
+  g.restore();
+}
+
+/** Wider shop on the same projection. doorMix comes from the real map entrance. */
+export function paintAShop(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  colors: readonly [string, string],
+  doorMix: number,
+): void {
+  g.save();
+  g.scale(w / 190, h / 150);
+  facade(g);
+
+  const door = 190 * doorMix;
+  const left = door - 27;
+  // Recessed front door; its threshold is centered exactly on the entrance.
+  rect(g, '#776e5a', door - 16, 94, 32, 41, 3);
+  rect(g, '#6f8274', door - 12, 96, 24, 37, 2);
+  rect(g, '#c5d0af', door - 8, 100, 16, 14, 1.5);
+  rect(g, '#506c62', door - 8, 110, 16, 4, 1);
+  rect(g, '#e0c289', door + 6, 120, 3.5, 3.5, 1.75);
+  rect(g, '#ac9b7b', door - 20, 135, 40, 8, 2.5);
+  rect(g, '#cbbc9c', door - 19, 134, 38, 5, 2);
+
+  // The display window reads as a storefront, not as another home.
+  rect(g, '#a08a68', door + 22, 94, 42, 28, 3);
+  rect(g, '#efd89d', door + 25, 97, 36, 20, 2);
+  rect(g, '#ac8861', door + 29, 108, 8, 8, 1.5);
+  rect(g, '#b47d60', door + 38, 105, 9, 11, 1.5);
+  rect(g, '#948f64', door + 48, 108, 9, 8, 1.5);
+  rect(g, '#aa916a', door + 42, 97, 2, 20, 0.5);
+  rect(g, '#a18c68', door + 21, 120, 44, 4, 1.75);
+
+  roof(g, ...colors);
+  // Sign sits level on the fascia, like the shared foundation and windows.
+  rect(g, '#796c55', door - 18, 70, 36, 16, 3);
+  rect(g, '#f4e3b8', door - 16.5, 71, 33, 13.5, 2.5);
+  g.fillStyle = '#534a3a';
+  g.font = 'bold 9.5px system-ui';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('상점', door, 78);
+
+  // Broad cloth canopy, shallow like the roof. Muted stripes and straight eaves.
+  rect(g, '#54463026', left - 1, 91, 94, 10, 3);
+  for (let i = 0; i < 9; i++) {
+    const x = left + i * 10;
+    const inset = (4 - i) * 1.7;
+    const light = i % 2 === 1;
+    poly(g, light ? '#e8d9ac' : '#86a083', [
+      [x + inset, 84],
+      [x + 10 + inset - 1.7, 84],
+      [x + 10.1, 94],
+      [x, 94],
+    ]);
+    rect(g, light ? '#cfbc97' : '#687e69', x, 93, 10.2, 5, [0, 0, 2, 2]);
+  }
   g.restore();
 }
