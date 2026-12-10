@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { AVATAR_COLOR_PATTERN } from './avatar';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
-import type { Fishing } from './fishing';
+import type { Catches, Fishing } from './fishing';
 import type { GroundState } from './gardening';
 import { type MailResponse, mailOpen, mailSend } from './mail';
 import type { MapRecipe } from './map-recipe';
@@ -80,6 +80,7 @@ export interface SelfState {
   harvest: number;
   fruit: number;
   fish: number;
+  catches: Catches;
   pocket: Pocket;
   fishing: Fishing | null;
   busyUntil: number;

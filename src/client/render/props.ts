@@ -3,6 +3,7 @@ import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
+import { paintFishing } from './fishing-art';
 
 export interface View {
   vw: number;
@@ -229,39 +230,8 @@ export class PropsPainter {
     if (!game.indoors && game.idle === 'sleeping') this.snooze(game.p.x, game.p.y, game.state.kind, game.t, view.quiet);
     else if (game.owner && !game.indoors && game.waveEnds > game.t) this.tag('안녕!', game.p.x, game.p.y - 65);
 
-    if (!game.indoors && game.idle !== 'sleeping' && game.tool === 'rod') {
-      const line = game.state.fishing;
-      const direction = line ? Math.sign(line.x - game.p.x) || 1 : Math.sign(game.heading.x) || 1;
-      const hand = { x: game.p.x + 15 * direction, y: game.p.y - 12 };
-      const tip = { x: hand.x + 23 * direction, y: hand.y - 24 };
-      c.beginPath();
-      c.moveTo(hand.x, hand.y);
-      c.quadraticCurveTo(hand.x + 7 * direction, hand.y - 20, tip.x, tip.y);
-      c.lineWidth = 2.8;
-      c.strokeStyle = '#493e2e';
-      c.stroke();
-      if (line) {
-        const now = game.worldNow();
-        const bite = now >= line.biteAt && now <= line.until;
-        const bob = bite && !view.quiet ? Math.sin(game.t * 25) * 2.5 : 0;
-        c.beginPath();
-        c.moveTo(tip.x, tip.y);
-        c.quadraticCurveTo((tip.x + line.x) / 2, (tip.y + line.y) / 2 + 8, line.x, line.y + bob);
-        c.lineWidth = 1.15;
-        c.strokeStyle = '#f9f0d5bf';
-        c.stroke();
-        this.ell(line.x, line.y + bob, 4, 3, '#fff4cf');
-        this.ell(line.x, line.y + bob + 1.5, 4, 2.1, '#b65242');
-        if (bite) {
-          const r = view.quiet ? 13 : 9 + Math.sin(game.t * 12) ** 2 * 10;
-          c.strokeStyle = '#fff5d1';
-          c.lineWidth = 1.8;
-          c.beginPath();
-          c.ellipse(line.x, line.y, r, r * 0.54, 0, 0, Math.PI * 2);
-          c.stroke();
-        }
-      }
-    }
+    if (!game.arriving && !game.indoors && game.idle !== 'sleeping' && game.tool === 'rod')
+      paintFishing(c, game.p, game.heading, game.state.fishing, game.fishingReel, game.worldNow(), game.t, view.quiet);
 
     if (game.target && game.idle !== 'going-home') {
       const g = game.route.at(-1) ?? game.target.goal;

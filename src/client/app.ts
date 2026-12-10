@@ -11,7 +11,17 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
-import { CAST_RANGE, canCast, castLine, type Fishing, reelLine } from '../shared/fishing';
+import {
+  CAST_RANGE,
+  type Catches,
+  canCast,
+  castLine,
+  catchesSchema,
+  collectFish,
+  type Fishing,
+  fishingPhase,
+  reelLine,
+} from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
 import {
   cellAt,
@@ -94,6 +104,7 @@ export interface Profile extends Identity {
   harvest: number;
   fruit: number;
   fish: number;
+  catches: Catches;
   fishing: Fishing | null;
   pocket: Pocket;
   ground: GroundState;
@@ -146,6 +157,7 @@ export const defaultProfile = (): Profile => ({
   harvest: 0,
   fruit: 0,
   fish: 0,
+  catches: {},
   fishing: null,
   pocket: starterPocket(),
   ground: emptyGround(),
@@ -272,6 +284,7 @@ export class Game {
     this.layout = next;
     this.refreshPlaces();
     this.fx = [];
+    this.fishingReel = undefined;
   }
 
   openSolo(id: string, title: string, identity?: Identity): boolean {
@@ -291,6 +304,7 @@ export class Game {
       map: recipe,
       career: careerLevel(other.career),
       fishing: null,
+      catches: catchesSchema.parse(other.catches),
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
       pocket: upgrade ? keepExistingTools(inventory) : inventory,
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
@@ -441,6 +455,7 @@ export class Game {
       'harvest',
       'fruit',
       'fish',
+      'catches',
       'fishing',
       'pocket',
     ] as const) {
@@ -754,6 +769,28 @@ export class Game {
     this.sound.beep(op === 'reap' || op === 'fruit' ? 570 : 330, 0.06);
   }
 
+  fishingReel?: { line: Fishing; caught: boolean; at: number };
+  private fishingSound?: string;
+
+  watchFishing(): void {
+    const line = this.state.fishing;
+    if (!line) {
+      this.fishingSound = undefined;
+      return;
+    }
+    const phase = fishingPhase(line, this.worldNow());
+    const key = `${line.biteAt}:${phase}`;
+    if (key === this.fishingSound) return;
+    this.fishingSound = key;
+    if (phase === 'bite') this.sound.beep(410, 0.11);
+    else if (phase === 'nibble') this.sound.beep(245, 0.055);
+  }
+
+  showReel(line: Fishing, caught: boolean): void {
+    this.fishingReel = { line, caught, at: this.t };
+    this.sound.beep(caught ? 650 : 255, 0.12);
+  }
+
   fishTarget(): Point | null {
     for (const d of [21, 36, 51, 70, 88]) {
       const p = { x: this.p.x + this.heading.x * d, y: this.p.y + this.heading.y * d };
@@ -764,6 +801,7 @@ export class Game {
 
   castAt(spot: Point): void {
     if (this.indoors || this.modal || this.state.fishing || !this.canEquip('rod')) return;
+    this.fishingReel = undefined;
     const { walking } = this.layout;
     if (!canCast(this.p, spot, walking)) {
       let closest: Point | null = null;
@@ -790,7 +828,7 @@ export class Game {
     this.vx = this.vy = 0;
     if (this.netStatus !== 'solo') return void this.locationAction('cast', { ...spot });
     this.state.fishing = castLine(this.p, spot, this.worldNow(), walking);
-    this.notice('입질을 기다려.');
+    this.notice('찌가 푹 잠길 때 낚아채 봐.');
   }
 
   reel(): void {
@@ -798,10 +836,10 @@ export class Game {
     if (!line) return;
     if (this.netStatus !== 'solo') return void this.locationAction('reel');
     this.state.fishing = null;
-    if (reelLine(this.p, line, this.worldNow(), this.layout.walking)) {
-      this.state.fish++;
-      this.burst(line.x, line.y, 'bloom');
-      this.notice('물고기를 잡았어.');
+    const caught = reelLine(this.p, line, this.worldNow(), this.layout.walking);
+    this.showReel(line, caught);
+    if (caught) {
+      this.notice(collectFish(this.state, line));
       this.save();
     } else this.notice('물고기를 놓쳤어.');
   }

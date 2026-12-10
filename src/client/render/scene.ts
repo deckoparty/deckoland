@@ -411,11 +411,14 @@ export class VillageScene extends Phaser.Scene {
     accessory = 'none',
     rest = 0,
     sleeping = false,
+    angling = 0,
+    fishingDirection?: number,
   ): void {
     const a = this.actor(id);
     const key = frameFor(kind);
     const s = SPRITES[key]!;
     const distance = Math.hypot(step.x, step.y);
+    if (fishingDirection && Math.abs(fishingDirection) > 5) a.left = fishingDirection < 0;
     // Feet can move north or south without turning the face away from the player.
     if (Math.abs(step.x) > Math.max(0.08, Math.abs(step.y) * 0.13)) {
       a.turnDistance = Math.sign(a.turnDistance) === Math.sign(step.x) ? a.turnDistance + step.x : step.x;
@@ -428,7 +431,7 @@ export class VillageScene extends Phaser.Scene {
     const breath = this.quiet() ? 0 : Math.sin(this.app.t * 2.8) * 0.027;
     const spring = sleeping ? 0.22 + breath : id === 'player' ? this.spring : 0;
     const pull = !sleeping && id === 'player' ? this.pull : 0;
-    const tilt = sway * 0.023 + rest * 0.018 + pull;
+    const tilt = sway * 0.023 + rest * 0.018 + pull + angling * (a.left ? 1 : -1);
     const { w, h } = avatarSize(s);
     const sprite = this.art.sprite(key, color);
     const origin = actorFoot(s, a.left);
@@ -612,6 +615,8 @@ export class VillageScene extends Phaser.Scene {
     const before = { ...game.p };
     const castBeforeWalking = game.state.fishing;
     input.poll();
+    game.watchFishing();
+    if (game.fishingReel && (game.tool !== 'rod' || game.t - game.fishingReel.at > 1.35)) game.fishingReel = undefined;
     game.updateIdle(performance.now(), input.held || this.grab !== null);
 
     for (const f of game.fx) f.life += dt;
@@ -647,6 +652,7 @@ export class VillageScene extends Phaser.Scene {
       dt,
       !titleView && game.indoors,
       !!titleView || quiet || this.snapView,
+      !titleView && !game.indoors && !quiet && !game.modal ? (game.state.fishing ?? game.fishingReel?.line) : null,
     );
     this.snapView = false;
     this.frameCamera(room);
@@ -796,6 +802,12 @@ export class VillageScene extends Phaser.Scene {
     } else {
       this.hideActor('working');
       const rest = this.quiet() ? 0 : Math.max(0, 1 - (game.t - game.restAt) * 5);
+      const line = game.state.fishing ?? game.fishingReel?.line;
+      const now = game.worldNow();
+      const q = game.fishingReel
+        ? Math.min(1, (game.t - game.fishingReel.at) / 0.54)
+        : Math.min(1, (now - (line?.castAt ?? now)) / 490);
+      const angling = !line || this.quiet() ? 0 : Math.sin(Math.max(0, q) * Math.PI) * 0.1;
       this.showActor(
         'player',
         game.p.x,
@@ -806,6 +818,8 @@ export class VillageScene extends Phaser.Scene {
         game.draft?.accessory ?? game.state.accessory,
         rest,
         game.idle === 'sleeping',
+        angling,
+        line ? line.x - game.p.x : undefined,
       );
     }
 

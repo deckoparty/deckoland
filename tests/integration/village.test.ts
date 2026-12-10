@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { SignJWT } from 'jose';
 import type { AccountState } from '../../src/shared/account';
 import { GROW_MS, MAX_PLAYERS } from '../../src/shared/content';
+import { FISH, type FishId } from '../../src/shared/fishing';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
 import { houseMailbox, type Letter } from '../../src/shared/mail';
@@ -122,6 +123,7 @@ interface Welcome extends Inbox {
     kind: string;
     color: string;
     fish: number;
+    catches: Partial<Record<FishId, number>>;
     pocket: Pocket;
     coins: number;
     focusStarted: number;
@@ -180,10 +182,11 @@ function connect(
     move: (x: number, y: number) => send({ type: 'move', x, y }),
     action(id: string, action: string, extra: Record<string, unknown> = {}) {
       send({ type: 'action', id, action, ...extra });
-      return get<{ id: string; ok: boolean; self: Welcome['self'] & { fishing: { biteAt: number } | null } }>(
-        'result',
-        (m) => m.id === id,
-      );
+      return get<{
+        id: string;
+        ok: boolean;
+        self: Welcome['self'] & { fishing: { biteAt: number; species: FishId } | null };
+      }>('result', (m) => m.id === id);
     },
   };
 }
@@ -307,8 +310,12 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const cast = await a.action('cast-pond', 'cast', water);
   expect(cast.ok).toBe(true);
   await wait(Math.max(0, cast.self.fishing!.biteAt - Date.now() + 45));
-  expect((await a.action('reel-south', 'reel')).self.fish).toBe(1);
-  expect((await a.action('reel-south', 'reel')).self.fish).toBe(1);
+  const caught = await a.action('reel-south', 'reel');
+  const species = cast.self.fishing!.species;
+  expect(FISH[species].water).toBe('pond');
+  expect(caught.self.fish).toBe(1);
+  expect(caught.self.catches[species]).toBe(1);
+  expect((await a.action('reel-south', 'reel')).self.catches[species]).toBe(1);
   expect((await a.action('reel-again', 'reel')).ok).toBe(false);
   b.send({ type: 'sync' });
   expect((await b.get<{ self: Welcome['self'] }>('state')).self.fish).toBe(0);

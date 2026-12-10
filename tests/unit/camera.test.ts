@@ -77,3 +77,17 @@ test('room focus blends in time rather than frames, and resize keeps the current
   fast.step(player, still, 0, false, true);
   expect(frame(fast).cam.x + 640 / frame(fast).scale).toBeCloseTo(player.x);
 });
+
+test('fishing draws both player and bobber towards a gentle midpoint and gives quiet mode a static camera', () => {
+  const decko = { x: 350, y: 500 };
+  const bobber = { x: 430, y: 530 };
+  const camera = new VillageCamera(bounds, decko);
+  const before = camera.frame(390, 844, room);
+  for (let i = 0; i < 60; i++) camera.step(decko, still, 1 / 60, false, false, bobber);
+  const close = camera.frame(390, 844, room);
+  expect(close.scale / before.scale).toBeGreaterThan(1.05);
+  expect(close.scale / before.scale).toBeLessThan(1.07);
+  for (const x of [decko.x, bobber.x]) expect((x - close.cam.x) * close.scale).toBeWithin(30, 360);
+  camera.step(decko, still, 1 / 60, false, true, bobber);
+  expect(camera.frame(390, 844, room)).toEqual(before);
+});

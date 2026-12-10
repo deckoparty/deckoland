@@ -375,7 +375,9 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
     }
   }
   if (Number.isFinite(m.serverNow)) game.clockSkew = m.serverNow! - Date.now();
+  const fishing = game.state.fishing;
   game.palette(m.self);
+  if (action === 'reel' && fishing) game.showReel(fishing, !!m.ok);
   if (m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
   if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);

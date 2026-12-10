@@ -13,7 +13,7 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
-import { castLine, type Fishing, reelLine } from '../shared/fishing';
+import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
@@ -51,6 +51,7 @@ export interface Profile {
   harvest: number;
   fruit: number;
   fish: number;
+  catches: Catches;
   pocket: Pocket;
   fishing: Fishing | null;
   focusStarted: number;
@@ -115,6 +116,7 @@ export function createProfile(hash: string, slot: number, name: string, purchase
     harvest: 0,
     fruit: 0,
     fish: 0,
+    catches: {},
     pocket: starterPocket(purchaseOnly),
     fishing: null,
     focusStarted: 0,
@@ -179,6 +181,7 @@ export function selfState(profile: Profile, now: number, player?: User['player']
     harvest: profile.harvest,
     fruit: profile.fruit,
     fish: profile.fish,
+    catches: profile.catches,
     fishing: profile.fishing,
     pocket: profile.pocket,
     busyUntil: busy ? profile.busyUntil : 0,
@@ -346,8 +349,7 @@ export function applyAction(
         const line = profile.fishing;
         profile.fishing = null;
         if (x != null && y != null && line && reelLine({ x, y }, line, now, walking)) {
-          profile.fish++;
-          mark('물고기를 잡았어.');
+          mark(collectFish(profile, line));
         } else message = '물고기를 놓쳤어.';
         break;
       }

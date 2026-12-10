@@ -2,7 +2,7 @@
 // The whole village (plots, profiles, chat history) is one JSON row; migrations
 // are versioned so later schema changes can split account data from village data.
 import { z } from 'zod';
-import { fishingSchema } from '../shared/fishing';
+import { catchesSchema, fishingSchema } from '../shared/fishing';
 import { expandLegacyBeds, groundSchema } from '../shared/gardening';
 import { MAX_CAREER } from '../shared/income';
 import { mapRecipeSchema } from '../shared/map-recipe';
@@ -70,6 +70,7 @@ const profileSchema = z.object({
   harvest: z.number(),
   fruit: z.number().default(0),
   fish: z.number().default(0),
+  catches: catchesSchema.default({}),
   pocket: pocketSchema.default(() => starterPocket()),
   fishing: fishingSchema.nullable().default(null),
   focusStarted: z.number(),

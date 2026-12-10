@@ -25,6 +25,8 @@ function coastalOrigin(aim: number, min: number, size: number, span: number): nu
 export class VillageCamera {
   private tracked: Point;
   private lead: Point = { x: 0, y: 0 };
+  private fishView: Point = { x: 0, y: 0 };
+  private fishMix = 0;
   focusMix = 0;
 
   constructor(
@@ -34,15 +36,21 @@ export class VillageCamera {
     this.tracked = { ...player };
   }
 
-  step(player: Point, travel: Point, dt: number, indoors: boolean, snap: boolean): void {
+  step(player: Point, travel: Point, dt: number, indoors: boolean, snap: boolean, fishing: Point | null = null): void {
     const focus = Number(indoors);
     if (snap) {
       this.tracked = { ...player };
       this.lead = { x: 0, y: 0 };
       this.focusMix = focus;
+      this.fishView = { x: 0, y: 0 };
+      this.fishMix = 0;
       return;
     }
 
+    const hooked = !indoors && fishing;
+    this.fishMix = damp(this.fishMix, Number(!!hooked), 4.6, dt);
+    this.fishView.x = damp(this.fishView.x, hooked ? (hooked.x - player.x) * 0.39 : 0, 5.4, dt);
+    this.fishView.y = damp(this.fishView.y, hooked ? (hooked.y - player.y) * 0.37 - 5 : 0, 5.4, dt);
     const distance = Math.hypot(travel.x, travel.y);
     // Use actual displacement, not the requested velocity: don't pan into a wall or the sea.
     const predict = dt > 0 && distance > 0 && !indoors ? Math.min(0.28 / dt, 52 / distance) : 0;
@@ -60,7 +68,8 @@ export class VillageCamera {
     const rest = closeOutdoors ? Math.max(original, Math.min(1.43, Math.max(0.91, vw / 1040))) : original;
     const close = Math.min(3.1, Math.max(original * 1.65, Math.min(vw / (214 * 1.45), vh / (228 * 1.53))));
     const mix = this.focusMix;
-    const scale = rest + (Math.max(close, rest) - rest) * mix;
+    const outdoor = rest * (1 + 0.065 * this.fishMix);
+    const scale = outdoor + (Math.max(close, rest) - outdoor) * mix;
     const width = vw / scale;
     const height = vh / scale;
     const limit = Math.min(width, height) * 0.12;
@@ -68,8 +77,8 @@ export class VillageCamera {
     const trim = lead > limit ? limit / lead : 1;
     // Blend the world anchor and zoom together, then project to the viewport. Smoothing the
     // top-left instead would drag the room across the screen while its visible area changes.
-    const cx = (this.tracked.x + this.lead.x * trim) * (1 - mix) + room.x * mix;
-    const cy = (this.tracked.y + this.lead.y * trim) * (1 - mix) + room.y * mix;
+    const cx = (this.tracked.x + this.lead.x * trim + this.fishView.x) * (1 - mix) + room.x * mix;
+    const cy = (this.tracked.y + this.lead.y * trim + this.fishView.y) * (1 - mix) + room.y * mix;
     return {
       cam: {
         x: coastalOrigin(cx - width * 0.5, x, w, width),

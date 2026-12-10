@@ -1779,3 +1779,43 @@ input[type="checkbox"] {
     height: clamp(38px, 11.28vw, 44px);
   }
 }
+
+.fishing-journal:not([hidden]) {
+  margin-top: 10px;
+  border-top: 1px solid #9b79502f;
+  padding-top: 5px;
+}
+
+.fishing-journal summary {
+  min-height: 38px;
+  padding: 8px 4px;
+  cursor: pointer;
+  font-weight: 730;
+}
+
+.fishing-journal summary > span:last-child {
+  float: right;
+  color: #664e3a;
+  font-size: 0.85em;
+}
+
+.fishing-journal ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 3px 4px;
+}
+
+.fishing-journal li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 0;
+  font-size: 0.86em;
+}
+
+.fishing-journal li i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}

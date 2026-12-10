@@ -441,13 +441,17 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   });
   await page.getByRole('button', { name: '낚싯대' }).click();
   // Casting at water out of reach walks to the shore first. The bobber is interactive in the bite window.
+  const before = await page.evaluate(() => window.deckoTest.get().scale);
   await tapWorld(page, 510, 1350);
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().scale)).toBeGreaterThan(before * 1.04);
   await expect(page.locator('#actionLabel')).toHaveText('입질! 낚아채기', { timeout: 9000 });
   await page.screenshot({ path: testInfo.outputPath('shore-bite.png') });
   await page.keyboard.press('e');
   await page.keyboard.press('q');
   await expect(page.locator('#bagFish')).toHaveText('1');
-  await page.screenshot({ path: testInfo.outputPath('bag.png') });
+  await page.locator('#fishingJournal summary').click();
+  await expect(page.locator('#fishingCatches')).toContainText(/(고등어|넙치|참돔) · 바다/);
+  await page.screenshot({ path: testInfo.outputPath('fishing-journal.png') });
   await page.reload();
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   await page.click('#bagButton');

@@ -1,6 +1,8 @@
 // DOM HUD: buttons, drawer panels, chat, toasts and the throttled status readout.
+
 import { avatarColor } from '../../shared/avatar';
 import { MAX_PLAYERS } from '../../shared/content';
+import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { incomeRate, nextCareer } from '../../shared/income';
@@ -383,6 +385,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     painter.housePreview(canvasEl('housePreview'), game.slot, draft.roof, draft.decor);
   }
 
+  let catchSignature = '';
   function drawBag(): void {
     const { pocket, harvest, fruit, fish } = game.state;
     for (const [id, count] of Object.entries({
@@ -401,6 +404,35 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       const value = el(id);
       if (value.textContent !== String(count)) value.textContent = String(count);
     }
+    const { catches } = game.state;
+    const signature = JSON.stringify([fish, ...FISH_IDS.map((id) => catches[id])]);
+    if (signature !== catchSignature) {
+      catchSignature = signature;
+      el('fishingJournal').hidden = !fish;
+      const entries = FISH_IDS.filter((id) => (catches[id] ?? 0) > 0);
+      el('fishingJournalCount').textContent = `${entries.length} / ${FISH_IDS.length}종`;
+      const list = el('fishingCatches');
+      list.replaceChildren();
+      const add = (label: string, count: number, color?: string) => {
+        const row = document.createElement('li');
+        const dot = document.createElement('i');
+        dot.style.backgroundColor = color ?? '#c6ad8b';
+        dot.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('span');
+        text.textContent = label;
+        const qty = document.createElement('b');
+        qty.textContent = `${count}마리`;
+        row.append(dot, text, qty);
+        list.append(row);
+      };
+      for (const id of entries) {
+        const species = FISH[id];
+        add(`${species.name} · ${waterLabels[species.water]}`, catches[id] ?? 0, species.color);
+      }
+      const old = fish - entries.reduce((sum, id) => sum + (catches[id] ?? 0), 0);
+      if (old > 0) add('예전에 잡은 물고기', old);
+    }
+
     drawSlots();
   }
 
@@ -983,25 +1015,30 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const land = !game.indoors ? game.landHint() : null;
     const line = game.state.fishing;
     const now = game.worldNow();
-    const bite = line && now >= line.biteAt && now <= line.until;
+    const phase = line && fishingPhase(line, now);
+    const bite = phase === 'bite';
     const hook =
       game.tool !== 'rod'
         ? ''
         : line
           ? bite
             ? '입질! 낚아채기'
-            : now > line.until
+            : phase === 'gone'
               ? '낚싯줄 거두기'
-              : '입질 기다리는 중'
+              : phase === 'cast'
+                ? '찌 던지는 중'
+                : '입질 기다리는 중'
           : game.fishTarget()
             ? '낚싯대 던지기'
             : '';
     const mailbox = game.nearMailbox();
     const mailLabel = mailbox === game.slot ? (game.unreadLetters ? '새 편지 확인' : '우체통 열기') : '편지 남기기';
     const label =
-      mailbox !== null
-        ? mailLabel
-        : (land?.label ?? (game.tool === 'rod' ? hook : game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : ''));
+      game.tool === 'rod'
+        ? hook
+        : mailbox !== null
+          ? mailLabel
+          : (land?.label ?? (game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : ''));
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
