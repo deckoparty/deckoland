@@ -19,19 +19,14 @@ async function inside(locator: Locator, v: (typeof views)[number]) {
 test('mobile splash, waking island and open menus fill the viewport without crossing simulated notches @smoke', async ({
   page,
 }, info) => {
-  let release: () => void = () => {};
-  const boot = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/index-*.js', async (route) => {
-    await boot;
-    await route.continue();
-  });
+  // Freeze the initial splash without delaying the document load event.
+  const startupBundle = '**/index-*.js';
+  await page.route(startupBundle, (route) => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/?test', { waitUntil: 'commit' });
+  await page.goto('/?test');
   const splash = page.locator('#loading');
   await expect(splash).toBeVisible();
-  const style = await page.addStyleTag({ content: ':root {}' });
+  let style = await page.addStyleTag({ content: ':root {}' });
   const simulate = async (v: (typeof views)[number]) => {
     await page.setViewportSize({ width: v.width, height: v.height });
     // Desktop engines, including WebKit, don't expose native iPhone status/home
@@ -59,8 +54,10 @@ test('mobile splash, waking island and open menus fill the viewport without cros
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(vessel).toHaveCSS('animation-name', 'none');
   await expect(wake).toHaveCSS('animation-name', 'none');
-  release();
+  await page.unroute(startupBundle);
+  await page.reload();
   await expect(splash).toBeHidden();
+  style = await page.addStyleTag({ content: ':root {}' });
 
   for (const view of views) {
     await simulate(view);
