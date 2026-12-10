@@ -24,16 +24,13 @@ test('the ferry waits for the village and restores the same ticket after a faile
   await expect(page.locator('.hud')).toBeHidden();
   await page.screenshot({ path: info.outputPath('title-phone.png') });
 
-  let attempt = 0;
   let abort = () => {};
   const canAbort = new Promise<void>((resolve) => {
     abort = resolve;
   });
   await page.routeWebSocket('**/village?room=*', async (ws) => {
-    if (++attempt === 1) {
-      await canAbort;
-      ws.close({ code: 1013, reason: 'test retry' });
-    } else ws.connectToServer();
+    await canAbort;
+    ws.close({ code: 1013, reason: 'test retry' });
   });
   await page.locator('#arrival-new').click();
   await page.locator('#world-name').fill('버드나무 마을');
@@ -52,6 +49,7 @@ test('the ferry waits for the village and restores the same ticket after a faile
   await expect(page.locator('#world-name')).toHaveValue('버드나무 마을');
   await expect(page.locator('#arrival-name')).toHaveValue('점박이');
   await expect(action).toBeFocused();
+  await page.unrouteWebSocket('**/village?room=*');
   await action.click();
   await expect(ticket).toBeHidden({ timeout: 12_000 });
   await expect(page.locator('#field canvas')).toBeFocused();

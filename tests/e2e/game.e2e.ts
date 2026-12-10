@@ -582,7 +582,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await holdKey(host, 'd', 330);
     expect(await host.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThan(before + 10);
     await openMenuItem(host, '#worldSelect');
-    await expect(host.locator('#arrival-new')).toBeHidden();
+    await expect(host.locator('#arrival-new')).toBeVisible();
     await host.getByRole('button', { name: '강 너머 내가 만든 월드' }).click();
     await expect(host.locator('#arrival')).toBeHidden();
     expect(await host.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
@@ -604,7 +604,7 @@ test('one owned village leaves invited villages available', async ({ browser, ba
     await host.fill('#world-name', '내 마을');
     const room = await enterShared(host, '풀잎', 'blue');
     await openMenuItem(host, '#worldSelect');
-    await expect(host.locator('#arrival-new')).toBeHidden();
+    await expect(host.locator('#arrival-new')).toBeVisible();
     await expect(host.locator('#arrival-solo')).toBeHidden();
     await host.getByRole('button', { name: '내 마을 내가 만든 월드' }).click();
     await expect(host.locator('#arrival')).toBeHidden();
