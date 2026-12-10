@@ -44,6 +44,8 @@ test('the ferry waits for the village and restores the same ticket after a faile
   await expect(page.locator('#crossing-destination')).toHaveText('버드나무 마을');
   await expect(action).toBeDisabled();
   await page.screenshot({ path: info.outputPath('crossing-phone.png') });
+  await page.setViewportSize({ width: 320, height: 240 });
+  await expect(page.locator('#crossing')).toBeInViewport({ ratio: 0.99 });
   abort();
   await expect(page.locator('#arrival-status')).toContainText('마을에 들어가지 못했어');
   await expect(page.locator('#crossing')).toBeHidden();

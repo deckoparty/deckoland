@@ -948,6 +948,10 @@ input[type="checkbox"] {
 .low-motion #drawer[open] {
   animation: none;
 }
+/* A short ticket may already be scrolled when the player boards. */
+#crossing {
+  position: fixed;
+}
 #arrival[open]:has(#crossing:not([hidden])) {
   overflow: hidden;
 }
