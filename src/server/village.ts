@@ -18,8 +18,24 @@ import {
   TOKEN_PATTERN,
   TOKEN_REFILL_PER_MS,
 } from '../shared/content';
-import { type ActionMessage, actionSchema, type ChatEntry } from '../shared/protocol';
+import {
+  type ActionMessage,
+  actionSchema,
+  type ChatEntry,
+  type PasskeyMode,
+  passkeyFinish,
+  passkeyStart,
+} from '../shared/protocol';
 import { villageMap } from '../shared/village';
+import {
+  authenticationOptions,
+  PASSKEY_SESSION_MS,
+  PASSKEY_TIMEOUT_MS,
+  passkeyContext,
+  registerPasskey,
+  registrationOptions,
+  verifyPasskey,
+} from './passkeys';
 import {
   applyAction,
   cleanText,
@@ -51,6 +67,8 @@ interface Attachment {
   lastChat: number;
   hash?: string;
   player?: Player;
+  origin?: string;
+  passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
 
 type Connected = User & { ws: WebSocket; attachment: Attachment };
@@ -68,6 +86,10 @@ async function tokenHash(token: string): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('');
 }
+
+const PASSKEY_MAX_BYTES = 8192;
+const PASSKEY_ERROR = '패스키를 확인하지 못했어. 다시 시도해 줘.';
+const attachmentOf = (ws: WebSocket): Attachment | null => ws.deserializeAttachment() ?? null;
 
 const joinEnvelope = z.object({ type: z.literal('join') }).passthrough();
 const syncEnvelope = z.object({ type: z.literal('sync') }).passthrough();
@@ -163,6 +185,7 @@ export class VillageSpace extends DurableObject {
     this.ctx.acceptWebSocket(pair[1], ['pending']);
     pair[1].serializeAttachment({
       room,
+      origin: url.origin,
       joinBy: now() + PENDING_JOIN_MS,
       tokens: TOKEN_BUCKET,
       updated: now(),
@@ -173,18 +196,23 @@ export class VillageSpace extends DurableObject {
   }
 
   private async join(ws: WebSocket, input: z.infer<typeof joinEnvelope>): Promise<void> {
-    const init = ws.deserializeAttachment();
+    const init = attachmentOf(ws);
     const name = cleanText(input.name, NAME_MAX_LENGTH);
     if (!init || init.hash || !name || roomCode(input.room) !== init.room) {
       ws.close(1008, 'invalid join');
       return;
     }
     const candidate = typeof input.token === 'string' && TOKEN_PATTERN.test(input.token) ? input.token : null;
+    const resume = typeof input.session === 'string' && TOKEN_PATTERN.test(input.session) ? input.session : null;
     const fresh = crypto.randomUUID();
     // Hash credentials before touching live state; only hashes are persisted.
-    const [supplied, generated] = await Promise.all([candidate ? tokenHash(candidate) : null, tokenHash(fresh)]);
+    const [supplied, session, generated] = await Promise.all([
+      candidate ? tokenHash(candidate) : null,
+      resume ? tokenHash(resume) : null,
+      tokenHash(fresh),
+    ]);
 
-    const attachment = ws.deserializeAttachment();
+    const attachment = attachmentOf(ws);
     if (ws.readyState !== 1 || !attachment || attachment.hash) return;
     const time = now();
     const space = this.store.read();
@@ -197,16 +225,12 @@ export class VillageSpace extends DurableObject {
       ws.close(1008, 'join timeout');
       return;
     }
-    let profile = supplied ? space.profiles.find((p) => p.hash === supplied) : undefined;
-    const active = this.allUsers(space);
-    if (profile && active.some((x) => x.profile.hash === profile?.hash)) {
-      this.send(ws, { type: 'error', message: '이 집은 다른 탭에서 이미 사용 중이야.' });
-      ws.close(1008, 'profile active');
-      return;
-    }
-    if ((!profile && space.profiles.length >= MAX_PLAYERS) || active.length >= MAX_PLAYERS) {
-      this.send(ws, { type: 'error', message: '이 공간의 집 네 채가 모두 사용 중이야.' });
-      ws.close(1008, 'room full');
+    let profile = space.profiles.find(
+      (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
+    );
+    if (!profile && (input.session != null || input.token != null)) {
+      this.send(ws, { type: 'error', message: '저장된 연결을 확인하지 못했어. 패스키로 다시 들어와 줘.' });
+      ws.close(1008, 'invalid saved profile');
       return;
     }
     const first = !profile;
@@ -215,12 +239,36 @@ export class VillageSpace extends DurableObject {
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
-      space.profiles.push(profile);
     }
+    this.admit(ws, attachment, space, profile, { first, token: first ? fresh : candidate });
+  }
+
+  private admit(
+    ws: WebSocket,
+    attachment: Attachment,
+    space: Space,
+    profile: User['profile'],
+    { first = false, token = null, session }: { first?: boolean; token?: string | null; session?: string },
+  ): void {
+    const time = now();
+    const active = this.allUsers(space);
+    if (active.some((x) => x.profile.hash === profile.hash)) {
+      this.send(ws, {
+        type: 'error',
+        message: '다른 탭이나 기기에서 이 집을 사용 중이야. 거기서 마을을 나간 뒤 다시 들어와 줘.',
+      });
+      ws.close(1008, 'profile active');
+      return;
+    }
+    if ((first && space.profiles.length >= MAX_PLAYERS) || active.length >= MAX_PLAYERS) {
+      this.send(ws, { type: 'error', message: '이 공간의 집 네 채가 모두 사용 중이야.' });
+      ws.close(1008, 'room full');
+      return;
+    }
+    if (first) space.profiles.push(profile);
     const expired = profile.busyUntil > 0 && time >= profile.busyUntil;
-    const changed = first || profile.name !== name || expired;
+    const changed = first || expired;
     profile.fishing = null;
-    profile.name = name;
     closeFocus(profile, time);
     if (changed) space.rev++;
     this.store.write(space);
@@ -228,6 +276,7 @@ export class VillageSpace extends DurableObject {
     attachment.hash = profile.hash;
     attachment.player = { id: crypto.randomUUID() };
     delete attachment.joinBy;
+    delete attachment.passkey;
     const user: Connected = { ws, profile, player: attachment.player, attachment };
     if (!isBusy(profile, time)) setDoor(user);
     ws.serializeAttachment(attachment);
@@ -236,7 +285,8 @@ export class VillageSpace extends DurableObject {
       type: 'welcome',
       id: attachment.player.id,
       slot: profile.slot,
-      token: first ? fresh : candidate,
+      token,
+      ...(session ? { session } : {}),
       peers: active.map((x) => presence(x, time)),
       messages: space.messages,
       self: selfState(profile, time),
@@ -245,6 +295,94 @@ export class VillageSpace extends DurableObject {
     this.share({ type: 'presence', ...presence(user, time) }, ws);
     if (changed) this.broadcastWorld(space, time, ws);
     this.ctx.waitUntil(this.schedule());
+  }
+
+  private passkeyError(ws: WebSocket, message = PASSKEY_ERROR): void {
+    this.send(ws, { type: 'passkey-error', message });
+  }
+
+  private async beginPasskey(ws: WebSocket, init: Attachment, mode: PasskeyMode): Promise<void> {
+    const context = init.origin && passkeyContext(init.origin);
+    if (!context || (mode === 'register') !== !!init.hash) return this.passkeyError(ws);
+    if (!init.hash && (init.passkey || (init.joinBy ?? 0) < now())) return this.passkeyError(ws);
+    const space = this.store.read();
+    const profile = space.profiles.find((p) => p.hash === init.hash);
+    const keys = space.profiles.flatMap((p) => (p.passkey ? [p.passkey] : []));
+    if (mode === 'register' && !profile) return this.passkeyError(ws);
+    if (mode === 'sign-in' && !keys.length)
+      return this.passkeyError(ws, '이 마을에 등록된 패스키가 없어. 기존 기기에서 먼저 등록해 줘.');
+
+    const options = profile
+      ? await registrationOptions(context, profile.name, init.room, profile.slot)
+      : await authenticationOptions(context, keys);
+    const attachment = attachmentOf(ws);
+    if (ws.readyState !== 1 || !attachment || attachment.hash !== init.hash) return;
+    const until = now() + PASSKEY_TIMEOUT_MS + 5_000;
+    if (!attachment.hash) attachment.joinBy = until;
+    attachment.passkey = {
+      mode,
+      challenge: options.challenge,
+      until,
+      ...('user' in options ? { userHandle: options.user.id } : {}),
+    };
+    ws.serializeAttachment(attachment);
+    this.send(ws, { type: 'passkey-options', mode, options });
+    if (!attachment.hash) this.ctx.waitUntil(this.schedule());
+  }
+
+  private async finishPasskey(
+    ws: WebSocket,
+    init: Attachment,
+    response: z.infer<typeof passkeyFinish>['response'],
+  ): Promise<void> {
+    const attempt = init.passkey;
+    const context = init.origin && passkeyContext(init.origin);
+    if (!attempt || !context || attempt.until < now()) return this.passkeyError(ws);
+    delete init.passkey;
+    ws.serializeAttachment(init); // Consume before awaiting verification; challenges are single-use.
+    const before = this.store.read();
+    if (attempt.mode === 'register' && init.hash && attempt.userHandle) {
+      const original = before.profiles.find((p) => p.hash === init.hash);
+      if (!original) return this.passkeyError(ws);
+      const session = crypto.randomUUID();
+      const [key, hash] = await Promise.all([
+        registerPasskey(context, attempt.challenge, attempt.userHandle, response),
+        tokenHash(session),
+      ]);
+      const live = attachmentOf(ws);
+      if (!key || ws.readyState !== 1 || live?.hash !== init.hash || live.passkey) return this.passkeyError(ws);
+      const next = this.store.read();
+      const profile = next.profiles.find((p) => p.hash === init.hash);
+      if (
+        !profile ||
+        profile.passkey?.id !== original.passkey?.id ||
+        next.profiles.some((p) => p.passkey?.id === key.id)
+      )
+        return this.passkeyError(ws);
+      profile.passkey = key;
+      profile.passkeySession = { hash, until: now() + PASSKEY_SESSION_MS };
+      this.store.write(next);
+      this.send(ws, { type: 'passkey-saved', session });
+      return;
+    }
+    if (attempt.mode !== 'sign-in' || init.hash) return this.passkeyError(ws);
+    const original = before.profiles.find((p) => p.passkey?.id === response.id);
+    if (!original?.passkey) return this.passkeyError(ws);
+    const session = crypto.randomUUID();
+    const [counter, hash] = await Promise.all([
+      verifyPasskey(context, attempt.challenge, original.passkey, response),
+      tokenHash(session),
+    ]);
+    const live = attachmentOf(ws);
+    if (counter === null || ws.readyState !== 1 || !live || live.hash || live.passkey || attempt.until < now())
+      return this.passkeyError(ws);
+    const space = this.store.read();
+    const profile = space.profiles.find((p) => p.hash === original.hash);
+    if (!profile?.passkey || profile.passkey.id !== response.id || profile.passkey.counter !== original.passkey.counter)
+      return this.passkeyError(ws);
+    profile.passkey.counter = counter;
+    profile.passkeySession = { hash, until: now() + PASSKEY_SESSION_MS };
+    this.admit(ws, live, space, profile, { session });
   }
 
   private handleMessageSync(ws: WebSocket, user: Connected, space: Space): void {
@@ -296,7 +434,7 @@ export class VillageSpace extends DurableObject {
   }
 
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
-    let attachment = ws.deserializeAttachment();
+    let attachment = attachmentOf(ws);
     if (!attachment) return;
     const time = now();
     attachment.tokens = Math.min(
@@ -304,7 +442,8 @@ export class VillageSpace extends DurableObject {
       attachment.tokens + Math.max(0, time - attachment.updated) * TOKEN_REFILL_PER_MS,
     );
     attachment.updated = time;
-    if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_MESSAGE_BYTES || attachment.tokens < 1) {
+    const bytes = typeof raw === 'string' ? new TextEncoder().encode(raw).length : Infinity;
+    if (typeof raw !== 'string' || bytes > PASSKEY_MAX_BYTES || attachment.tokens < 1) {
       ws.close(1008, 'invalid message rate or size');
       return;
     }
@@ -319,6 +458,21 @@ export class VillageSpace extends DurableObject {
       return;
     }
     if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+    const finish = passkeyFinish.safeParse(input);
+    if (bytes > MAX_MESSAGE_BYTES && !finish.success) {
+      ws.close(1008, 'invalid message size');
+      return;
+    }
+    const start = passkeyStart.safeParse(input);
+    if (start.success || finish.success) {
+      try {
+        if (start.success) await this.beginPasskey(ws, attachment, start.data.mode);
+        else if (finish.success) await this.finishPasskey(ws, attachment, finish.data.response);
+      } catch {
+        this.passkeyError(ws);
+      }
+      return;
+    }
 
     if (!attachment.hash) {
       const join = joinEnvelope.safeParse(input);

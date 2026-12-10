@@ -73,6 +73,14 @@
         <div class="arrival-landscape" aria-hidden="true"><canvas id="arrival-landscape" width="630" height="740"></canvas><span>덱코랜드</span></div>
         <div class="arrival-content">
           <h1 id="arrival-title">첫 방문</h1>
+          <button type="button" class="textbtn" id="arrival-resume" hidden>패스키로 이어하기</button>
+          <form class="stack" id="arrival-passkey" hidden>
+            <label id="arrival-resume-room" for="arrival-resume-code">초대 링크 또는 마을 코드</label>
+            <input id="arrival-resume-code" maxlength="280" autocomplete="off" autocapitalize="none" />
+            <button class="hudbtn green" id="arrival-sign-in">패스키로 입장</button>
+            <p id="arrival-resume-status" class="form-status" role="status"></p>
+            <button type="button" class="textbtn" id="arrival-resume-back">← 이전</button>
+          </form>
           <form class="stack" id="arrival-identity">
             <label for="arrival-name">이름</label>
             <input id="arrival-name" maxlength="24" placeholder="예: 민트" required autocomplete="nickname" />
@@ -117,6 +125,7 @@
             <div class="menu-actions">
               <button id="net">초대·참가</button>
               <button id="wardrobe">꾸미기</button>
+              <button id="myDecko">내 덱코</button>
               <button id="settings">설정</button>
             </div>
           </div>
@@ -173,6 +182,28 @@
             <button class="hudbtn green" id="saveStyle">꾸미기 적용</button>
           </div>
 
+          <div data-panel="profile" hidden>
+            <h2>내 덱코</h2>
+            <form class="stack" id="renameForm">
+              <label for="profileName">이름</label>
+              <div class="invite-entry">
+                <input id="profileName" maxlength="24" required autocomplete="nickname" aria-describedby="rename-status" />
+                <button class="hudbtn green">이름 저장</button>
+              </div>
+              <p id="rename-status" class="form-status" role="status"></p>
+            </form>
+            <section id="profilePasskey" aria-labelledby="passkeyTitle" hidden>
+              <h3 id="passkeyTitle">다른 기기에서 이어하기</h3>
+              <p id="passkeyHelp"></p>
+              <div class="passkey-actions">
+                <button class="hudbtn" type="button" id="copyProfileInvite" hidden>초대 링크 복사</button>
+                <button class="hudbtn" type="button" id="registerPasskey">패스키 등록</button>
+              </div>
+              <input id="profileInvite" readonly aria-label="초대 링크" hidden />
+              <p id="passkeyStatus" class="form-status" role="status"></p>
+            </section>
+          </div>
+
           <div data-panel="settings" hidden>
             <h2>설정</h2>
             <p><strong>키보드</strong> WASD 이동 · E 행동 · / 채팅 · Q 가방 · M 메뉴<br /><strong>게임패드</strong> 스틱 이동 · A 행동 · LB/RB 도구 · 메뉴 버튼</p>
@@ -218,6 +249,7 @@
               </fieldset>
               <label class="dye-row" for="joinColor">색상 <input type="color" id="joinColor" value="#df6351" /></label>
               <button class="hudbtn green">참가</button>
+              <button type="button" class="hudbtn" id="joinPasskey" hidden>패스키로 이어하기</button>
               <button type="button" class="hudbtn" id="createSpace">새 마을 만들기</button>
               </div>
               <button type="button" class="hudbtn" id="copyInvite" hidden>초대 링크 복사</button>

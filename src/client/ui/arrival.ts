@@ -2,6 +2,7 @@ import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import { PLAYABLE_DECKOS, ROOM_PATTERN } from '../../shared/content';
 import type { Game } from '../app';
 import { connect, type NetHooks } from '../net';
+import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import { buttonEl, canvasEl, el, inputEl } from './dom';
 
@@ -45,6 +46,10 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     }
   };
   const status = el('arrival-status');
+  const resume = el('arrival-passkey');
+  const resumeCode = inputEl('arrival-resume-code');
+  const resumeStatus = el('arrival-resume-status');
+  const resumeButton = buttonEl('arrival-resume');
   field.addEventListener('input', () => field.setCustomValidity(''));
   code.addEventListener('input', () => {
     if (!code.hasAttribute('aria-invalid')) return;
@@ -58,11 +63,16 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   function setBusy(value: boolean, message = ''): void {
     busy = value;
     for (const id of ['arrival-new', 'arrival-join', 'arrival-solo', 'arrival-back']) buttonEl(id).disabled = value;
-    status.textContent = message;
+    resumeButton.disabled = value;
+    buttonEl('arrival-sign-in').disabled = value;
+    buttonEl('arrival-resume-back').disabled = value;
+    (resume.hidden ? status : resumeStatus).textContent = message;
   }
 
   function showDestinations(): void {
     identity.hidden = true;
+    // Invited returning visitors can see this step without entering a name first.
+    resumeButton.hidden = !invited || !canUsePasskeys();
     el('arrival-title').textContent = '마을 입장';
     destination.hidden = false;
     if (invited) code.value = invited;
@@ -78,7 +88,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     if (!ticket.open) return;
     setBusy(false);
     game.arriving = false;
-    (game.owner ? game.soloState : game.state).name = field.value.trim();
+    if (resume.hidden) (game.owner ? game.soloState : game.state).name = field.value.trim();
     game.save();
     if (invited) history.replaceState(null, '', `${location.pathname}${location.search}`);
     ticket.close();
@@ -87,8 +97,8 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   const networkHooks: NetHooks = {
     ...hooks,
-    closePanel: finish,
-    connectFailed: (message) => setBusy(false, message),
+    closePanel: () => (ticket.open ? finish() : hooks.closePanel()),
+    connectFailed: (message) => (ticket.open ? setBusy(false, message) : hooks.connectFailed?.(message)),
   };
 
   function journey(room: string, create = false): void {
@@ -98,6 +108,40 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     game.state.color = dye.value;
     connect(game, room, field.value.trim(), networkHooks, { kind: selected(), color: dye.value, create });
   }
+
+  let resumeFromDestination = false;
+  resumeButton.onclick = () => {
+    resumeFromDestination = !destination.hidden;
+    destination.hidden = identity.hidden = resumeButton.hidden = true;
+    resume.hidden = false;
+    el('arrival-title').textContent = '내 덱코로 돌아가기';
+    resumeCode.value = invited || code.value;
+    resumeCode.hidden = el('arrival-resume-room').hidden = !!invited;
+    resumeStatus.textContent = '';
+    (invited ? buttonEl('arrival-sign-in') : resumeCode).focus();
+  };
+  resume.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const room = inviteCode(resumeCode.value);
+    if (!room) {
+      resumeStatus.textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      resumeCode.focus();
+      return;
+    }
+    setBusy(true, '기기에서 패스키를 선택해 줘.');
+    connect(game, room, '', networkHooks, { usePasskey: true });
+  });
+  buttonEl('arrival-resume-back').onclick = () => {
+    resume.hidden = true;
+    resumeButton.hidden = false;
+    if (resumeFromDestination) showDestinations();
+    else {
+      identity.hidden = false;
+      el('arrival-title').textContent = '첫 방문';
+      resumeButton.focus();
+    }
+  };
 
   ticket.addEventListener('cancel', (event) => event.preventDefault());
   identity.addEventListener('submit', (event) => {
@@ -129,6 +173,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     destination.hidden = true;
     el('arrival-title').textContent = '첫 방문';
     identity.hidden = false;
+    resumeButton.hidden = !canUsePasskeys();
     field.focus();
   };
   buttonEl('arrival-solo').onclick = () => {
@@ -171,6 +216,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
         buttonEl('arrival-new').hidden = true;
         el('arrival-invite').hidden = true;
       }
+      resumeButton.hidden = !canUsePasskeys();
       ticket.showModal();
       if (invited && game.state.name) showDestinations();
       else field.focus();

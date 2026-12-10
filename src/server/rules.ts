@@ -10,6 +10,7 @@ import {
   type DeckoKind,
   FOCUS_MS,
   GROW_MS,
+  NAME_MAX_LENGTH,
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
@@ -19,6 +20,7 @@ import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/po
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
 import { arrival } from '../shared/walkable';
+import type { SavedPasskey } from './passkeys';
 
 export interface Receipt {
   id: string;
@@ -30,6 +32,8 @@ export interface Profile {
   hash: string;
   slot: number;
   name: string;
+  passkey?: SavedPasskey;
+  passkeySession?: { hash: string; until: number };
   kind: string;
   color: string;
   accessory: string;
@@ -82,6 +86,7 @@ export interface ActionInput {
   accessory?: unknown;
   roof?: unknown;
   decor?: unknown;
+  name?: unknown;
 }
 
 export function createProfile(hash: string, slot: number, name: string): Profile {
@@ -142,6 +147,8 @@ export function isBusy(profile: Profile, now: number): boolean {
 export function selfState(profile: Profile, now: number): SelfState {
   const busy = isBusy(profile, now);
   return {
+    name: profile.name,
+    hasPasskey: !!profile.passkey,
     coins: profile.coins,
     bought: profile.bought,
     potted: profile.potted,
@@ -258,6 +265,17 @@ export function applyAction(
     message = '집중을 끝낸 뒤 할 수 있어.';
   } else {
     switch (m.action) {
+      case 'rename': {
+        const name = cleanText(m.name, NAME_MAX_LENGTH);
+        if (!name) {
+          message = `이름은 1~${NAME_MAX_LENGTH}자로 적어 줘.`;
+          break;
+        }
+        const changed = profile.name !== name;
+        profile.name = name;
+        mark('이름을 바꿨어.', changed, changed);
+        break;
+      }
       case 'cast': {
         const { x, y } = user.player;
         const line =

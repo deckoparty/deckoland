@@ -43,6 +43,8 @@ const profileSchema = z.object({
   hash: z.string(),
   slot: z.number(),
   name: z.string(),
+  passkey: z.object({ id: z.string(), userHandle: z.string(), publicKey: z.string(), counter: z.number() }).optional(),
+  passkeySession: z.object({ hash: z.string(), until: z.number() }).optional(),
   kind: z.string(),
   color: z.string().default(''),
   accessory: z.string(),

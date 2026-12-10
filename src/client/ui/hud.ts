@@ -4,6 +4,7 @@ import { FOCUS_MS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
 import type { Game, ModalName, Profile } from '../app';
 import { connect, leaveSpace, type NetHooks } from '../net';
+import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import type { Sky } from '../render/weather';
 import { arrival, inviteCode, inviteLink, newRoom } from './arrival';
@@ -45,6 +46,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-tool]')];
   let input: Input;
   let backToMenu = false;
+  let passkeyWait = 0;
+  let passkeyPending = false;
   const drawer = document.querySelector<HTMLDialogElement>('#drawer')!;
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
@@ -113,6 +116,32 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     focusCanvas();
   }
 
+  function drawPasskey(): void {
+    const button = buttonEl('registerPasskey');
+    const online = !!game.owner;
+    const supported = canUsePasskeys();
+    const saved = game.onlineSelf?.hasPasskey;
+    el('profilePasskey').hidden = __BUILD_TARGET__ === 'solo';
+    buttonEl('copyProfileInvite').hidden = !online || !saved;
+    button.hidden = !online || !supported;
+    button.disabled = passkeyPending || game.netStatus !== 'online';
+    button.textContent = saved ? '패스키 바꾸기' : '패스키 등록';
+    el('passkeyHelp').textContent = !online
+      ? '공유 마을에서만 이어할 수 있어. 혼자 플레이한 내용은 이 브라우저에 남아.'
+      : !supported
+        ? '패스키를 지원하는 브라우저에서 HTTPS 주소로 열어 줘. 로컬 개발에서는 localhost를 써.'
+        : saved
+          ? '다른 기기에서 이 마을 초대 링크를 열고 패스키로 이어해. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어.'
+          : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어.';
+  }
+
+  function setPasskeyStatus(message: string, pending: boolean): void {
+    clearTimeout(passkeyWait);
+    passkeyPending = pending;
+    el('passkeyStatus').textContent = message;
+    if (game.modal === 'profile') drawPasskey();
+  }
+
   function openPanel(name: ModalName): void {
     input.clear();
     game.cancelFishing();
@@ -121,7 +150,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     backToMenu = name !== 'menu' && (backToMenu || game.modal === 'menu');
     game.modal = name;
-    drawer.setAttribute('aria-label', name === 'map' ? '섬 지도' : name === 'bag' ? '가방' : '마을 메뉴');
+    const title = { map: '섬 지도', bag: '가방', profile: '내 덱코' };
+    drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
     buttonEl('menuBack').hidden = !backToMenu;
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
     if (name === 'bag') drawBag();
@@ -138,7 +168,16 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       inputEl('avatarColor').value = game.draft.color;
       painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
     }
+    if (name === 'profile') {
+      inputEl('profileName').value = game.state.name;
+      el('rename-status').textContent = '';
+      if (!passkeyPending) el('passkeyStatus').textContent = '';
+      inputEl('profileInvite').hidden = true;
+      drawPasskey();
+    }
     if (name === 'join') {
+      buttonEl('joinPasskey').hidden = !canUsePasskeys();
+      buttonEl('joinPasskey').disabled = game.netStatus === 'connecting';
       buttonEl('leaveSpace').hidden = game.netStatus === 'solo';
       el('joinFields').hidden = !!game.owner;
       el('joinTitle').textContent = game.owner ? '이 마을' : '함께 플레이';
@@ -226,8 +265,15 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     },
     entered: enterWorld,
     connectFailed: (message) => {
+      buttonEl('joinPasskey').disabled = false;
       el('joinStatus').textContent = message;
     },
+    profileChanged: (message, ok) => {
+      if (game.modal !== 'profile') return;
+      if (ok) inputEl('profileName').value = game.state.name;
+      el('rename-status').textContent = message;
+    },
+    passkeyStatus: setPasskeyStatus,
   };
   const start = arrival(game, painter, enterWorld, hooks);
   function joinKind() {
@@ -291,6 +337,35 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.save();
     closePanel();
     game.notice('덱코와 집 외관을 꾸몄어.');
+  };
+  buttonEl('myDecko').onclick = () => openPanel('profile');
+  const nameInput = inputEl('profileName');
+  nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
+  nameInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
+  });
+  el('renameForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = nameInput.value.normalize('NFC').trim();
+    if (!name) {
+      nameInput.setCustomValidity('이름을 입력해 줘.');
+      nameInput.reportValidity();
+      return;
+    }
+    if (game.netStatus !== 'solo') {
+      if (!game.locationAction('rename', { name }))
+        el('rename-status').textContent = '지금은 저장할 수 없어. 잠시 뒤 다시 시도해 줘.';
+      return;
+    }
+    game.state.name = name;
+    game.save();
+    el('rename-status').textContent = '이름을 바꿨어.';
+  });
+  buttonEl('registerPasskey').onclick = () => {
+    if (passkeyPending || !game.owner || game.socket?.readyState !== WebSocket.OPEN) return;
+    setPasskeyStatus('패스키를 준비하고 있어…', true);
+    game.send({ type: 'passkey-start', mode: 'register' });
+    passkeyWait = window.setTimeout(() => setPasskeyStatus('마을에서 응답이 없어. 다시 시도해 줘.', false), 9_000);
   };
   for (const k of ['weather', 'time'] as const) {
     selectEl(`set-${k}`).onchange = () => {
@@ -356,20 +431,33 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     inputEl('room').value = room;
     connect(game, room, name, hooks, { kind: joinKind(), color: inputEl('joinColor').value, create: true });
   };
-  buttonEl('copyInvite').onclick = async () => {
+  buttonEl('joinPasskey').onclick = () => {
+    const room = inviteCode(inputEl('room').value);
+    if (!room) {
+      el('joinStatus').textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      inputEl('room').focus();
+      return;
+    }
+    buttonEl('joinPasskey').disabled = true;
+    el('joinStatus').textContent = '기기에서 패스키를 선택해 줘.';
+    connect(game, room, '', hooks, { usePasskey: true });
+  };
+  async function copyInvite(statusId: string, fallbackId: string): Promise<void> {
     if (!game.owner) return;
     const link = inviteLink(game.activeRoom);
     try {
       await navigator.clipboard.writeText(link);
-      el('joinStatus').textContent = '초대 링크를 복사했어.';
+      el(statusId).textContent = '초대 링크를 복사했어.';
     } catch {
-      const field = inputEl('visibleInvite');
+      const field = inputEl(fallbackId);
       field.hidden = false;
       field.value = link;
       field.focus();
       field.select();
     }
-  };
+  }
+  buttonEl('copyInvite').onclick = () => void copyInvite('joinStatus', 'visibleInvite');
+  buttonEl('copyProfileInvite').onclick = () => void copyInvite('passkeyStatus', 'profileInvite');
   buttonEl('leaveSpace').onclick = () => leaveSpace(game, hooks);
   window.addEventListener('focus', () => {
     if (game.owner) game.send({ type: 'sync' });

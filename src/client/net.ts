@@ -1,8 +1,9 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 import { INVITE_PATTERN } from '../shared/content';
-import type { ChatEntry, Presence, SelfState } from '../shared/protocol';
+import type { ChatEntry, PasskeyMode, Presence, SelfState } from '../shared/protocol';
 import type { Point } from '../shared/village';
-import { defaultProfile, type Game, type Peer, TOKEN_KEY } from './app';
+import { defaultProfile, type Game, type Peer } from './app';
+import { passkeyProof } from './passkeys';
 import { el } from './ui/dom';
 
 declare const __BUILD_TARGET__: 'web' | 'solo';
@@ -13,6 +14,8 @@ export interface NetHooks {
   closePanel(): void;
   connectFailed?(message: string): void;
   entered?(): void;
+  profileChanged?(message: string, ok: boolean): void;
+  passkeyStatus?(message: string, pending: boolean): void;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -49,7 +52,8 @@ export function connect(
     kind,
     color,
     create = false,
-  }: { resuming?: boolean; kind?: string; color?: string; create?: boolean } = {},
+    usePasskey = false,
+  }: { resuming?: boolean; kind?: string; color?: string; create?: boolean; usePasskey?: boolean } = {},
 ): void {
   if (__BUILD_TARGET__ === 'solo') {
     const text = '이 파일은 혼자 플레이할 수 있어. 함께 하려면 동봉된 서버를 실행해.';
@@ -71,6 +75,8 @@ export function connect(
   game.netStatus = resuming ? 'reconnecting' : 'connecting';
   el('netState').textContent = resuming ? '다시 연결 중' : '연결 중';
   if (!resuming) {
+    game.passkeySession = undefined;
+    game.guestToken = undefined;
     game.retryCount = 0;
     if (game.owner) game.state = game.soloState;
     game.owner = null;
@@ -91,13 +97,49 @@ export function connect(
   game.socket = ws;
 
   let failure = '';
-  const deadline = window.setTimeout(() => {
+  const expire = () => {
     if (game.socket !== ws) return;
     failure = '마을 응답을 기다리다 끊겼어. 다시 시도해 줘.';
     ws.close();
-  }, 9_000);
-  ws.onopen = () =>
-    game.send({ type: 'join', room, name, kind, color, create, token: game.roomTokens[game.tokenKey(room, name)] });
+  };
+  let deadline = window.setTimeout(expire, 9_000);
+  let registrationTimer = 0;
+  ws.onopen = () => {
+    if (game.socket !== ws) return;
+    if (usePasskey) game.send({ type: 'passkey-start', mode: 'sign-in' });
+    else {
+      const session = resuming ? game.passkeySession : undefined;
+      const token = session ? undefined : (game.guestToken ?? game.roomTokens[game.tokenKey(room, name)]);
+      game.send({ type: 'join', room, name, kind, color, create, token, session });
+    }
+  };
+
+  const finishPasskey = async (mode: PasskeyMode, options: unknown) => {
+    if (mode === 'sign-in') {
+      clearTimeout(deadline);
+      deadline = window.setTimeout(expire, 125_000);
+    } else {
+      window.clearTimeout(registrationTimer);
+      registrationTimer = window.setTimeout(() => {
+        if (game.socket === ws) hooks.passkeyStatus?.('등록 결과를 확인하지 못했어. 다시 시도해 줘.', false);
+      }, 125_000);
+      hooks.passkeyStatus?.('기기에서 패스키를 만들어 줘.', true);
+    }
+    try {
+      const response = await passkeyProof(mode, options);
+      if (game.socket === ws && ws.readyState === WebSocket.OPEN) game.send({ type: 'passkey-finish', response });
+    } catch {
+      if (game.socket !== ws || ws.readyState !== WebSocket.OPEN) return;
+      const message = '패스키 인증이 완료되지 않았어. 다시 시도해 줘.';
+      if (mode === 'sign-in') {
+        failure = message;
+        ws.close();
+      } else {
+        clearTimeout(registrationTimer);
+        hooks.passkeyStatus?.(message, false);
+      }
+    }
+  };
 
   ws.onmessage = (event) => {
     if (game.socket !== ws) return;
@@ -108,7 +150,24 @@ export function connect(
       return;
     }
     const type = m.type;
-    if (type === 'welcome') {
+    if (type === 'passkey-options' && (m.mode === 'register' || m.mode === 'sign-in')) {
+      void finishPasskey(m.mode, m.options);
+    } else if (type === 'passkey-saved' && game.onlineSelf) {
+      clearTimeout(registrationTimer);
+      game.onlineSelf.hasPasskey = true;
+      // Replacement invalidates the previous reconnection credential.
+      if (!game.guestToken && typeof m.session === 'string') game.passkeySession = m.session;
+      hooks.passkeyStatus?.('패스키를 저장했어.', false);
+    } else if (type === 'passkey-error') {
+      const message = String(m.message);
+      if (game.owner) {
+        clearTimeout(registrationTimer);
+        hooks.passkeyStatus?.(message, false);
+      } else {
+        failure = message;
+        ws.close();
+      }
+    } else if (type === 'welcome') {
       window.clearTimeout(deadline);
       const oldPos = { ...game.p };
       const oldSlot = game.slot;
@@ -130,14 +189,11 @@ export function connect(
       game.retryCount = 0;
       game.actionPending.clear();
 
-      if (m.token) {
-        game.roomTokens[game.tokenKey(room, name)] = m.token as string;
-        try {
-          localStorage.setItem(TOKEN_KEY, JSON.stringify(game.roomTokens));
-        } catch {
-          // Storage blocked; the token lasts for this session only.
-        }
+      if (typeof m.token === 'string') {
+        game.guestToken = m.token;
+        game.saveRoomToken(room, name, m.token);
       }
+      if (typeof m.session === 'string') game.passkeySession = m.session;
       const peers = (m.peers as Presence[] | undefined) ?? [];
       game.peers = new Map(peers.filter((a) => a.id !== game.owner).map((a) => [a.id, a as Peer]));
       game.roomMessages = (m.messages as ChatEntry[] | undefined) ?? [];
@@ -191,7 +247,10 @@ export function connect(
 
   ws.onclose = () => {
     window.clearTimeout(deadline);
+    window.clearTimeout(registrationTimer);
     if (game.socket !== ws) return;
+    game.socket = null;
+    if (game.owner) hooks.passkeyStatus?.('', false);
     game.worldReady = false;
     game.actionPending.clear();
     if (game.owner || resuming) {
@@ -229,6 +288,8 @@ export function leaveSpace(game: Game, hooks: NetHooks): void {
   game.owner = null;
   game.worldState = null;
   game.onlineSelf = null;
+  game.passkeySession = undefined;
+  game.guestToken = undefined;
   game.worldReady = false;
   game.clockSkew = 0;
   game.peers.clear();
@@ -258,8 +319,9 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
   }
   if (Number.isFinite(m.serverNow)) game.clockSkew = m.serverNow! - Date.now();
   game.palette(m.self);
-  if (m.message) game.notice(m.message);
+  if (m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
+  if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);
   if (m.ok && action === 'style' && game.modal === 'style') hooks.closePanel();
   if (m.ok && (action === 'plant' || action === 'harvest' || action === 'place-pot'))
     game.sound.beep(action === 'plant' ? 430 : 610, 0.065);

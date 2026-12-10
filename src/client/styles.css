@@ -778,6 +778,33 @@ input[type="checkbox"] {
 #joinStatus:empty {
   display: none;
 }
+.form-status:empty {
+  position: absolute;
+}
+#profilePasskey {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#profilePasskey h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.passkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#profileInvite {
+  width: 100%;
+  margin-top: 6px;
+}
+#arrival-resume {
+  display: block;
+  margin: -10px 0 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #arrival-code[aria-invalid="true"] {
   border-color: #773e30;
 }

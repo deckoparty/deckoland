@@ -14,6 +14,7 @@ export const joinSchema = z.object({
   room: z.string(),
   name: z.string(),
   token: z.string().optional(),
+  session: z.string().optional(),
   kind: z.enum(PLAYABLE_DECKOS).optional(),
   color: z.string().regex(AVATAR_COLOR_PATTERN).optional(),
   create: z.boolean().optional(),
@@ -33,7 +34,16 @@ export const actionSchema = z.object({
   accessory: z.unknown().optional(),
   roof: z.unknown().optional(),
   decor: z.unknown().optional(),
+  name: z.unknown().optional(),
 });
+
+export const passkeyMode = z.enum(['register', 'sign-in']);
+export const passkeyStart = z.object({ type: z.literal('passkey-start'), mode: passkeyMode });
+export const passkeyFinish = z.object({
+  type: z.literal('passkey-finish'),
+  response: z.object({ id: z.string() }).passthrough(),
+});
+export type PasskeyMode = z.infer<typeof passkeyMode>;
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   joinSchema,
@@ -41,6 +51,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('chat'), text: z.string() }),
   z.object({ type: z.literal('sync') }),
   actionSchema,
+  passkeyStart,
+  passkeyFinish,
 ]);
 
 export const homeOptionSchema = z.string().regex(/^[a-z0-9_-]{1,20}$|^#[a-f0-9]{6}$/);
@@ -54,6 +66,8 @@ export type ActionMessage = z.infer<typeof actionSchema>;
 // ---- server -> client
 
 export interface SelfState {
+  name: string;
+  hasPasskey: boolean;
   coins: number;
   bought: boolean;
   potted: boolean;
@@ -122,6 +136,7 @@ export type ServerMessage =
       id: string;
       slot: number;
       token: string | null;
+      session?: string;
       peers: Presence[];
       messages: ChatEntry[];
       serverNow?: number;

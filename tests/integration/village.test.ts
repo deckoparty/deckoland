@@ -101,6 +101,7 @@ interface Welcome extends Inbox {
   token: string;
   peers: { id: string; busy: boolean; x?: number; y?: number; hash?: string; token?: string }[];
   self: {
+    name: string;
     kind: string;
     color: string;
     fish: number;
@@ -190,6 +191,11 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(B.slot).toBe(1);
   expect(B.self.kind).toBe('green');
   expect(B.peers[0]?.id).toBe(A.id);
+  expect((await a.action('empty-name', 'rename', { name: ' ' })).ok).toBe(false);
+  expect((await a.action('rename', 'rename', { name: ' 덱코잎 ' })).self.name).toBe('덱코잎');
+  expect(
+    (await b.get<{ id: string; name: string }>('presence', (p) => p.id === A.id && p.name === '덱코잎')).name,
+  ).toBe('덱코잎');
 
   // Another room code is another isolated space.
   const outside = connect(otherCode, '다른 마을', null, undefined, true);
@@ -321,6 +327,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const R: Welcome = await again.get('welcome');
   expect(R.slot).toBe(A.slot);
   expect(R.token).toBe(A.token);
+  expect(R.self.name).toBe('덱코잎'); // The old local token rejoins without restoring the old display name.
   expect(R.self.kind).toBe('blue');
   expect(R.self.color).toBe('#ab4059');
   expect(R.self.fish).toBe(1);
