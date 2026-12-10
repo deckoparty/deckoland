@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // Browser smoke tests for the real game loop: input, rendering, solo rules and a shared space.
 // `bun test` covers rules and the Durable Object; this covers what only a browser can show.
-const PORT = 8799;
+const PORT = Number(process.env.DECKO_E2E_PORT || 8799);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -24,8 +24,11 @@ export default defineConfig({
   webServer: {
     command: `bun scripts/dev.ts --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 90_000,
-    env: { DECKO_DO_LOCAL_DIR: '.wrangler/village-e2e' },
+    env: {
+      DECKO_DO_LOCAL_DIR: `.wrangler/village-e2e-${PORT}`,
+      DECKO_INSPECTOR_PORT: String(PORT + 1000),
+    },
   },
 });

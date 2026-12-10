@@ -53,6 +53,8 @@ if (new URLSearchParams(location.search).has('test')) {
         p: { ...game.p },
         ...game.state,
         slot: game.slot,
+        activeRoom: game.activeRoom,
+        visibleHomes: scene?.visibleHomes() ?? [],
         owner: game.owner,
         netStatus: game.netStatus,
         route: game.route.length,

@@ -32,6 +32,8 @@ interface DeckoTestSnapshot {
   lowMotion: boolean;
   messages: unknown[];
   slot: number;
+  activeRoom: string;
+  visibleHomes: number[];
   owner: string | null;
   netStatus: string;
   route: number;

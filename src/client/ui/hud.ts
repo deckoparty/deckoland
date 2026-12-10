@@ -1,12 +1,12 @@
 // DOM HUD: buttons, drawer panels, chat, toasts and the throttled status readout.
 import { avatarColor } from '../../shared/avatar';
-import { FOCUS_MS } from '../../shared/content';
+import { FOCUS_MS, MAX_PLAYERS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
 import type { Game, ModalName, Profile } from '../app';
-import { connect, leaveSpace, type NetHooks } from '../net';
+import { leaveWorld, type NetHooks } from '../net';
 import type { PropsPainter } from '../render/props';
 import type { Sky } from '../render/weather';
-import { arrival, inviteCode, inviteLink, newRoom } from './arrival';
+import { arrival, inviteLink } from './arrival';
 import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
 import { Input } from './input';
 import { mapClick, paintMap } from './island-map';
@@ -73,19 +73,49 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
   }
 
-  function drawJoinShapes(): void {
-    for (const option of document.querySelectorAll<HTMLInputElement>('[name="join-kind"]')) {
-      const portrait = option.parentElement?.querySelector('canvas');
-      if (portrait) painter.portrait(portrait, option.value, 'none', inputEl('joinColor').value);
-    }
+  let rosterSignature = '';
+  function drawResidents(): void {
+    const peers = new Map([...game.peers.values()].map((peer) => [peer.slot, peer]));
+    const roster = (game.worldState?.homes ?? []).map((home) => {
+      const mine = game.slot === home.slot;
+      const peer = peers.get(home.slot);
+      const status =
+        game.netStatus !== 'online'
+          ? '접속 확인 중'
+          : mine
+            ? game.state.start
+              ? '집중 중'
+              : '접속 중'
+            : peer
+              ? peer.busy
+                ? '집중 중'
+                : '접속 중'
+              : '오프라인';
+      return { name: mine ? `${home.name} (나)` : home.name, status };
+    });
+    const signature = JSON.stringify(roster);
+    if (signature === rosterSignature) return;
+    rosterSignature = signature;
+    el('residentList').replaceChildren(
+      ...roster.map(({ name, status }) => {
+        const li = document.createElement('li');
+        const label = document.createElement('strong');
+        const detail = document.createElement('span');
+        label.textContent = name;
+        detail.textContent = status;
+        li.append(label, detail);
+        return li;
+      }),
+    );
+    el('residentCapacity').textContent = `${roster.length}/${MAX_PLAYERS}`;
+    buttonEl('copyInvite').hidden = roster.length >= MAX_PLAYERS;
+    if (roster.length >= MAX_PLAYERS) inputEl('visibleInvite').hidden = true;
   }
 
   function drawLog(): void {
     const log = el('log');
     log.replaceChildren();
-    const lines = game.owner
-      ? game.roomMessages
-      : [{ name: '노랑', text: '잠깐 쉴래?' }, ...game.state.messages.map((m) => ({ name: m.who, text: m.text }))];
+    const lines = game.owner ? game.roomMessages : game.state.messages.map((m) => ({ name: m.who, text: m.text }));
     if (!lines.length) {
       const empty = document.createElement('p');
       empty.className = 'chat-empty';
@@ -121,7 +151,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     backToMenu = name !== 'menu' && (backToMenu || game.modal === 'menu');
     game.modal = name;
-    drawer.setAttribute('aria-label', name === 'map' ? '섬 지도' : name === 'bag' ? '가방' : '마을 메뉴');
+    drawer.setAttribute(
+      'aria-label',
+      name === 'map' ? '섬 지도' : name === 'bag' ? '가방' : name === 'residents' ? '마을 주민' : '마을 메뉴',
+    );
     buttonEl('menuBack').hidden = !backToMenu;
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
     if (name === 'bag') drawBag();
@@ -138,21 +171,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       inputEl('avatarColor').value = game.draft.color;
       painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
     }
-    if (name === 'join') {
-      buttonEl('leaveSpace').hidden = game.netStatus === 'solo';
-      el('joinFields').hidden = !!game.owner;
-      el('joinTitle').textContent = game.owner ? '이 마을' : '함께 플레이';
-      if (game.roomName) inputEl('room').value = game.roomName;
-      buttonEl('createSpace').hidden = !!game.owner;
-      inputEl('nickname').value = game.profileName || game.state.name || inputEl('nickname').value;
-      buttonEl('copyInvite').hidden = !game.owner;
+    if (name === 'menu') el('currentWorld').textContent = game.worldTitle || '마을 메뉴';
+    if (name === 'residents') {
       inputEl('visibleInvite').hidden = true;
-      el('joinStatus').textContent = '';
-      const options = [...document.querySelectorAll<HTMLInputElement>('[name="join-kind"]')];
-      const selected = options.find((option) => option.value === game.state.kind) ?? options[0];
-      if (selected) selected.checked = true;
-      inputEl('joinColor').value = avatarColor(game.state.color, game.state.kind);
-      drawJoinShapes();
+      el('inviteStatus').textContent = '';
+      drawResidents();
     }
     if (name === 'settings') {
       for (const k of ['weather', 'time'] as const) selectEl(`set-${k}`).value = game.state[k];
@@ -224,15 +247,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     closePanel: () => {
       if (drawer.open) closePanel();
     },
-    entered: enterWorld,
-    connectFailed: (message) => {
-      el('joinStatus').textContent = message;
-    },
   };
   const start = arrival(game, painter, enterWorld, hooks);
-  function joinKind() {
-    return document.querySelector<HTMLInputElement>('[name="join-kind"]:checked')?.value;
-  }
 
   // ---- actions ----
   buttonEl('wave').onclick = () => {
@@ -257,14 +273,20 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     closePanel();
     game.go(goal);
   };
-  inputEl('joinColor').oninput = drawJoinShapes;
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
   buttonEl('wardrobe').onclick = () => openPanel('style');
   buttonEl('settings').onclick = () => openPanel('settings');
-  buttonEl('net').onclick = () => openPanel('join');
+  buttonEl('residents').onclick = () => openPanel('residents');
+  buttonEl('worldSelect').onclick = () => {
+    closePanel();
+    leaveWorld(game);
+    chatInput.value = '';
+    drawLog();
+    start.show();
+  };
   buttonEl('closeModal').onclick = closePanel;
   chatToggle.onclick = () => toggleChat(true);
   buttonEl('chatClose').onclick = () => toggleChat();
@@ -297,12 +319,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       const value = selectEl(`set-${k}`).value;
       if (k === 'weather') game.state.weather = value as Profile['weather'];
       else game.state.time = value as Profile['time'];
-      game.save();
+      game.saveView();
     };
   }
   inputEl('lowMotion').onchange = () => {
     game.state.lowMotion = inputEl('lowMotion').checked;
-    game.save();
+    game.saveView();
   };
   buttonEl('sound').onclick = () => {
     try {
@@ -332,7 +354,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('chatStatus').textContent = '';
       game.send({ type: 'chat', text });
     } else {
-      game.state.messages.push({ who: '나', text }, { who: '노랑', text: '좋아, 광장에서 쉬었다 가자!' });
+      game.state.messages.push({ who: '나', text });
       game.state.messages = game.state.messages.slice(-14);
       game.save();
       drawLog();
@@ -342,26 +364,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   });
 
   // ---- shared space ----
-  el('joinForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const room = inviteCode(inputEl('room').value);
-    const name = inputEl('nickname').value.trim();
-    if (room && name) connect(game, room, name, hooks, { kind: joinKind(), color: inputEl('joinColor').value });
-    else el('joinStatus').textContent = '이름과 마을 코드를 확인해 줘.';
-  });
-  buttonEl('createSpace').onclick = () => {
-    const name = inputEl('nickname').value.trim();
-    if (!name) return inputEl('nickname').focus();
-    const room = newRoom();
-    inputEl('room').value = room;
-    connect(game, room, name, hooks, { kind: joinKind(), color: inputEl('joinColor').value, create: true });
-  };
   buttonEl('copyInvite').onclick = async () => {
     if (!game.owner) return;
     const link = inviteLink(game.activeRoom);
     try {
       await navigator.clipboard.writeText(link);
-      el('joinStatus').textContent = '초대 링크를 복사했어.';
+      el('inviteStatus').textContent = '초대 링크를 복사했어.';
     } catch {
       const field = inputEl('visibleInvite');
       field.hidden = false;
@@ -370,7 +378,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       field.select();
     }
   };
-  buttonEl('leaveSpace').onclick = () => leaveSpace(game, hooks);
   window.addEventListener('focus', () => {
     if (game.owner) game.send({ type: 'sync' });
   });
@@ -430,9 +437,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       ![...game.peers.values()].some(
         (m) => !m.busy && Number.isFinite(m.x) && Math.hypot(game.p.x - (m.x ?? 0), game.p.y - (m.y ?? 0)) < 132,
       );
-    const count = el('spaceCount');
-    count.hidden = !game.owner;
-    count.textContent = game.owner ? `${game.peers.size + 1}명` : '';
+    buttonEl('residents').hidden = !game.owner;
+    el('spaceCount').textContent = `${game.homeSlots.length}/${MAX_PLAYERS}`;
+    if (game.modal === 'residents') drawResidents();
     syncUnread();
     if (!game.spaceEvents.some((e) => e.expires > Date.now())) el('spaceEvent').hidden = true;
 

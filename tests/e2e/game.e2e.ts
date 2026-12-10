@@ -22,14 +22,20 @@ async function openMenuItem(page: Page, control: string): Promise<void> {
   await page.click(control);
 }
 
-async function join(page: Page, room: string, name: string, kind = 'red'): Promise<string> {
-  await openMenuItem(page, '#net');
-  await page.fill('#room', room);
-  await page.fill('#nickname', name);
-  await page.locator(`[name="join-kind"][value="${kind}"]`).check();
-  await page.click(room ? '#joinForm button.hudbtn.green' : '#createSpace');
-  await page.waitForFunction(() => window.deckoTest.get().netStatus === 'online', null, { timeout: 12_000 });
-  return page.locator('#room').inputValue();
+async function enterShared(page: Page, name: string, kind: string): Promise<string> {
+  await page.fill('#arrival-name', name);
+  await page.locator(`[name="arrival-kind"][value="${kind}"]`).check();
+  await page.click('#world-submit');
+  await expect(page.locator('#arrival')).toBeHidden({ timeout: 12_000 });
+  return page.evaluate(() => window.deckoTest.get().activeRoom);
+}
+
+async function createSolo(page: Page, title: string, name: string): Promise<void> {
+  await page.click('#arrival-solo');
+  await page.fill('#world-name', title);
+  await page.fill('#arrival-name', name);
+  await page.click('#world-submit');
+  await expect(page.locator('#arrival')).toBeHidden();
 }
 
 test('solo loop: walk, focus and restyle with real input', async ({ page }, testInfo) => {
@@ -71,16 +77,25 @@ test('shared space: two players meet, chat and see the same ground edits', async
   const a = await first.newPage();
   const b = await second.newPage();
   await boot(a, '/?test');
-  await boot(b, '/?test');
-  const room = await join(a, '', '덱코');
-  await join(b, room, '민트', 'blue');
+  await openMenuItem(a, '#worldSelect');
+  await a.click('#arrival-new');
+  await a.fill('#world-name', '봄 강변');
+  const room = await enterShared(a, '덱코', 'red');
+  await expect.poll(() => a.evaluate(() => window.deckoTest.get().visibleHomes)).toEqual([0]);
+  expect(await a.evaluate(() => window.deckoTest.clear(-982, 372))).toBe(true);
+  await boot(b, '/?test&intro');
+  await b.fill('#arrival-code', room);
+  await b.click('#arrival-join');
+  await enterShared(b, '민트', 'blue');
+  await expect.poll(() => a.evaluate(() => window.deckoTest.get().visibleHomes)).toEqual([0, 1]);
+  expect(await a.evaluate(() => window.deckoTest.clear(-982, 372))).toBe(false);
   expect(await b.evaluate(() => window.deckoTest.get().kind)).toBe('blue');
   expect(await a.evaluate(() => window.deckoTest.get().slot)).toBe(0);
   expect(await b.evaluate(() => window.deckoTest.get().slot)).toBe(1);
   await expect.poll(() => a.evaluate(() => window.deckoTest.get().peers.map((p) => p.name))).toEqual(['민트']);
-  await expect(a.locator('#spaceCount')).toHaveText('2명');
+  await expect(a.locator('#spaceCount')).toHaveText('2/6');
 
-  // Player two crosses the bridge to player one's door and waves.
+  // Player two walks from the orchard to player one's door and waves.
   expect(await b.evaluate(() => window.deckoTest.go({ x: 470, y: 440 }))).toBe(true);
   await expect(b.locator('#wave')).toBeVisible({ timeout: 30_000 });
   await b.waitForFunction(() => window.deckoTest.get().route === 0);
@@ -113,12 +128,28 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await tapWorld(b, 572, 486);
   await expect.poll(() => a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('path');
 
-  // Leaving returns to the solo village and does not copy the room's path into the solo save.
-  await openMenuItem(a, '#net');
-  await a.click('#leaveSpace');
-  expect(await a.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
-  await expect(a.locator('#netState')).toHaveText('혼자 플레이');
+  // Disconnecting removes presence, but the house and the resident remain in the roster.
+  await openMenuItem(b, '#worldSelect');
+  await openMenuItem(a, '#residents');
+  await expect(a.locator('#residentList li').filter({ hasText: '민트' })).toContainText('오프라인');
+  expect(await a.evaluate(() => window.deckoTest.get().visibleHomes)).toEqual([0, 1]);
+  await a.screenshot({ path: testInfo.outputPath('resident-roster.png') });
+  await a.click('#closeModal');
+  // The room's path never enters the solo save. Reopening the shared world restores it.
+  await openMenuItem(a, '#worldSelect');
+  await a.getByRole('button', { name: '내 첫 마을', exact: true }).click();
+  await expect(a.locator('#netState')).toHaveText('혼자 월드');
   expect(await a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('grass');
+  await boot(a, '/?test&intro');
+  await expect(a.getByRole('heading', { name: '내 월드', exact: true })).toBeVisible();
+  await a.getByRole('button', { name: '봄 강변 내가 만든 월드' }).click();
+  await expect(a.locator('#arrival')).toBeHidden();
+  expect(await a.evaluate(() => window.deckoTest.get().slot)).toBe(0);
+  expect(await a.evaluate(() => window.deckoTest.groundAt({ x: 572, y: 486 }))).toBe('path');
+  await b.reload();
+  await b.getByRole('button', { name: '봄 강변 참가한 월드' }).click();
+  await expect(b.locator('#arrival')).toBeHidden();
+  expect(await b.evaluate(() => window.deckoTest.get().slot)).toBe(1);
   await first.close();
   await second.close();
 });
@@ -319,16 +350,13 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     const host = await first.newPage();
     await boot(host, '/?test&intro');
     await expect(host.locator('#arrival')).toBeVisible();
-    await host.locator('#arrival-name').fill('새싹');
-    await host.locator('[name="arrival-kind"][value="yellow"]').check();
-    await host.getByRole('button', { name: '다음' }).click();
-    await host.getByRole('button', { name: '새 마을 만들기' }).first().click();
-    await expect.poll(() => host.evaluate(() => window.deckoTest.get().netStatus)).toBe('online');
-    await expect(host.locator('#arrival')).toBeHidden();
+    await host.click('#arrival-new');
+    await host.fill('#world-name', '강 너머');
+    await enterShared(host, '새싹', 'yellow');
     expect(await host.evaluate(() => window.deckoTest.get().kind)).toBe('yellow');
-    await openMenuItem(host, '#net');
+    await openMenuItem(host, '#residents');
     await host.click('#copyInvite');
-    await expect(host.locator('#joinStatus')).toHaveText('초대 링크를 복사했어.');
+    await expect(host.locator('#inviteStatus')).toHaveText('초대 링크를 복사했어.');
     const link = new URL(await host.evaluate(() => navigator.clipboard.readText()));
     expect(link.hash).toMatch(/^#space=[0-9a-f]{32}$/);
     link.search = '?test&intro';
@@ -336,12 +364,10 @@ test('first arrivals choose a Decko, create a space and join from its invitation
 
     const visitor = await guest.newPage();
     await boot(visitor, link.href);
-    await visitor.locator('#arrival-name').fill('풀잎');
-    await visitor.locator('[name="arrival-kind"][value="green"]').check();
-    await visitor.screenshot({ path: testInfo.outputPath('arrival-narrow.png') });
-    await visitor.getByRole('button', { name: '다음' }).click();
     await expect(visitor.locator('#arrival-code')).toHaveValue(link.hash.slice(7));
+    await visitor.screenshot({ path: testInfo.outputPath('arrival-narrow.png'), animations: 'disabled' });
     await visitor.click('#arrival-join');
+    await enterShared(visitor, '풀잎', 'green');
     await expect.poll(() => host.evaluate(() => window.deckoTest.get().peers[0]?.name)).toBe('풀잎');
     await expect(visitor.locator('#arrival')).toBeHidden();
     expect(await visitor.evaluate(() => window.deckoTest.get().kind)).toBe('green');
@@ -353,6 +379,78 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await first.close();
     await guest.close();
   }
+});
+
+test('world library keeps independent solo saves and shows previously shared worlds', async ({ page }, testInfo) => {
+  await boot(page, '/?test&intro');
+  await createSolo(page, '작은 정원', '풀잎');
+  await openMenuItem(page, '#wardrobe');
+  await page.selectOption('#roof', 'mint');
+  await page.click('#saveStyle');
+  await openMenuItem(page, '#worldSelect');
+  await createSolo(page, '차분한 해안', '풀잎');
+  expect(await page.evaluate(() => window.deckoTest.get().roof)).toBe('original');
+  await openMenuItem(page, '#worldSelect');
+  await page.click('#arrival-new');
+  await page.fill('#world-name', '함께 가꾸는 섬');
+  const firstRoom = await enterShared(page, '풀잎', 'blue');
+  await openMenuItem(page, '#worldSelect');
+  await page.click('#arrival-new');
+  await page.fill('#world-name', '또 다른 섬');
+  const secondRoom = await enterShared(page, '풀잎', 'green');
+  expect(firstRoom).not.toBe(secondRoom);
+  await page.reload();
+  await expect(page.locator('#worlds-solo .world-row')).toHaveText(['차분한 해안', '작은 정원']);
+  await expect(page.locator('#worlds-shared .world-row strong')).toHaveText(['또 다른 섬', '함께 가꾸는 섬']);
+  await page.screenshot({ path: testInfo.outputPath('world-library.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '함께 가꾸는 섬 내가 만든 월드' }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.get().activeRoom)).toBe(firstRoom);
+  expect(await page.evaluate(() => window.deckoTest.get().kind)).toBe('blue');
+  await openMenuItem(page, '#worldSelect');
+  await page.getByRole('button', { name: '작은 정원', exact: true }).click();
+  expect(await page.evaluate(() => window.deckoTest.get().roof)).toBe('mint');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomes)).toEqual([0]);
+  await expect(page.locator('#field canvas')).toBeFocused();
+});
+
+test('legacy local saves and resident tokens still open from the world library', async ({ page }) => {
+  await boot(page, '/?test&intro');
+  await page.click('#arrival-new');
+  await page.fill('#world-name', '봄 강가');
+  const room = await enterShared(page, '풀잎', 'blue');
+  await openMenuItem(page, '#worldSelect');
+  await page.evaluate((room) => {
+    const legacyKey = 'decko-village-riverside-v2';
+    const entry = JSON.parse(localStorage.getItem('deckoland-worlds')!)[room];
+    localStorage.setItem(`${legacyKey}-room-tokens`, JSON.stringify({ [`${room}|${entry.name}`]: entry.token }));
+    localStorage.setItem(
+      legacyKey,
+      JSON.stringify({
+        name: entry.name,
+        roof: 'mint',
+        coins: 27,
+        messages: [
+          { who: '나', text: '내 기록' },
+          { who: '노랑', text: '예전 자동 답장' },
+        ],
+      }),
+    );
+    localStorage.removeItem('deckoland-worlds');
+  }, room);
+  await page.reload();
+  await page.getByRole('button', { name: '내 첫 마을', exact: true }).click();
+  expect(await page.evaluate(() => window.deckoTest.get().coins)).toBe(27);
+  expect(await page.evaluate(() => window.deckoTest.get().roof)).toBe('mint');
+  await page.keyboard.press('/');
+  await expect(page.locator('#log')).toContainText('내 기록');
+  await expect(page.locator('#log')).not.toContainText('예전 자동 답장');
+  await page.keyboard.press('Escape');
+  await openMenuItem(page, '#worldSelect');
+  await page.getByRole('button', { name: `공유 마을 ${room.slice(0, 6)} 저장된 월드` }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.get().slot)).toBe(0);
+  expect(await page.evaluate(() => window.deckoTest.get().kind)).toBe('blue');
 });
 
 test('quick chat focuses the composer without moving or leaking shortcuts into the world', async ({ page }) => {
@@ -426,13 +524,6 @@ test('touch: the chat tap target and composer work in a narrow viewport', async 
 test('short viewport: first arrival validation and plaza chat return keyboard focus to the world', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 240 });
   await boot(page, '/?test&intro');
-  const name = page.locator('#arrival-name');
-  await expect(name).toBeFocused();
-  await name.fill('   ');
-  await page.keyboard.press('Enter');
-  expect(await name.evaluate((e: HTMLInputElement) => e.validationMessage)).toBe('이름을 입력해 줘.');
-  await name.fill('풀잎');
-  await page.keyboard.press('Enter');
   const code = page.locator('#arrival-code');
   await code.fill('잘못된 링크');
   await page.keyboard.press('Enter');
@@ -442,10 +533,17 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await code.fill('다른 링크');
   await expect(code).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#arrival-status')).toBeEmpty();
-  await page.click('#arrival-back');
-  await expect(name).toHaveValue('풀잎');
+  await page.click('#arrival-solo');
+  const title = page.locator('#world-name');
+  const name = page.locator('#arrival-name');
+  await expect(title).toBeFocused();
+  await title.fill('숲 끝');
+  await name.fill('   ');
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  expect(await name.evaluate((e: HTMLInputElement) => e.validationMessage)).toBe('이름을 입력해 줘.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#arrival-solo')).toBeFocused();
+  await createSolo(page, '숲 끝', '풀잎');
   await page.click('#mapButton');
   await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -456,7 +554,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   const close = page.locator('#chatClose');
   const log = page.getByRole('log', { name: '채팅 기록' });
   await expect(close).toBeFocused();
-  await expect(log).toContainText('잠깐 쉴래?');
+  await expect(log).toHaveText('아직 나눈 대화가 없어.');
   await page.keyboard.press('Tab');
   await expect(log).toBeFocused();
   await page.keyboard.press('Tab');
@@ -471,6 +569,11 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await message.dispatchEvent('compositionend');
   await page.keyboard.press('Enter');
   await expect(log).toContainText('광장에서 안녕');
+  for (let i = 1; i < 8; i++) {
+    await message.fill(`기록 ${i}`);
+    await page.keyboard.press('Enter');
+  }
+  await expect(log.locator('strong')).toHaveText(Array(8).fill('나'));
   await log.focus();
   const bottom = await log.evaluate((el) => el.scrollTop);
   expect(bottom).toBeGreaterThan(0);
@@ -542,13 +645,10 @@ test('trees, seats and picnic mats are editable world objects', async ({ page },
 
 test('single-file build runs offline and refuses to join a space', async ({ page }, testInfo) => {
   const file = pathToFileURL(path.resolve('덱코랜드 - 플레이.html')).href;
-  await boot(page, `${file}?test`);
-  expect(await page.evaluate(() => document.getElementById('netState')!.textContent)).toBe('혼자 플레이');
-  await openMenuItem(page, '#net');
-  await page.fill('#room', 'garden');
-  await page.fill('#nickname', '덱코');
-  await page.click('#joinForm button.hudbtn.green');
-  await expect(page.locator('#note')).toHaveText('이 파일은 혼자 플레이할 수 있어. 함께 하려면 동봉된 서버를 실행해.');
+  await boot(page, `${file}?test&intro`);
+  await expect(page.locator('#worlds-shared-section')).toBeHidden();
+  await createSolo(page, '바닷가', '덱코');
+  await expect(page.locator('#netState')).toHaveText('혼자 월드');
   expect(await page.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
   await page.screenshot({ path: testInfo.outputPath('offline-file.png') });
 });

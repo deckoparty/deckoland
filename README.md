@@ -30,7 +30,7 @@ bun run dev                 # 로컬 Wrangler dev + 클라이언트 자동 리�
 bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 확인 후)
 ```
 
-`bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`.
+`bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`. 브라우저 테스트는 별도 서버를 띄우며, 기본 포트 `8799`가 이미 사용 중이면 `DECKO_E2E_PORT=8809 bun run test:e2e`처럼 포트를 지정합니다.
 
 ## 구조
 
@@ -38,7 +38,7 @@ bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 �
 src/client/   브라우저 게임 (Phaser 장면, DOM HUD, 2D 오버레이, 날씨, 네트워크)
 src/server/   Worker 진입점, VillageSpace Durable Object, 규칙, SQLite 저장·마이그레이션
 src/shared/   클라이언트·서버가 같이 쓰는 프로토콜(zod), 콘텐츠 수치, 맵 스키마
-maps/village.json   Tiled 지도: 이미지 레이어 + 오브젝트 레이어(물, 충돌, 깊이, 집, 방, 텃밭, 장소, NPC)
+maps/village.json   Tiled 지도: 이미지 레이어 + 오브젝트 레이어(물, 충돌, 깊이, 기존 집터, 방, 텃밭, 장소)
 scripts/      build.ts (두 빌드 타깃), dev.ts
 tests/unit/   규칙·프로토콜·맵·날씨·길찾기 (legacy-reference.ts는 프로토타입 좌표 기반 고정 오라클)
 tests/integration/  실제 wrangler dev 프로세스를 띄워 DO를 검증 (재시작, 토큰 복귀, 경쟁 조건 포함)
@@ -49,7 +49,7 @@ tests/e2e/    Playwright 브라우저 테스트
 
 `maps/village.json`을 Tiled에서 열어 편집합니다. 게임이 읽는 레이어와 오브젝트 이름은 `src/shared/map.ts`의 스키마가 정의하고, `tests/unit/map.test.ts`가 검증합니다. 이미지 레이어의 `image` 경로는 Tiled 미리보기용이고, 실제 에셋은 `src/client/render/atlas.ts`가 번들에 포함합니다.
 
-`src/shared/island.ts`가 해안선, 북·남쪽 확장, 숲 연못, 동일한 집 크기를 정의합니다. 월드·길찾기·미니맵은 이 지형을 공유하며 원래 건물 문과 저장된 그리드 좌표는 옮기지 않습니다. `src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
+`src/shared/island.ts`가 해안선, 숲 연못, 동일한 집 크기와 서쪽 해안의 추가 집터 두 곳을 정의합니다. 월드·길찾기·미니맵은 이 지형을 공유하며 기존 집과 저장된 그리드 좌표는 옮기지 않습니다. `src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
 
 ### 렌더러
 
@@ -67,7 +67,8 @@ tests/e2e/    Playwright 브라우저 테스트
 
 - WASD·방향키·땅 탭, 터치 스틱. E 또는 상황 버튼으로 행동합니다.
 - 표준 매핑 패드: 왼쪽 스틱/방향 버튼 이동, A 행동, B 닫기/정지, X 인사, Y 꾸미기.
-- 처음 방문하면 이름과 형태·색을 각각 정한 다음 혼자 시작하거나 새 마을을 만들거나 초대 링크로 참가합니다. `M` 메뉴에서 초대 링크를 복사하거나 이동·꾸미기·설정을 엽니다.
+- 시작 화면의 `내 월드`에서 혼자 월드와 멀티플레이 월드를 만들어 따로 저장하거나, 초대 링크로 주민이 됩니다. `M → 월드 나가기`로 목록에 돌아갑니다.
+- 공유 월드는 최대 6명입니다. 새 주민이 들어올 때마다 집이 한 채 생깁니다. `M → 주민`에서 접속 여부와 관계없이 구성원을 보고, 빈자리가 있으면 초대 링크를 복사합니다.
 - 오른쪽 위 `채팅` 버튼이나 `/` 키로 바로 메시지를 씁니다. `Enter`로 보내고 `Esc`로 닫으면 다시 움직일 수 있습니다.
 - 하단 도구바: `1` 맨손, `2` 괭이, `3` 흙길, `7` 낚싯대. `Q` 가방에서 수량을 보고 묘목·벤치·돗자리(`4`·`5`·`6`)를 꺼냅니다. 땅을 눌러 쓰거나 `E`를 누릅니다. 같은 도구로 벤치와 돗자리를 거둘 수 있습니다.
 - 미니맵이나 `N`으로 전체 지도를 엽니다. 지도에서 목적지를 고르면 걸어갑니다. 낚싯대로 가까운 물을 누른 뒤 입질할 때 `E`나 클릭으로 낚습니다.
@@ -78,7 +79,7 @@ tests/e2e/    Playwright 브라우저 테스트
 
 ## 운영 배포
 
-`main` 푸시와 `workflow_dispatch`는 [CI](.github/workflows/ci.yml) 검증을 통과한 뒤 Wrangler로 `land.decko.party`에 배포합니다. GitHub 저장소 또는 `production` 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`이 필요합니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
+`main` 푸시는 검증만 실행합니다. 운영 배포는 소유자가 요청할 때 `main`에서 [CI](.github/workflows/ci.yml)를 수동 실행(`workflow_dispatch`)해 검증을 통과한 뒤 Wrangler로 `land.decko.party`에 반영합니다. GitHub 저장소 또는 `production` 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`이 필요합니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
 
 ## UI 참고
 

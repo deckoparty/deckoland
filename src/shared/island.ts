@@ -1,4 +1,4 @@
-import type { Point, Rect, VillageMap } from './map';
+import type { Home, Point, Rect, Room, VillageMap } from './map';
 
 export const SHORE: readonly Point[] = [
   [-665, -428],
@@ -21,11 +21,13 @@ export const SHORE: readonly Point[] = [
   [-156, 1340],
   [-482, 1390],
   [-848, 1304],
-  [-1104, 1144],
-  [-1186, 872],
-  [-1164, 655],
-  [-1196, 425],
-  [-1208, 126],
+  [-1165, 1144],
+  [-1452, 979],
+  [-1530, 816],
+  [-1546, 602],
+  [-1575, 365],
+  [-1512, 135],
+  [-1310, -55],
   [-1084, -141],
   [-897, -321],
 ].map(([x, y]) => ({ x: x!, y: y! }));
@@ -50,6 +52,29 @@ export function onIsland(x: number, y: number): boolean {
     if (a.y > y !== b.y > y && x < a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)) land = !land;
   }
   return land;
+}
+
+// New lots sit west of the old editable grid so existing gardens never have to move.
+const WESTERN_LOTS: readonly Point[] = [
+  { x: -1350, y: 350 },
+  { x: -1350, y: 677 },
+];
+
+function westernLot(door: Point, slot: number): { home: Home; room: Room } {
+  const { x, y, w } = houseBox(door);
+  const cx = x + w / 2;
+  const cy = door.y - 96;
+  const roof = [
+    { x, y: y + 72 },
+    { x: x + 46, y: y + 28 },
+    { x: x + 148, y: y + 22 },
+    { x: x + 181, y: y + 65 },
+    { x: x + 79, y: y + 74 },
+  ];
+  return {
+    home: { slot, door, roof, decor: { x: door.x + 53, y: door.y }, tag: { x: cx, y } },
+    room: { slot, cx, cy, rect: { x: cx - 107, y: cy - 114, w: 214, h: 228 }, wall: roof },
+  };
 }
 
 /** Extend the original valley without renumbering occupied cells or moving doors. */
@@ -81,10 +106,14 @@ export function surroundVillage(map: VillageMap): VillageMap {
     [1170, -504],
   ]);
   const { fount: _removedFountain, ...places } = map.places;
+  const x = -1626;
+  const lots = WESTERN_LOTS.map((door, i) => westernLot(door, map.homes.length + i));
   return {
     ...map,
     height: 1980,
-    bounds: { ...map.bounds, y: -504, h: 1980 },
+    bounds: { x, y: -504, w: map.bounds.x + map.bounds.w - x, h: 1980 },
+    homes: [...map.homes, ...lots.map(({ home }) => home)],
+    rooms: [...map.rooms, ...lots.map(({ room }) => room)],
     river,
     places: {
       ...places,

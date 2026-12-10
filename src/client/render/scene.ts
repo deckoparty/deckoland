@@ -99,6 +99,10 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /** Source sizes of the loaded images, for checks that every asset really loaded. */
+  visibleHomes(): number[] {
+    return this.landscape?.visibleHomes() ?? [];
+  }
+
   imageSizes(): Record<string, { w: number; h: number }> {
     const out: Record<string, { w: number; h: number }> = {};
     for (const key of [...Object.keys(IMAGES), MEADOW_TEXTURE]) {
@@ -632,15 +636,23 @@ export class VillageScene extends Phaser.Scene {
     );
     for (const [i, decor] of this.decorations.entries()) {
       const mine = i === game.slot;
-      const home = mine ? (game.draft ?? game.state) : game.worldState?.homes.find((h) => h.slot === i);
-      this.landscape.setHouse(i, home?.roof, mine ? 1 - roomAlpha : 1);
+      const occupied = game.homeSlots.includes(i);
+      const home = !occupied
+        ? undefined
+        : mine
+          ? (game.draft ?? game.state)
+          : game.worldState?.homes.find((h) => h.slot === i);
+      this.landscape.setHouse(i, occupied, home?.roof, mine ? 1 - roomAlpha : 1);
       const planter = home?.decor === 'planter' || (home && 'potted' in home && home.potted);
       decor.setVisible(!!(planter || home?.decor === 'lamp')).setTexture(planter ? 'stamp-planter' : 'stamp-lamp');
     }
 
     const kind = game.draft?.kind ?? game.state.kind;
     const color = game.draft?.color ?? game.state.color;
-    if (game.state.start) {
+    if (game.arriving) {
+      this.hideActor('player');
+      this.hideActor('working');
+    } else if (game.state.start) {
       this.hideActor('player');
       const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
       const s = SPRITES[frameFor(kind)]!;
@@ -688,11 +700,6 @@ export class VillageScene extends Phaser.Scene {
       );
     }
 
-    for (const npc of villageMap.npcs) {
-      const x = npc.x + Math.sin(game.t * npc.speed * 1.8) * npc.amplitude;
-      const before = npc.x + Math.sin((game.t - dt) * npc.speed * 1.8) * npc.amplitude;
-      this.showActor(npc.name, x, npc.y, npc.kind, '', { x: x - before, y: 0 });
-    }
     for (const id of this.actors.keys()) if (id.startsWith('peer:') && !game.peers.has(id.slice(5))) this.hideActor(id);
     for (const m of game.peers.values()) {
       if (m.busy || !Number.isFinite(m.x) || !Number.isFinite(m.y)) {

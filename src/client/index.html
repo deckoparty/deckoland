@@ -72,29 +72,36 @@
       <dialog id="arrival" aria-labelledby="arrival-title">
         <div class="arrival-landscape" aria-hidden="true"><canvas id="arrival-landscape" width="630" height="740"></canvas><span>덱코랜드</span></div>
         <div class="arrival-content">
-          <h1 id="arrival-title">첫 방문</h1>
-          <form class="stack" id="arrival-identity">
-            <label for="arrival-name">이름</label>
-            <input id="arrival-name" maxlength="24" placeholder="예: 민트" required autocomplete="nickname" />
+          <h1 id="arrival-title">내 월드</h1>
+          <div id="arrival-library" class="world-library">
+            <section aria-labelledby="worlds-solo-title">
+              <h2 id="worlds-solo-title">혼자 월드</h2>
+              <ul id="worlds-solo" class="world-list" hidden></ul>
+              <button type="button" class="hudbtn" id="arrival-solo">혼자 월드 만들기</button>
+            </section>
+            <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
+              <h2 id="worlds-shared-title">멀티플레이 월드</h2>
+              <ul id="worlds-shared" class="world-list" hidden></ul>
+              <button type="button" class="hudbtn" id="arrival-new">멀티플레이 월드 만들기</button>
+              <form id="arrival-invite">
+                <label for="arrival-code">초대 링크 또는 마을 코드</label>
+                <div class="invite-entry"><input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" aria-describedby="arrival-status" />
+                  <button class="hudbtn" id="arrival-join">참가</button></div>
+              </form>
+            </section>
+          </div>
+          <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
+            <label id="world-title-field" for="world-name">월드 이름 <input id="world-name" required autocomplete="off" /></label>
+            <label for="arrival-name">내 이름 <input id="arrival-name" maxlength="24" required autocomplete="nickname" /></label>
             <fieldset class="join-avatars">
               <legend>형태</legend>
               <div class="avatar-options" id="arrival-avatars"></div>
             </fieldset>
             <label class="dye-row" for="arrival-color">색상 <input type="color" id="arrival-color" value="#df6351" /></label>
-            <button class="hudbtn green">다음</button>
+            <button class="hudbtn green" id="world-submit">월드 만들기</button>
+            <button type="button" class="textbtn" id="arrival-back">← 내 월드</button>
           </form>
-          <form class="stack" id="arrival-destination" hidden>
-            <p id="arrival-traveller"></p>
-            <button type="button" class="hudbtn green" id="arrival-solo">혼자 시작하기</button>
-            <button type="button" class="hudbtn" id="arrival-new">새 마을 만들기</button>
-            <div id="arrival-invite">
-              <label for="arrival-code">초대 링크 또는 마을 코드</label>
-              <div class="invite-entry"><input id="arrival-code" autocomplete="off" autocapitalize="none" aria-describedby="arrival-status" />
-                <button class="hudbtn" id="arrival-join">참가</button></div>
-            </div>
-            <p role="status" id="arrival-status"></p>
-            <button type="button" class="textbtn" id="arrival-back">← 이전</button>
-          </form>
+          <p role="status" id="arrival-status"></p>
         </div>
       </dialog>
 
@@ -106,8 +113,8 @@
           </div>
 
           <div data-panel="menu" hidden>
-            <h2>마을 메뉴</h2>
-            <div class="menu-summary"><span id="netState">혼자 플레이</span><span id="spaceCount" hidden></span><span>코인 <b id="wallet">8</b></span></div>
+            <h2 id="currentWorld">마을 메뉴</h2>
+            <div class="menu-summary"><span id="netState">혼자 월드</span><span>코인 <b id="wallet">8</b></span></div>
             <nav class="menu-places" aria-label="걸어서 이동">
               <button data-go="home">내 집</button>
               <button data-go="farm">들판</button>
@@ -115,7 +122,8 @@
               <button data-go="trail">과수원</button>
             </nav>
             <div class="menu-actions">
-              <button id="net">초대·참가</button>
+              <button id="residents" hidden>주민 <span id="spaceCount"></span></button>
+              <button id="worldSelect">월드 나가기</button>
               <button id="wardrobe">꾸미기</button>
               <button id="settings">설정</button>
             </div>
@@ -195,36 +203,14 @@
             </div>
           </div>
 
-          <div data-panel="join" hidden>
-            <h2 id="joinTitle">함께 플레이</h2>
-            <form class="stack" id="joinForm">
-              <div id="joinFields" class="stack">
-              <label>
-                초대 링크 또는 마을 코드
-                <input id="room" required maxlength="280" autocomplete="off" autocapitalize="none" />
-              </label>
-              <label>
-                내 이름
-                <input id="nickname" required maxlength="24" value="덱코" />
-              </label>
-              <fieldset class="join-avatars">
-                <legend>형태</legend>
-                <div class="avatar-options">
-                  <label><input type="radio" name="join-kind" value="red" checked /><canvas width="96" height="66" aria-hidden="true"></canvas>둥근형</label>
-                  <label><input type="radio" name="join-kind" value="yellow" /><canvas width="96" height="66" aria-hidden="true"></canvas>물결형</label>
-                  <label><input type="radio" name="join-kind" value="blue" /><canvas width="96" height="66" aria-hidden="true"></canvas>긴형</label>
-                  <label><input type="radio" name="join-kind" value="green" /><canvas width="96" height="66" aria-hidden="true"></canvas>납작형</label>
-                </div>
-              </fieldset>
-              <label class="dye-row" for="joinColor">색상 <input type="color" id="joinColor" value="#df6351" /></label>
-              <button class="hudbtn green">참가</button>
-              <button type="button" class="hudbtn" id="createSpace">새 마을 만들기</button>
-              </div>
-              <button type="button" class="hudbtn" id="copyInvite" hidden>초대 링크 복사</button>
+          <div data-panel="residents" hidden>
+            <h2>마을 주민 <small id="residentCapacity" class="resident-capacity"></small></h2>
+            <ul id="residentList" class="resident-list" aria-label="마을 주민"></ul>
+            <div class="stack">
+              <button type="button" class="hudbtn" id="copyInvite">초대 링크 복사</button>
               <input id="visibleInvite" readonly aria-label="초대 링크" hidden />
-              <p id="joinStatus" role="status"></p>
-              <button type="button" class="hudbtn" id="leaveSpace" hidden>마을 나가기</button>
-            </form>
+              <p id="inviteStatus" role="status"></p>
+            </div>
           </div>
         </div>
       </dialog>

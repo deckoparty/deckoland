@@ -18,11 +18,11 @@ function seeded(seed: number): () => number {
 describe('walking rules over the Tiled map', () => {
   const { x: xmin, w: boundsWidth, h: boundsHeight } = villageMap.bounds;
 
-  test('expands the north and south without changing the horizontal coordinate system', () => {
-    expect(xmin).toBe(legacy.XMIN);
+  test('expands the island without moving legacy coordinates or the east edge', () => {
+    expect(xmin).toBeLessThan(legacy.XMIN);
     expect(villageMap.width).toBe(legacy.W);
     expect(villageMap.bounds.y).toBeLessThan(-400);
-    expect(boundsWidth).toBe(legacy.W - legacy.XMIN);
+    expect(boundsWidth + xmin).toBe(legacy.W);
     expect(boundsHeight).toBeGreaterThan(legacy.H * 2);
   });
 
@@ -103,6 +103,21 @@ describe('walking rules over the Tiled map', () => {
     for (const home of villageMap.homes) {
       const spawn = arrival(home.door);
       expect(clear(spawn.x, spawn.y)).toBe(true);
+    }
+  });
+
+  test('empty home lots are walkable and the new homes are reachable across the western shore', () => {
+    const slots = villageMap.homes.map(({ slot }) => slot);
+    for (const { door, slot } of villageMap.homes) {
+      const home = houseFootprint(door);
+      const x = home.x + home.w / 2;
+      const y = home.y + home.h / 2;
+      expect(clear(x, y, [])).toBe(true);
+      expect(clear(x, y, [slot])).toBe(false);
+      if (slot < 4) continue;
+      expect(door.x).toBeLessThan(legacy.XMIN);
+      const route = plan(villageMap.homes[0]!.door, door, (a, b) => clear(a, b, slots));
+      expect(route.at(-1)).toEqual(door);
     }
   });
 

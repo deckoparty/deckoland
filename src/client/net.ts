@@ -2,8 +2,9 @@
 import { INVITE_PATTERN } from '../shared/content';
 import type { ChatEntry, Presence, SelfState } from '../shared/protocol';
 import type { Point } from '../shared/village';
-import { defaultProfile, type Game, type Peer, TOKEN_KEY } from './app';
+import type { Game, Peer } from './app';
 import { el } from './ui/dom';
+import { sharedLabel } from './world-library';
 
 declare const __BUILD_TARGET__: 'web' | 'solo';
 
@@ -12,7 +13,6 @@ export interface NetHooks {
   drawLog(): void;
   closePanel(): void;
   connectFailed?(message: string): void;
-  entered?(): void;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -44,15 +44,10 @@ export function connect(
   room: string,
   name: string,
   hooks: NetHooks,
-  {
-    resuming = false,
-    kind,
-    color,
-    create = false,
-  }: { resuming?: boolean; kind?: string; color?: string; create?: boolean } = {},
+  { resuming = false, kind, color, title }: { resuming?: boolean; kind?: string; color?: string; title?: string } = {},
 ): void {
   if (__BUILD_TARGET__ === 'solo') {
-    const text = '이 파일은 혼자 플레이할 수 있어. 함께 하려면 동봉된 서버를 실행해.';
+    const text = '이 파일에서는 혼자 월드만 열 수 있어.';
     game.notice(text);
     hooks.connectFailed?.(text);
     return;
@@ -70,20 +65,8 @@ export function connect(
   game.profileName = name;
   game.netStatus = resuming ? 'reconnecting' : 'connecting';
   el('netState').textContent = resuming ? '다시 연결 중' : '연결 중';
-  if (!resuming) {
-    game.retryCount = 0;
-    if (game.owner) game.state = game.soloState;
-    game.owner = null;
-    game.worldReady = false;
-    game.worldState = null;
-    game.clockSkew = 0;
-    game.onlineSelf = null;
-    game.actionPending.clear();
-    game.peers.clear();
-    game.roomMessages = [];
-    game.activeRoom = '';
-    game.setSlot(0);
-  }
+  if (!resuming) game.retryCount = 0;
+  const saved = game.library.shared(room);
 
   const ws = new WebSocket(
     `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/village?room=${encodeURIComponent(room.toLowerCase())}`,
@@ -97,7 +80,17 @@ export function connect(
     ws.close();
   }, 9_000);
   ws.onopen = () =>
-    game.send({ type: 'join', room, name, kind, color, create, token: game.roomTokens[game.tokenKey(room, name)] });
+    game.send({
+      type: 'join',
+      room,
+      name,
+      kind,
+      color,
+      title,
+      create: title !== undefined,
+      token: saved?.token,
+      resume: !!saved || resuming,
+    });
 
   ws.onmessage = (event) => {
     if (game.socket !== ws) return;
@@ -112,46 +105,38 @@ export function connect(
       window.clearTimeout(deadline);
       const oldPos = { ...game.p };
       const oldSlot = game.slot;
-      // Solo and online profiles are separate saves; only the display settings carry over.
-      if (!game.owner) {
-        game.soloState = game.state;
-        game.state = {
-          ...defaultProfile(),
-          time: game.soloState.time,
-          weather: game.soloState.weather,
-          lowMotion: game.soloState.lowMotion,
-        };
-      }
+      game.state = { ...game.freshState(), name };
       game.owner = m.id as string;
       game.activeRoom = room;
-      game.setSlot(m.slot as number);
-      if (resuming && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y)) game.p = oldPos;
       game.netStatus = 'online';
       game.retryCount = 0;
       game.actionPending.clear();
-
-      if (m.token) {
-        game.roomTokens[game.tokenKey(room, name)] = m.token as string;
-        try {
-          localStorage.setItem(TOKEN_KEY, JSON.stringify(game.roomTokens));
-        } catch {
-          // Storage blocked; the token lasts for this session only.
-        }
-      }
       const peers = (m.peers as Presence[] | undefined) ?? [];
       game.peers = new Map(peers.filter((a) => a.id !== game.owner).map((a) => [a.id, a as Peer]));
       game.roomMessages = (m.messages as ChatEntry[] | undefined) ?? [];
       if (!resuming) game.queued = 0;
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
       game.world(m.world as never);
+      game.setSlot(m.slot as number);
+      if (resuming && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y)) game.p = oldPos;
       game.palette(m.self as SelfState);
-      el('netState').textContent = '함께 플레이';
+      game.worldTitle = game.worldState?.title || sharedLabel(room);
+      const persisted =
+        typeof m.token === 'string' &&
+        game.library.remember({
+          mode: 'shared',
+          id: room,
+          title: game.worldTitle,
+          name,
+          token: m.token,
+          founder: game.slot === 0,
+        });
+      el('netState').textContent = '멀티플레이 월드';
       hooks.drawLog();
       game.publish(true);
-      const inArrival = game.arriving;
       hooks.closePanel();
-      if (!inArrival && !resuming) hooks.entered?.();
-      game.notice(`마을 ${room}에 들어왔어.`);
+      if (!resuming)
+        game.notice(persisted ? `${game.worldTitle}에 들어왔어.` : '이 브라우저에 주민 정보를 저장하지 못했어.');
     } else if (type === 'world') game.world((m.world ?? m) as never);
     else if (type === 'state') {
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
@@ -208,11 +193,11 @@ export function connect(
         );
       } else {
         el('netState').textContent = '재연결 필요';
-        game.notice('연결이 돌아오면 메뉴에서 마을에 다시 참가해 줘.');
+        game.notice('연결이 돌아오면 내 월드에서 다시 들어와 줘.');
       }
     } else {
       game.netStatus = 'solo';
-      el('netState').textContent = '혼자 플레이';
+      el('netState').textContent = '혼자 월드';
       game.notice(failure || '마을에 들어가지 못했어.');
       hooks.connectFailed?.(failure || '마을에 들어가지 못했어.');
       hooks.drawLog();
@@ -220,29 +205,40 @@ export function connect(
   };
 }
 
-export function leaveSpace(game: Game, hooks: NetHooks): void {
+export function leaveWorld(game: Game): void {
+  game.sync();
+  game.save();
   clearTimeout(game.retryTimer);
   const ws = game.socket;
   game.socket = null;
   ws?.close();
-  if (game.owner) game.state = game.soloState;
+  game.state = game.freshState();
+  game.soloId = null;
   game.owner = null;
   game.worldState = null;
   game.onlineSelf = null;
   game.worldReady = false;
+  game.worldTitle = '';
+  game.homeSlots = [];
   game.clockSkew = 0;
   game.peers.clear();
   game.roomMessages = [];
   game.queued = 0;
   game.actionPending.clear();
   game.activeRoom = '';
+  game.roomName = '';
+  game.profileName = '';
+  game.friendChat = false;
+  game.composing = false;
+  game.fx = [];
+  game.spaceEvents = [];
+  game.waveEnds = 0;
+  game.restAt = -Infinity;
+  game.tool = 'hand';
   game.netStatus = 'solo';
-  el('netState').textContent = '혼자 플레이';
+  el('netState').textContent = '혼자 월드';
   game.setSlot(0);
-  hooks.drawLog();
-  hooks.closePanel();
-  hooks.entered?.();
-  game.notice('혼자 보는 마을로 돌아왔어.');
+  game.notice('');
 }
 
 function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {

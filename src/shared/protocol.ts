@@ -17,6 +17,8 @@ export const joinSchema = z.object({
   kind: z.enum(PLAYABLE_DECKOS).optional(),
   color: z.string().regex(AVATAR_COLOR_PATTERN).optional(),
   create: z.boolean().optional(),
+  title: z.string().optional(),
+  resume: z.boolean().optional(),
 });
 
 /** Action payloads stay loosely typed here; `applyAction` reports bad fields as a failed result. */
@@ -82,6 +84,7 @@ export interface HomeView {
 }
 
 export interface WorldState {
+  title: string;
   rev: number;
   plots: number[];
   ground: GroundState;

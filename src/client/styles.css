@@ -767,15 +767,13 @@ input[type="checkbox"] {
   font-size: 13px;
 }
 #arrival-status,
-#joinStatus {
-  color: #773e30;
-  margin: 0;
-  font-size: 12px;
+#inviteStatus {
+  color: var(--forest);
+  margin: 8px 0 0;
+  font-size: 13px;
 }
-#arrival-status:empty {
-  position: absolute;
-}
-#joinStatus:empty {
+#arrival-status:empty,
+#inviteStatus:empty {
   display: none;
 }
 #arrival-code[aria-invalid="true"] {
@@ -827,10 +825,57 @@ input[type="checkbox"] {
   line-height: 1.2;
   letter-spacing: -0.045em;
 }
-#arrival-traveller {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 650;
+.world-library > section + section {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.world-library h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.world-library > section > button {
+  width: 100%;
+}
+.world-list,
+.resident-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.world-list li,
+.resident-list li {
+  border-bottom: 1px solid var(--line);
+}
+.world-row,
+.resident-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 4px;
+  overflow-wrap: anywhere;
+}
+.world-row {
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+.world-row:hover,
+.world-row:focus-visible {
+  background: #e4eadb;
+}
+.world-row span,
+.resident-list span,
+.resident-capacity {
+  font-size: 12px;
+  color: var(--forest);
+}
+#arrival-invite {
+  margin-top: 12px;
 }
 .invite-entry {
   display: flex;
@@ -839,6 +884,7 @@ input[type="checkbox"] {
 }
 .invite-entry input {
   flex: 1;
+  min-width: 0;
 }
 .invite-entry button {
   flex: none;

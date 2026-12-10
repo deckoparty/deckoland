@@ -10,7 +10,8 @@ export const COINS_PER_TICK = 2;
 export const POT_PRICE = 15;
 export const STARTING_COINS = 8;
 
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 6;
+export const WORLD_TITLE_MAX_LENGTH = 32;
 export const MAX_HISTORY = 40;
 export const MAX_SPACES = 64;
 export const MAX_CONNECTIONS = 100;

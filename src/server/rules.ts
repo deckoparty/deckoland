@@ -50,6 +50,7 @@ export interface Profile {
 }
 
 export interface Space {
+  title: string;
   rev: number;
   plots: number[];
   ground: GroundState;
@@ -110,7 +111,14 @@ export function createProfile(hash: string, slot: number, name: string): Profile
 }
 
 export function emptySpace(): Space {
-  return { rev: 0, plots: Array<number>(PLOT_COUNT).fill(0), ground: emptyGround(), profiles: [], messages: [] };
+  return {
+    title: '',
+    rev: 0,
+    plots: Array<number>(PLOT_COUNT).fill(0),
+    ground: emptyGround(),
+    profiles: [],
+    messages: [],
+  };
 }
 
 export function cleanText(raw: unknown, max: number): string | null {
@@ -170,7 +178,7 @@ export function worldState(space: Space, now: number): WorldState {
     busy: isBusy(p, now),
     busyUntil: isBusy(p, now) ? p.busyUntil : 0,
   }));
-  return { rev: space.rev, plots: [...space.plots], ground: space.ground, homes, serverNow: now };
+  return { title: space.title, rev: space.rev, plots: [...space.plots], ground: space.ground, homes, serverNow: now };
 }
 
 export function presence(user: User, now: number): Presence {

@@ -63,6 +63,7 @@ const profileSchema = z.object({
 });
 
 const spaceSchema = z.object({
+  title: z.string().default(''),
   rev: z.number(),
   plots: z.array(z.number()),
   ground: groundSchema.optional(),

@@ -97,15 +97,6 @@ export interface Room {
   wall: Point[];
 }
 
-export interface Npc {
-  name: string;
-  kind: string;
-  x: number;
-  y: number;
-  amplitude: number;
-  speed: number;
-}
-
 export interface VillageMap {
   width: number;
   height: number;
@@ -124,7 +115,6 @@ export interface VillageMap {
   rooms: Room[];
   plots: Rect[];
   places: Record<string, Place>;
-  npcs: Npc[];
 }
 
 type Properties = z.infer<typeof property>[];
@@ -256,14 +246,6 @@ export function compileVillageMap(map: z.infer<typeof tiledMapSchema>): VillageM
       .sort((a, b) => a.index - b.index)
       .map((p) => p.rect),
     places,
-    npcs: layerObjects(map, 'npcs').map((o) => ({
-      name: o.name,
-      kind: strProp(o, 'kind'),
-      x: o.x,
-      y: o.y,
-      amplitude: Number(propsOf(o).amplitude ?? 0),
-      speed: Number(propsOf(o).speed ?? 0),
-    })),
   };
 }
 

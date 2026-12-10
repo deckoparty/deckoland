@@ -54,8 +54,8 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   const bridge = at({ x: villageMap.bridge.x, y: villageMap.bridge.y + villageMap.bridge.h / 2 });
   c.fillStyle = '#766b53';
   c.fillRect(bridge.x, bridge.y, villageMap.bridge.w * view.scale, full ? 4 : 2);
-  for (const { door, slot } of villageMap.homes) {
-    const p = at(door);
+  for (const slot of game.homeSlots) {
+    const p = at(villageMap.homes[slot]!.door);
     const n = full ? 9 : 4;
     c.fillStyle = slot === game.slot ? '#f5eed4' : '#647e62';
     c.fillRect(p.x - n * 0.5, p.y - n, n, n);
@@ -78,6 +78,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
       c.arc(p.x, p.y, full ? 4 : 2.6, 0, Math.PI * 2);
       c.fill();
     }
+  if (game.arriving) return;
   const me = at(game.p);
   c.fillStyle = '#314a3f';
   c.beginPath();

@@ -20,7 +20,6 @@ describe('maps/village.json', () => {
       'interiors',
       'farm',
       'places',
-      'npcs',
     ]) {
       expect(names).toContain(name);
     }
@@ -33,7 +32,12 @@ describe('maps/village.json', () => {
       expect(home.roof.length).toBeGreaterThan(4);
       expect(villageMap.rooms.find((r) => r.slot === home.slot)).toBeDefined();
     }
-    expect(HOME_SPOTS[0]).toEqual({ x: 448, y: 435 });
+    expect(HOME_SPOTS.slice(0, 4)).toEqual([
+      { x: 448, y: 435 },
+      { x: -950, y: 411 },
+      { x: 1330, y: 151 },
+      { x: 1490, y: 913 },
+    ]);
     expect(POT_SPOTS[1]).toEqual({ x: -858, y: 411 });
   });
 
@@ -58,9 +62,8 @@ describe('maps/village.json', () => {
     expect(villageMap.places.trail?.label).toBe('과수원길');
   });
 
-  test('has three wandering NPCs with sprite kinds the client can draw', () => {
-    expect(villageMap.npcs.map((n) => n.kind)).toEqual(['yellow', 'blue', 'green']);
-    for (const npc of villageMap.npcs) expect(npc.amplitude).toBeGreaterThan(0);
+  test('has no NPC layer', () => {
+    expect(map.layers.map((l) => l.name)).not.toContain('npcs');
   });
 });
 

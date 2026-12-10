@@ -21,7 +21,7 @@ const ROOFS = {
 } as const;
 type Roof = keyof typeof ROOFS;
 const roofing = (slot: number) => (['original', 'mint', 'coral', 'blue', 'blue'] as const)[slot] ?? 'original';
-const roofKey = (slot: number, roof: Roof) => `building-${slot}-${roof}`;
+const roofKey = (roof: Roof) => `home-${roof}`;
 
 function random(seed: number): number {
   const n = Math.sin(seed * 78.233 + 3.17) * 42523.71;
@@ -491,23 +491,23 @@ export class Landscape {
       this.shrubs.push({ prop: shrub, image, charge: 0, wobble: 0 });
     }
 
-    // The first, second, third and fifth original buildings are home collision footprints.
-    for (const [slot, index] of [0, 1, 2, 4, 3].entries()) {
-      const footprint = villageMap.blocks[index]!;
-      const shop = slot === 4;
-      const door = shop ? villageMap.places.shop! : villageMap.homes[slot]!.door;
-      const box = shop ? { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 } : houseBox(door);
-      const { w, h } = box;
-      const initial = roofing(slot);
-      if (!shop)
-        for (const roof of Object.keys(ROOFS) as Roof[]) {
-          if (roof !== initial)
-            this.texture(roofKey(slot, roof), box, (g) => building(g, w, h, (door.x - box.x) / w, roof, false));
-        }
-      const image = this.add(roofKey(slot, initial), box, shop ? footprint.y + footprint.h + 1 : door.y - 9, (g) =>
-        building(g, w, h, (door.x - box.x) / w, initial, shop),
-      );
-      if (!shop) this.houses.push(image);
+    const footprint = villageMap.blocks[3]!;
+    const shop = { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 };
+    this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
+      building(g, w, h, (villageMap.places.shop!.x - shop.x) / w, 'blue', true),
+    );
+    const homeBox = houseBox(villageMap.homes[0]!.door);
+    for (const roof of Object.keys(ROOFS) as Roof[]) {
+      this.texture(roofKey(roof), homeBox, (g, w, h) => building(g, w, h, 0.68, roof, false));
+    }
+    for (const { slot, door } of villageMap.homes) {
+      const box = houseBox(door);
+      this.houses[slot] = scene.add
+        .image(box.x, box.y, roofKey(roofing(slot)))
+        .setOrigin(0)
+        .setDepth(door.y - 9)
+        .setDisplaySize(box.w, box.h)
+        .setVisible(false);
     }
   }
 
@@ -521,13 +521,17 @@ export class Landscape {
     }
   }
 
-  setHouse(slot: number, selection: string | undefined, alpha: number): void {
+  visibleHomes(): number[] {
+    return this.houses.flatMap((image, slot) => (image.visible ? [slot] : []));
+  }
+
+  setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number): void {
     const roof =
       selection && selection !== 'original' && Object.hasOwn(ROOFS, selection) ? (selection as Roof) : roofing(slot);
     const image = this.houses[slot];
-    const key = roofKey(slot, roof);
+    const key = roofKey(roof);
     if (image && image.texture.key !== key) image.setTexture(key);
-    image?.setAlpha(alpha);
+    image?.setVisible(visible).setAlpha(alpha);
   }
 
   private texture(

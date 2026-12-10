@@ -7,7 +7,9 @@ import { connect as netConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_PLAYERS } from '../../src/shared/content';
 import { cellAt, type GroundState, groundKind } from '../../src/shared/gardening';
+import { HOME_SPOTS } from '../../src/shared/village';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const tmp = await mkdtemp(path.join(tmpdir(), 'decko-wrangler-'));
@@ -109,11 +111,16 @@ interface Welcome extends Inbox {
     focusStarted: number;
     roof: string;
   };
-  world: { plots: number[]; ground: GroundState; homes: { roof: string; decor: string; potted: boolean }[] };
+  world: {
+    title: string;
+    plots: number[];
+    ground: GroundState;
+    homes: { slot: number; name: string; roof: string; decor: string; potted: boolean }[];
+  };
   messages: { text: string }[];
 }
 
-function connect(room: string, name: string, token: string | null, kind?: string, create = false) {
+function connect(room: string, name: string, token: string | null, kind?: string, create = false, title?: string) {
   // Bun's WebSocket accepts a headers option (the DOM type only lists subprotocols).
   const ws = new WebSocket(`${origin.replace(/^http/, 'ws')}/village?room=${encodeURIComponent(room)}`, {
     headers: { Origin: origin },
@@ -132,7 +139,7 @@ function connect(room: string, name: string, token: string | null, kind?: string
       await wait(12);
     }
   };
-  ws.addEventListener('open', () => send({ type: 'join', room, name, token, kind, create }));
+  ws.addEventListener('open', () => send({ type: 'join', room, name, token, kind, create, title }));
   return {
     ws,
     inbox,
@@ -178,11 +185,13 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(await rawUpgrade('/village?room=bad%20room', origin)).toBe(400);
   expect((await fetch(`${origin}/village?room=${code}`)).status).toBe(426);
 
-  const notCreated = connect(code, '먼저 온 손님', null);
+  const notCreated = connect(code, '첫 주민', null);
   expect((await notCreated.get<{ message: string }>('error')).message).toContain('아직 열린 마을이 아니야');
-  const a = connect(code, '덱코', null, undefined, true);
+  const a = connect(code, '덱코', null, undefined, true, '봄 강변');
   const A: Welcome = await a.get('welcome');
   expect(A.slot).toBe(0);
+  expect(A.world.homes.map((home) => home.name)).toEqual(['덱코']);
+  expect(A.world.title).toBe('봄 강변');
 
   // Room codes are case-insensitive; the second player gets the next house and sees the first.
   const b = connect(code.toUpperCase(), '민트', null, 'green');
@@ -190,6 +199,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(B.slot).toBe(1);
   expect(B.self.kind).toBe('green');
   expect(B.peers[0]?.id).toBe(A.id);
+  expect(B.world.homes.map((home) => home.name)).toEqual(['덱코', '민트']);
+  expect(B.world.title).toBe(A.world.title);
 
   // Another room code is another isolated space.
   const outside = connect(otherCode, '다른 마을', null, undefined, true);
@@ -330,6 +341,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');
   expect(R.world.ground.objects[tree]?.picked).toBeGreaterThan(0);
+  expect(R.world.title).toBe('봄 강변');
   expect(R.world.homes[0]!.roof).toBe('mint');
   expect(R.messages[0]?.text).toBe(chat.text);
 
@@ -384,6 +396,46 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
     expect(other.world.ground).toEqual({ cells: {}, objects: {} });
   }
 }, 240_000);
+
+test('six residents keep their homes after disconnecting, and a seventh cannot join', async () => {
+  const room = randomUUID().replaceAll('-', '');
+  const founder = connect(room, '첫 주민', null, undefined, true, '서쪽 마을');
+  const initial: Welcome = await founder.get('welcome');
+  expect(initial.world.homes.map((h) => h.slot)).toEqual([0]);
+  // Wait on a future lot before construction. The vacant lot is not an invisible obstacle.
+  const door = HOME_SPOTS[MAX_PLAYERS - 1]!;
+  const lot = { x: door.x - 32, y: door.y - 38 };
+  founder.move(lot.x, lot.y);
+  founder.send({ type: 'sync' });
+  await founder.get('state');
+  for (let i = 1; i < MAX_PLAYERS; i++) {
+    const resident = connect(room, `주민 ${i + 1}`, null);
+    const welcome: Welcome = await resident.get('welcome');
+    expect(welcome.slot).toBe(i);
+    expect(welcome.world.title).toBe('서쪽 마을');
+    expect(welcome.world.homes.map((h) => h.slot)).toEqual(Array.from({ length: i + 1 }, (_, index) => index));
+    expect(welcome.peers).toHaveLength(1); // Prior residents remain listed but are not simulated online.
+    expect(welcome.peers[0]!.y).toBe(lot.y);
+    if (i === MAX_PLAYERS - 1) {
+      const moved = await resident.get<{ id: string; x: number; y: number }>('presence', (m) => m.id === initial.id);
+      expect(moved.y).not.toBe(lot.y);
+      expect((await resident.action('focus-six', 'focus-start')).ok).toBe(true);
+    }
+    resident.ws.close();
+    await founder.get('leave', (m) => m.id === welcome.id);
+  }
+  const full = connect(room, '일곱째', null);
+  expect((await full.get<{ message: string }>('error')).message).toContain('주민 6명');
+  const invalid = connect(room, '잘못된 재접속', randomUUID());
+  expect((await invalid.get<{ message: string }>('error')).message).toContain('저장된 주민 정보');
+  founder.ws.close();
+  await closed(founder.ws);
+  const returned = connect(room, '첫 주민', initial.token);
+  const snapshot: Welcome = await returned.get('welcome');
+  expect(snapshot.world.homes).toHaveLength(MAX_PLAYERS);
+  expect(snapshot.peers).toHaveLength(0);
+  expect(snapshot.slot).toBe(0);
+}, 20_000);
 
 afterAll(async () => {
   await stop();
