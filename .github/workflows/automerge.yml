@@ -26,16 +26,82 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Merge the checked PR and dispatch main CI
+      - name: Merge the checked PR
+        id: merge
+        shell: bash
         run: |
+          set -euo pipefail
+
+          note() {
+            printf '::notice::%s\n' "$1"
+            printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+
           prs=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="$OWNER:$BRANCH")
           pr=$(jq -r --arg sha "$SHA" --arg repo "$GH_REPO" '
             .[] | select(.head.sha == $sha and .head.repo.full_name == $repo and .draft == false) | .number
           ' <<< "$prs")
-          if [ -z "$pr" ]; then
-            echo '::notice::No open, ready PR with the checked head.'
+          if [[ -z "$pr" ]]; then
+            note 'No open, ready PR with the checked head.'
             exit 0
           fi
-          gh api --method PUT "repos/$GH_REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA" --jq .sha
-          # GITHUB_TOKEN merges do not trigger push workflows. Dispatch explicitly.
-          gh workflow run ci.yml --ref main
+          [[ "$pr" =~ ^[0-9]+$ ]]
+
+          read_pr() {
+            live=$(gh api "repos/$GH_REPO/pulls/$pr")
+          }
+
+          # Return a blocker from live metadata, not from the old CI result.
+          blocker() {
+            jq -r --arg sha "$SHA" --arg repo "$GH_REPO" '
+              if .state != "open" or .draft or .head.sha != $sha or
+                 .head.repo.full_name != $repo or .base.ref != "main" then
+                "PR changed or closed; wait for CI on the current head."
+              elif .mergeable == false or .mergeable_state == "dirty" then
+                "PR conflicts with main. Resolve the conflicts and push the updated branch to run CI again."
+              elif .mergeable_state == "behind" then
+                "PR is behind main. Update the branch so CI can check it against the latest main."
+              else
+                empty
+              end
+            ' <<< "$live"
+          }
+
+          # GitHub can return null while recomputing the test merge after main changed.
+          for attempt in 1 2 3 4 5; do
+            read_pr
+            reason=$(blocker)
+            if [[ -n "$reason" ]]; then
+              note "PR #$pr: $reason"
+              exit 0
+            fi
+            if [[ $(jq -r '.mergeable' <<< "$live") == true ]]; then break; fi
+            if [[ "$attempt" != 5 ]]; then sleep 2; fi
+          done
+          if [[ $(jq -r '.mergeable' <<< "$live") != true ]]; then
+            echo "::error::GitHub did not finish evaluating mergeability for PR #$pr."
+            exit 1
+          fi
+
+          # Enforced branch protection is the final authority; SHA forbids merging a new head.
+          if result=$(gh api --method PUT "repos/$GH_REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA"); then
+            if ! merge_sha=$(jq -er 'select(.merged == true) | .sha | select(type == "string" and length > 0)' <<< "$result"); then
+              echo "::error::GitHub did not confirm a merge for PR #$pr."
+              exit 1
+            fi
+            printf 'merged=true\n' >> "$GITHUB_OUTPUT"
+            note "PR #$pr merged: $merge_sha."
+          else
+            # main or the head may have moved between the last GET and the merge attempt.
+            read_pr
+            reason=$(blocker)
+            if [[ -n "$reason" ]]; then
+              note "PR #$pr: $reason"
+              exit 0
+            fi
+            exit 1
+          fi
+      - name: Dispatch main CI after a verified merge
+        if: steps.merge.outputs.merged == 'true'
+        # GITHUB_TOKEN merges do not trigger push workflows.
+        run: gh workflow run ci.yml --ref main
