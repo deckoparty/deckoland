@@ -50,8 +50,7 @@ tests/e2e/    Playwright 브라우저 테스트
 `maps/village.json`을 Tiled에서 열어 편집합니다. 게임이 읽는 레이어와 오브젝트 이름은 `src/shared/map.ts`의 스키마가 정의하고, `tests/unit/map.test.ts`가 검증합니다. 이미지 레이어의 `image` 경로는 Tiled 미리보기용이고, 실제 에셋은 `src/client/render/atlas.ts`가 번들에 포함합니다.
 
 `src/shared/island.ts`는 기본 지형, 공통 집 크기, 서쪽 해안의 추가 집터 두 곳을 정의합니다. 새 월드는 `src/shared/terrain.ts`에서 해안선·강·연못·숲을, `src/shared/gardening.ts`에서 야생 과일나무와 잡초를 생성합니다. 집터, 상점, 다리와 저장 그리드 좌표는 옮기지 않습니다. 월드·길찾기·지도·서버 규칙은 `src/shared/layout.ts`가 조립한 같은 지형을 사용합니다. 저장된 시드로 지형을 재현해야 하므로 기존 생성 규칙을 바꿀 때는 새 버전을 추가합니다. 서쪽 확장은 기존 편집 그리드와 식생 생성에 영향을 주지 않습니다. `tests/unit/layout.test.ts`가 시드별 결과와 주요 장소의 경로를 검증합니다.
-
- `src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
+`src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무·벤치·돗자리를 개별 오브젝트로 놓습니다.
 
 ### 렌더러
 

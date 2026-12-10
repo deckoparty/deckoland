@@ -664,15 +664,17 @@ test('a new solo island keeps its rendered map and edits after reload', async ({
     const scale = Math.min((canvas.width - 12) / bounds.w, (canvas.height - 12) / bounds.h);
     const x = (canvas.width - bounds.w * scale) / 2 + (pond.x - bounds.x) * scale;
     const y = (canvas.height - bounds.h * scale) / 2 + (pond.y - bounds.y) * scale;
-    // Sample the far half of the pond, away from the map label drawn above the bank.
-    const pixel = canvas.getContext('2d')!.getImageData(Math.round(x), Math.round(y - 105 * scale), 1, 1).data;
-    return {
-      x: (x * canvas.clientWidth) / canvas.width,
-      y: (y * canvas.clientHeight) / canvas.height,
-      pixel: [...pixel],
-    };
+    // Sample the far half of the pond, including points clear of the label at this map scale.
+    const g = canvas.getContext('2d')!;
+    const water = [0, 34, -34, 60, -60].some((dx) =>
+      [105, 110, 100].some((dy) => {
+        const [r, green, blue] = g.getImageData(Math.round(x + dx * scale), Math.round(y - dy * scale), 1, 1).data;
+        return r === 129 && green === 169 && blue === 175;
+      }),
+    );
+    return { x: (x * canvas.clientWidth) / canvas.width, y: (y * canvas.clientHeight) / canvas.height, water };
   }, pond);
-  expect(bankPixel.pixel).toEqual([129, 169, 175, 255]);
+  expect(bankPixel.water).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('generated-island-map.png'), animations: 'disabled' });
   await map.click({ position: { x: bankPixel.x, y: bankPixel.y } });
   await page.waitForFunction(

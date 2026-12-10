@@ -520,12 +520,14 @@ export class Landscape {
     }
     for (const { slot, door } of villageMap.homes) {
       const box = houseBox(door);
-      this.houses[slot] = scene.add
+      const image = scene.add
         .image(box.x, box.y, roofKey(roofing(slot)))
         .setOrigin(0)
         .setDepth(door.y - 9)
         .setDisplaySize(box.w, box.h)
         .setVisible(false);
+      this.houses[slot] = image;
+      this.images.push(image);
     }
   }
 
