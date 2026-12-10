@@ -35,6 +35,7 @@ export interface Receipt {
 
 export interface Profile {
   hash: string;
+  account?: string;
   slot: number;
   name: string;
   passkey?: SavedPasskey;

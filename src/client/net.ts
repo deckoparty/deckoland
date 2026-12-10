@@ -19,6 +19,7 @@ export interface NetHooks {
   mail?(response: MailResponse): void;
   connectFailed?(message: string): void;
   profileChanged?(message: string, ok: boolean): void;
+  accountStatus?(message: string): void;
   passkeyStatus?(message: string, pending: boolean): void;
 }
 
@@ -57,6 +58,8 @@ export function connect(
     color,
     title,
     usePasskey = false,
+    useAccount = false,
+    accountResume = false,
     arriveByBoat = false,
   }: {
     resuming?: boolean;
@@ -64,6 +67,8 @@ export function connect(
     color?: string;
     title?: string;
     usePasskey?: boolean;
+    useAccount?: boolean;
+    accountResume?: boolean;
     arriveByBoat?: boolean;
   } = {},
 ): void {
@@ -87,6 +92,8 @@ export function connect(
   game.netStatus = resuming ? 'reconnecting' : 'connecting';
   el('netState').textContent = resuming ? '다시 연결 중' : '연결 중';
   if (!resuming) {
+    game.accountJoined = useAccount;
+    game.accountLinked = false;
     game.retryCount = 0;
     game.guestToken = undefined;
     game.passkeySession = undefined;
@@ -120,9 +127,10 @@ export function connect(
         color,
         create: title !== undefined,
         title,
-        token,
-        session,
-        resume: !!saved || resuming,
+        token: game.accountJoined ? undefined : token,
+        session: game.accountJoined ? undefined : session,
+        account: game.accountJoined,
+        resume: game.accountJoined ? accountResume || resuming : !!saved || resuming,
       });
     }
   };
@@ -165,6 +173,13 @@ export function connect(
     const type = m.type;
     if (type === 'passkey-options' && (m.mode === 'register' || m.mode === 'sign-in')) {
       void finishPasskey(m.mode, m.options);
+    } else if (type === 'google-linked') {
+      const announced = game.accountLinked !== (m.linked === true);
+      game.accountLinked = m.linked === true;
+      if (announced || typeof m.error === 'string')
+        hooks.accountStatus?.(
+          typeof m.error === 'string' ? m.error : game.accountLinked ? 'Google 계정에 연결됐어.' : '',
+        );
     } else if (type === 'passkey-saved' && game.onlineSelf) {
       clearTimeout(registrationTimer);
       game.onlineSelf.hasPasskey = true;
@@ -215,14 +230,16 @@ export function connect(
         game.p = game.layout.walking.arrival(HARBOR, (x, y) => game.isClear(x, y));
       }
       game.worldTitle = game.worldState?.title || sharedLabel(room);
-      const persisted = game.library.remember({
-        mode: 'shared',
-        id: room,
-        title: game.worldTitle,
-        name: game.profileName,
-        token: game.guestToken,
-        founder: game.slot === 0,
-      });
+      const persisted =
+        game.accountJoined ||
+        game.library.remember({
+          mode: 'shared',
+          id: room,
+          title: game.worldTitle,
+          name: game.profileName,
+          token: game.guestToken,
+          founder: game.slot === 0,
+        });
       el('netState').textContent = '멀티플레이 월드';
       hooks.drawLog();
       game.publish(true);
@@ -317,6 +334,8 @@ export function leaveWorld(game: Game): void {
   game.worldState = null;
   game.onlineSelf = null;
   game.passkeySession = undefined;
+  game.accountJoined = false;
+  game.accountLinked = false;
   game.guestToken = undefined;
   game.worldReady = false;
   game.worldTitle = '';

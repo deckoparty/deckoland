@@ -7,6 +7,8 @@ import { connect as netConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SignJWT } from 'jose';
+import type { AccountState } from '../../src/shared/account';
 import { MAX_PLAYERS } from '../../src/shared/content';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
@@ -19,6 +21,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const tmp = await mkdtemp(path.join(tmpdir(), 'decko-wrangler-'));
 const staticFixture = path.join(tmp, 'assets');
 await mkdir(staticFixture);
+const sessionKey = 'test-fixture-never-use-this-in-production';
 const supplied = process.env.DECKO_TEST_ORIGIN;
 const port = Number(process.env.DECKO_TEST_PORT || 8896);
 const origin = supplied || `http://127.0.0.1:${port}`;
@@ -59,6 +62,12 @@ async function start(legacy = true): Promise<void> {
       staticFixture,
       '--ip',
       '127.0.0.1',
+      '--var',
+      'GOOGLE_CLIENT_ID:fixture.apps.googleusercontent.com',
+      '--var',
+      'GOOGLE_CLIENT_SECRET:fixture',
+      '--var',
+      `ACCOUNT_SESSION_KEY:${sessionKey}`,
       ...(legacy ? ['--var', 'KEEP_LEGACY_ISLANDS:1'] : []),
       '--port',
       String(port),
@@ -128,10 +137,18 @@ interface Welcome extends Inbox {
   messages: { text: string }[];
 }
 
-function connect(room: string, name: string, token: string | null, kind?: string, create = false, title?: string) {
+function connect(
+  room: string,
+  name: string,
+  token: string | null,
+  kind?: string,
+  create = false,
+  title?: string,
+  options: { cookie?: string; account?: boolean; resume?: boolean; extraHeaders?: Record<string, string> } = {},
+) {
   // Bun's WebSocket accepts a headers option (the DOM type only lists subprotocols).
   const ws = new WebSocket(`${origin.replace(/^http/, 'ws')}/village?room=${encodeURIComponent(room)}`, {
-    headers: { Origin: origin },
+    headers: { Origin: origin, ...(options.cookie ? { Cookie: options.cookie } : {}), ...options.extraHeaders },
   } as unknown as string[]);
   opened.push(ws);
   const inbox: Inbox[] = [];
@@ -147,7 +164,9 @@ function connect(room: string, name: string, token: string | null, kind?: string
       await wait(12);
     }
   };
-  ws.addEventListener('open', () => send({ type: 'join', room, name, token, kind, create, title }));
+  ws.addEventListener('open', () =>
+    send({ type: 'join', room, name, token, kind, create, title, account: options.account, resume: options.resume }),
+  );
   return {
     ws,
     inbox,
@@ -689,4 +708,100 @@ test.skipIf(!!supplied)(
     expect(created.self.pocket).toMatchObject({ seeds: 12, benches: 0, rods: 0 });
   },
   60_000,
+);
+
+test.skipIf(!!supplied)(
+  'Google account shares multiple world records and links only a proven existing resident',
+  async () => {
+    await start();
+    const cookieFor = async (id: string) => {
+      const jwt = await new SignJWT({ sub: id })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setIssuer('deckoland')
+        .setAudience('session')
+        .setIssuedAt()
+        .setExpirationTime('5m')
+        .sign(new TextEncoder().encode(sessionKey));
+      return `deckoland-session=${jwt}`;
+    };
+    const accountCookie = await cookieFor('a'.repeat(64));
+    const secondCookie = await cookieFor('b'.repeat(64));
+    const account = (cookie?: string) =>
+      fetch(`${origin}/api/account`, { headers: cookie ? { Cookie: cookie } : {} }).then(
+        (r) => r.json() as Promise<AccountState>,
+      );
+    const first = randomUUID().replaceAll('-', '');
+    const second = randomUUID().replaceAll('-', '');
+    const guestRoom = randomUUID().replaceAll('-', '');
+    const oauth = await fetch(`${origin}/auth/google?room=${first}`, { redirect: 'manual' });
+    const redirect = new URL(oauth.headers.get('Location')!);
+    expect(redirect.hostname).toBe('accounts.google.com');
+    expect(redirect.searchParams.get('scope')).toBe('openid');
+    expect(redirect.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(oauth.headers.get('Set-Cookie')).toContain('HttpOnly');
+    const returned = await fetch(`${origin}/auth/google/callback?code=not-a-real-code&state=wrong`, {
+      redirect: 'manual',
+      headers: { Cookie: oauth.headers.get('Set-Cookie')!.split(';')[0]! },
+    });
+    expect(returned.headers.get('Location')).toBe(`${origin}/?login=failed`);
+    expect(await account()).toEqual({ available: true, signedIn: false, worlds: [] });
+    for (const [room, title] of [
+      [first, '첫 번째 정원'],
+      [second, '두 번째 정원'],
+    ] as const) {
+      const founder = connect(room, '주민', null, 'blue', true, title, { cookie: accountCookie, account: true });
+      const welcome = await founder.get<Welcome>('welcome');
+      expect(welcome.slot).toBe(0);
+      expect(welcome.token).toBeNull();
+      expect(await founder.get('google-linked')).toMatchObject({ linked: true });
+      const close = closed(founder.ws);
+      founder.ws.close();
+      await close;
+    }
+    const guest = connect(guestRoom, '기존 주민', null, 'green', true, '기존 정원');
+    const old = await guest.get<Welcome>('welcome');
+    expect(old.token).toBeTruthy();
+    guest.send({ type: 'google-link' });
+    await guest.get('google-linked', (message) => typeof message.error === 'string');
+    const close = closed(guest.ws);
+    guest.ws.close();
+    await close;
+    await wait(60);
+    const authenticatedGuest = connect(guestRoom, '기존 주민', old.token, undefined, false, undefined, {
+      cookie: accountCookie,
+    });
+    await authenticatedGuest.get<Welcome>('welcome');
+    authenticatedGuest.send({ type: 'google-link' });
+    await authenticatedGuest.get('google-linked', (message) => message.linked === true);
+    const guestClose = closed(authenticatedGuest.ws);
+    authenticatedGuest.ws.close();
+    await guestClose;
+    expect((await account(accountCookie)).worlds.map((entry) => entry.id).sort()).toEqual(
+      [first, second, guestRoom].sort(),
+    );
+    expect((await account(secondCookie)).worlds).toEqual([]);
+    const wrong = connect(guestRoom, '기존 주민', null, undefined, false, undefined, {
+      cookie: secondCookie,
+      account: true,
+      resume: true,
+    });
+    await wrong.get('error');
+    const forged = connect(guestRoom, '기존 주민', null, undefined, false, undefined, {
+      account: true,
+      resume: true,
+      extraHeaders: { 'x-deckoland-account': 'a'.repeat(64), 'x-deckoland-account-expiry': String(2 ** 40) },
+    });
+    await forged.get('error');
+    const resumed = connect(guestRoom, '새 기기', null, undefined, false, undefined, {
+      cookie: accountCookie,
+      account: true,
+      resume: true,
+    });
+    const sameResident = await resumed.get<Welcome>('welcome');
+    expect(sameResident.slot).toBe(old.slot);
+    expect(sameResident.self.name).toBe(old.self.name);
+    expect(sameResident.self.kind).toBe(old.self.kind);
+    expect(sameResident.self.pocket).toEqual(old.self.pocket);
+    expect(sameResident.self.coins).toBe(old.self.coins);
+  },
 );

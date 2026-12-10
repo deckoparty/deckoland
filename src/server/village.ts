@@ -35,6 +35,7 @@ import {
 } from '../shared/protocol';
 import { villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
+import { type AccountEnv, type AccountSession, accountFor, accountPattern } from './account';
 import { VillagePost } from './mail';
 import {
   authenticationOptions,
@@ -72,6 +73,7 @@ interface Attachment {
   hash?: string;
   player?: User['player'];
   origin?: string;
+  google?: AccountSession;
   passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
 
@@ -101,7 +103,7 @@ const moveEnvelope = z.object({ type: z.literal('move') }).passthrough();
 const chatEnvelope = z.object({ type: z.literal('chat') }).passthrough();
 const chatFields = z.object({ text: z.string() });
 
-type VillageEnv = Env & { KEEP_LEGACY_ISLANDS?: string };
+type VillageEnv = Env & AccountEnv & { KEEP_LEGACY_ISLANDS?: string };
 
 export class VillageSpace extends DurableObject<VillageEnv> {
   private readonly store: VillageStore;
@@ -194,11 +196,15 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     if (request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
     if (this.ctx.getWebSockets().length >= MAX_PLAYERS + 4) return new Response('Room busy', { status: 503 });
 
+    const id = request.headers.get('x-deckoland-account');
+    const exp = Number(request.headers.get('x-deckoland-account-expiry'));
+    const google = id && accountPattern.test(id) && exp * 1000 > now() ? { id, exp } : undefined;
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['pending']);
     pair[1].serializeAttachment({
       room,
       origin: url.origin,
+      google,
       joinBy: now() + PENDING_JOIN_MS,
       tokens: TOKEN_BUCKET,
       updated: now(),
@@ -238,9 +244,18 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       ws.close(1008, 'join timeout');
       return;
     }
-    let profile = space.profiles.find(
-      (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
-    );
+    const google = this.liveGoogle(attachment);
+    const accountOnly = input.account === true;
+    let profile = accountOnly
+      ? google && space.profiles.find((p) => p.account === google)
+      : space.profiles.find(
+          (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
+        );
+    if (accountOnly && (!google || (!profile && input.resume === true))) {
+      this.send(ws, { type: 'error', message: '이 마을을 연결한 Google 계정으로 다시 로그인해 줘.' });
+      ws.close(1008, 'account required');
+      return;
+    }
     if (!profile && (input.resume === true || input.session != null || input.token != null)) {
       this.send(ws, {
         type: 'error',
@@ -269,8 +284,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
+      if (accountOnly && google) profile.account = google;
     }
-    this.admit(ws, attachment, space, profile, { first, token: first ? fresh : candidate });
+    this.admit(ws, attachment, space, profile, { first, token: accountOnly ? null : first ? fresh : candidate });
   }
 
   private admit(
@@ -313,6 +329,13 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     closeFocus(profile, time);
     if (changed) space.rev++;
     this.store.write(space);
+    if (profile.account && profile.account === this.liveGoogle(attachment)) {
+      this.ctx.waitUntil(
+        this.rememberWorld(attachment.room, space, profile).catch(() => {
+          console.warn('Account world index update failed; will retry on re-entry.');
+        }),
+      );
+    }
 
     attachment.hash = profile.hash;
     attachment.player = { id: crypto.randomUUID() };
@@ -335,6 +358,10 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       self: selfState(profile, time),
       world: worldState(space, time),
     } satisfies ServerMessage);
+    this.send(ws, {
+      type: 'google-linked',
+      linked: !!profile.account && profile.account === this.liveGoogle(attachment),
+    });
     this.send(ws, { type: 'mail-unread', count: this.post.unread(profile.hash) } satisfies ServerMessage);
     if (changed) this.broadcastWorld(space, time, ws);
     if (first) {
@@ -441,6 +468,40 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     profile.passkey.counter = counter;
     profile.passkeySession = { hash, until: now() + PASSKEY_SESSION_MS };
     this.admit(ws, live, space, profile, { session });
+  }
+
+  private liveGoogle(attachment: Attachment): string | undefined {
+    return attachment.google && attachment.google.exp * 1000 > now() ? attachment.google.id : undefined;
+  }
+
+  private async rememberWorld(room: string, space: Space, profile: User['profile']): Promise<void> {
+    if (!profile.account) return;
+    await accountFor(this.env, profile.account).remember({
+      id: room,
+      title: space.title || `${profile.name}의 마을`,
+      name: profile.name,
+      founder: profile.slot === 0,
+    });
+  }
+
+  private async linkGoogle(ws: WebSocket, space: Space, user: Connected): Promise<void> {
+    const id = this.liveGoogle(user.attachment);
+    if (
+      !id ||
+      (user.profile.account && user.profile.account !== id) ||
+      space.profiles.some((resident) => resident !== user.profile && resident.account === id)
+    ) {
+      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 Google 계정에 연결할 수 없어.' });
+      return;
+    }
+    user.profile.account = id;
+    this.store.write(space);
+    try {
+      await this.rememberWorld(user.attachment.room, space, user.profile);
+      this.send(ws, { type: 'google-linked', linked: true });
+    } catch {
+      this.send(ws, { type: 'google-linked', linked: false, error: '목록에 저장하지 못했어. 연결을 다시 눌러 줘.' });
+    }
   }
 
   private handleMessageSync(ws: WebSocket, user: Connected, space: Space): void {
@@ -557,6 +618,11 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     }
     attachment = user.attachment;
     const { player } = user;
+
+    if ('type' in input && input.type === 'google-link') {
+      await this.linkGoogle(ws, space, user);
+      return;
+    }
 
     if (syncEnvelope.safeParse(input).success) {
       this.handleMessageSync(ws, user, space);

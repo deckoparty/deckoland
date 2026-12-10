@@ -4,6 +4,7 @@ import { FOCUS_MS, MAX_PLAYERS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { shopItems } from '../../shared/shop';
+import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
@@ -525,17 +526,25 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const supported = canUsePasskeys();
     const saved = game.onlineSelf?.hasPasskey;
     el('profilePasskey').hidden = __BUILD_TARGET__ === 'solo';
-    buttonEl('copyProfileInvite').hidden = !online || !saved;
-    button.hidden = !online || !supported;
+    buttonEl('copyProfileInvite').hidden = !online || (!saved && !game.accountAvailable);
+    const google = buttonEl('profileGoogle');
+    google.hidden = !online || !game.accountAvailable || game.accountLinked;
+    google.textContent = game.accountSignedIn ? 'Google 계정에 연결' : 'Google로 로그인';
+    google.disabled = game.netStatus !== 'online';
+    button.hidden = !online || !supported || game.accountAvailable;
     button.disabled = passkeyPending || game.netStatus !== 'online';
     button.textContent = saved ? '패스키 바꾸기' : '패스키 등록';
     el('passkeyHelp').textContent = !online
       ? '공유 마을에서만 이어할 수 있어. 혼자 플레이한 내용은 이 브라우저에 남아.'
-      : !supported
-        ? '패스키를 지원하는 브라우저에서 HTTPS 주소로 열어 줘. 로컬 개발에서는 localhost를 써.'
-        : saved
-          ? '다른 기기에서 이 마을 초대 링크를 열고 패스키로 이어해. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어.'
-          : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어.';
+      : game.accountAvailable
+        ? game.accountLinked
+          ? '다른 기기에서 같은 Google 계정으로 로그인하면 내 월드에서 바로 열 수 있어.'
+          : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어.'
+        : !supported
+          ? '패스키를 지원하는 브라우저에서 HTTPS 주소로 열어 줘. 로컬 개발에서는 localhost를 써.'
+          : saved
+            ? '다른 기기에서 이 마을 초대 링크를 열고 패스키로 이어해. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어.'
+            : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어.';
   }
 
   function setPasskeyStatus(message: string, pending: boolean): void {
@@ -631,6 +640,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       inputEl('profileName').value = game.state.name;
       el('rename-status').textContent = '';
       if (!passkeyPending) el('passkeyStatus').textContent = '';
+      el('profileGoogleStatus').textContent = '';
       inputEl('profileInvite').hidden = true;
       drawPasskey();
     }
@@ -729,6 +739,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('rename-status').textContent = message;
     },
     passkeyStatus: setPasskeyStatus,
+    accountStatus: (message) => {
+      el('profileGoogleStatus').textContent = message;
+      if (game.modal === 'profile') drawPasskey();
+    },
   };
   const start = arrival(game, painter, enterWorld, hooks);
   function travelTo(room: string): void {
@@ -853,6 +867,15 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.save();
     el('rename-status').textContent = '이름을 바꿨어.';
   });
+  buttonEl('profileGoogle').onclick = () => {
+    if (!game.owner || game.netStatus !== 'online') return;
+    if (!game.accountSignedIn) {
+      googleSignIn(game.activeRoom ?? '');
+      return;
+    }
+    game.send({ type: 'google-link' });
+    el('profileGoogleStatus').textContent = '이 마을을 저장하는 중…';
+  };
   buttonEl('registerPasskey').onclick = () => {
     if (passkeyPending || !game.owner || game.socket?.readyState !== WebSocket.OPEN) return;
     setPasskeyStatus('패스키를 준비하고 있어…', true);

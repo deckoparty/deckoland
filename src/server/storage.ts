@@ -50,6 +50,10 @@ const receiptSchema = z.object({ id: z.string(), ok: z.boolean(), message: z.str
 
 const profileSchema = z.object({
   hash: z.string(),
+  account: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   slot: z.number(),
   name: z.string(),
   passkey: z.object({ id: z.string(), userHandle: z.string(), publicKey: z.string(), counter: z.number() }).optional(),

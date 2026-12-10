@@ -215,6 +215,10 @@ export class Game {
   profileName = '';
   guestToken?: string;
   passkeySession?: string;
+  accountAvailable = false;
+  accountSignedIn = false;
+  accountJoined = false;
+  accountLinked = false;
   worldState: (WorldState & { serverNow?: number }) | null = null;
   onlineSelf: SelfState | null = null;
   clockSkew = 0;
