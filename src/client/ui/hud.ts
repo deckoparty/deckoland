@@ -585,6 +585,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       ? Math.max(0, (game.onlineSelf?.busyUntil ?? game.state.start + FOCUS_MS) - game.worldNow())
       : 0;
     el('wallet').textContent = String(game.state.coins);
+    el('coinCount').textContent = String(game.state.coins);
     const district = game.p.y < 0 ? '북쪽 숲' : game.p.y > 970 ? '남쪽 해안' : game.p.x < 0 ? '과수원' : '강변';
     el('where').textContent = game.places[near ?? '']?.label ?? district;
     el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';

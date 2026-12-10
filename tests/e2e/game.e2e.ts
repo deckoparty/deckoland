@@ -103,6 +103,9 @@ test('solo loop: walk, focus and restyle with real input', async ({ page }, test
   await page.click('#focus');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().start)).toBe(0);
   await expect(page.locator('#stage')).not.toHaveClass(/in-focus/);
+  // Back in the village, the earned balance shows beside chat without opening the menu.
+  await expect(page.locator('#coinChip')).toBeVisible();
+  await expect(page.locator('#coinCount')).toHaveText(String(await page.evaluate(() => window.deckoTest.get().coins)));
 });
 
 test('the camera pans past the map edge over painted sea and follows the walk back', async ({ page }, testInfo) => {
@@ -666,6 +669,7 @@ test('legacy local saves and resident tokens still open from the world library',
   await page.reload();
   await page.getByRole('button', { name: '내 첫 마을', exact: true }).click();
   expect(await page.evaluate(() => window.deckoTest.get().coins)).toBe(27);
+  await expect(page.locator('#coinCount')).toHaveText('27');
   expect(await page.evaluate(() => window.deckoTest.get().roof)).toBe('mint');
   await page.keyboard.press('/');
   await expect(page.locator('#log')).toContainText('내 기록');
@@ -732,6 +736,11 @@ test('touch: the chat tap target and composer work in a narrow viewport', async 
     await boot(page, '/?test');
     const toggle = page.getByRole('button', { name: '채팅', exact: true });
     await expect(toggle).toBeInViewport({ ratio: 1 });
+    // The coin chip shares the top row and must not crowd the weather readout off a phone screen.
+    await expect(page.locator('#coinChip')).toBeInViewport({ ratio: 1 });
+    const coin = (await page.locator('#coinChip').boundingBox())!;
+    const readout = (await page.locator('#forecastButton').boundingBox())!;
+    expect(coin.x).toBeGreaterThanOrEqual(readout.x + readout.width);
     await toggle.tap();
     const message = page.locator('#chatInput');
     await expect(message).toBeFocused();

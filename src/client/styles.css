@@ -240,6 +240,37 @@ button {
 .world-chip:hover {
   background: #fbf9ed;
 }
+/* Read-only balance beside chat; not a button, so it keeps the plain paper look on hover. */
+.coin-chip,
+.coin-chip:hover {
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.coin-chip svg {
+  color: #a77a2c;
+}
+/* Narrow phones: chat and menu drop to icons so the coin chip fits beside the weather readout. */
+@media (max-width: 400px) {
+  .world-shortcuts button > span:not(#unread) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .world-shortcuts kbd {
+    display: none;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .world-chip svg {
   width: 18px;
   height: 18px;
