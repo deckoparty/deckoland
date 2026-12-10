@@ -412,6 +412,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
 
   // The house hides interior coordinates from everyone else.
   a.move(448, 435);
+  const enteredHome = Date.now();
   const work = await a.action('home', 'home-enter');
   expect(work.ok).toBe(true);
   const busy = await b.get<{ id: string; busy: boolean }>('presence', (m) => m.id === A.id && m.busy);
@@ -433,8 +434,11 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   a.send({ type: 'action', id: 'bad', action: 'wave', index: '3' });
   expect((await a.get<{ id: string; ok: boolean }>('result', (m) => m.id === 'bad')).ok).toBe(false);
 
-  // The retained earnings fund the later flowerpot purchase. Wait for the real minute alarm.
-  const payday = await a.get<{ self: Welcome['self'] }>('state', (m) => m.self.coins > work.self.coins, 85_000);
+  // Simulate the game's sync at the minute mark; the dedicated alarm fixture below
+  // independently proves that a silent resident receives their income.
+  await wait(Math.max(0, 60_250 - (Date.now() - enteredHome)));
+  a.send({ type: 'sync' });
+  const payday = await a.get<{ self: Welcome['self'] }>('state', (m) => m.self.coins > work.self.coins);
   expect(payday.self).toMatchObject({ coins: work.self.coins + 24, autoWorking: true });
   if (!supplied) {
     await stop();

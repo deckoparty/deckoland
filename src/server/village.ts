@@ -171,9 +171,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     return false;
   }
 
-  /** Keeps one alarm for the next pending deadline (join timeouts and focus ends). */
-  private async schedule(): Promise<void> {
-    const alarm = await this.ctx.storage.getAlarm();
+  /** Keeps one alarm for the next join deadline or income settlement. */
+  private async schedule(afterAlarm = false): Promise<void> {
+    const alarm = afterAlarm ? null : await this.ctx.storage.getAlarm();
     const time = now();
     const openPending = this.ctx
       .getWebSockets('pending')
@@ -516,6 +516,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const legacyPaid = closeFocus(user.profile, time);
     const homePaid = !!user.player.autoWorking && settleHome(user.profile, time);
     if (completed || legacyPaid || homePaid) this.store.write(space);
+    if (user.player.autoWorking) this.ctx.waitUntil(this.schedule());
     this.send(ws, { type: 'state', self: selfState(user.profile, time, user.player), world: worldState(space, time) });
     if (completed) {
       this.share({ type: 'presence', ...presence(user, time) }, ws);
@@ -754,6 +755,6 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       for (const user of paid)
         this.send(user.ws, { type: 'state', self: selfState(user.profile, time, user.player), world });
     }
-    await this.schedule();
+    await this.schedule(true);
   }
 }
