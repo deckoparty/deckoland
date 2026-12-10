@@ -55,6 +55,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   let retryFocus: HTMLElement | null = null;
   let account: AccountState = offlineAccount;
   let accountRequest = 0;
+  let pendingAccount: Promise<void> | null = null;
 
   function repaint(): void {
     for (const option of options.querySelectorAll<HTMLInputElement>('input')) {
@@ -229,7 +230,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     drawLibrary();
     setBusy(false);
     if (!ticket.open) ticket.showModal();
-    if (__BUILD_TARGET__ === 'web') void refreshAccount();
+    if (__BUILD_TARGET__ === 'web') pendingAccount = refreshAccount();
     (focus && !focus.hidden
       ? focus
       : (library.querySelector<HTMLButtonElement>('.world-row') ??
@@ -329,9 +330,11 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     } else if (task.mode === 'shared') join(newWorldId(), identity, worldName, account.signedIn);
     else if (task.mode === 'join') join(task.room, identity, undefined, account.signedIn);
   });
-  el('arrival-invite').addEventListener('submit', (event) => {
+  el('arrival-invite').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy || __BUILD_TARGET__ === 'solo') return;
+    await pendingAccount;
+    if (busy || library.hidden || !ticket.open) return;
     const room = inviteCode(code.value);
     if (!room) {
       code.setAttribute('aria-invalid', 'true');
@@ -346,7 +349,10 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     else configure({ mode: 'join', room });
   });
   buttonEl('arrival-solo').onclick = () => configure({ mode: 'solo' });
-  buttonEl('arrival-new').onclick = () => configure({ mode: 'shared' });
+  buttonEl('arrival-new').onclick = async () => {
+    await pendingAccount;
+    if (!busy && !library.hidden && ticket.open) configure({ mode: 'shared' });
+  };
   buttonEl('arrival-back').onclick = () =>
     showLibrary(task?.mode === 'join' ? code : buttonEl(task?.mode === 'solo' ? 'arrival-solo' : 'arrival-new'));
 

@@ -244,6 +244,16 @@ test('an existing offline v1 island opens with its furniture, savings and A inve
     rods: 1,
     pathKits: 1,
   });
+  await page.locator('#islandBagButton').click();
+  await page.locator('[data-bag-cell]:has([data-item="rod"])').click();
+  await page.locator('[data-bag-cell="0"]').click();
+  await page.locator('#closeModal').click();
+  await page.locator('[data-quick-slot="0"]').click();
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('rod');
+  await page.keyboard.press('2');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('hand');
+  await expect(page.locator('#drawer')).toBeHidden();
+  await expect(page.locator('[data-quick-slot="1"]')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await page.getByRole('button', { name: '오래된 섬', exact: true }).click();
   await expect(page.locator('#arrival')).toBeHidden();
