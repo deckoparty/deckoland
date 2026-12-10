@@ -14,8 +14,7 @@ jobs:
   merge:
     # Runs only the default-branch workflow; this write token never checks out PR code.
     if: >-
-      (github.event.workflow_run.event == 'pull_request' ||
-       github.event.workflow_run.event == 'pull_request_review') &&
+      github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -24,7 +23,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
       OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
       HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
-      CI_EVENT: ${{ github.event.workflow_run.event }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -41,9 +39,9 @@ jobs:
 
           [[ -n "$OWNER" && -n "$HEAD_REPO" && -n "$BRANCH" && "$RUN_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 0
           prs=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="$OWNER:$BRANCH")
-          candidate=$(jq -r --arg sha "$RUN_SHA" --arg repo "$HEAD_REPO" --arg event "$CI_EVENT" '
+          candidate=$(jq -r --arg sha "$RUN_SHA" --arg repo "$HEAD_REPO" '
             .[] | select(.head.repo.full_name == $repo and .draft == false)
-            | select(.head.sha == $sha or ($event == "pull_request_review" and .merge_commit_sha == $sha))
+            | select(.head.sha == $sha)
             | [.number, .head.sha] | @tsv
           ' <<< "$prs")
           if [[ -z "$candidate" ]]; then
@@ -90,30 +88,18 @@ jobs:
           fi
 
           if [[ "$HEAD_REPO" != "$GH_REPO" ]]; then
-            # Only present repository maintainers can authorize this exact public-fork revision.
-            # Process each reviewer's latest decisive review, including a dismissed or negative review.
-            reviewers=$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$pr/reviews?per_page=100" | jq -r --arg sha "$SHA" '
-              flatten | map(select(.user.login != null and .state != "COMMENTED" and .state != "PENDING"))
-              | group_by(.user.login)[] | max_by(.id) | select(.commit_id == $sha)
-              | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED")
-              | [.user.login, .state] | @tsv
-            ')
-            approved=false
-            while IFS=$'\t' read -r reviewer decision; do
-              [[ -n "$reviewer" && "$reviewer" != "$(jq -r '.user.login' <<< "$live")" ]] || continue
-              [[ "$reviewer" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || continue
-              permission=$(gh api "repos/$GH_REPO/collaborators/$reviewer/permission" --jq .permission)
-              case "$permission" in admin|maintain|write) ;; *) continue ;; esac
-              if [[ "$decision" == CHANGES_REQUESTED ]]; then
-                note "PR #$pr: a maintainer requested changes to this revision."
-                exit 0
-              fi
-              approved=true
-            done <<< "$reviewers"
-            if [[ "$approved" != true ]]; then
-              note "PR #$pr: this fork revision needs a maintainer approval."
-              exit 0
-            fi
+            # CI is enough for the organization's trusted fork contributors. A public
+            # fork owned or submitted by an outsider must not auto-deploy to production.
+            author=$(jq -er '.user.login' <<< "$live")
+            for login in "$OWNER" "$author"; do
+              [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || exit 1
+              permission=$(gh api "repos/$GH_REPO/collaborators/$login/permission" --jq .permission)
+              case "$permission" in
+                admin|maintain|write) ;;
+                *) note "PR #$pr: external fork requires manual handling."; exit 0 ;;
+              esac
+              [[ "$OWNER" != "$author" ]] || break
+            done
           fi
 
           # Enforced branch protection is the final authority; SHA forbids merging a new head.
