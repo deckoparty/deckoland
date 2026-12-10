@@ -638,4 +638,5 @@ test('house mail is private, idempotent, and survives an offline recipient and r
   restored.send({ type: 'mail-open', id: 'read-again' });
   const reread = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-again');
   expect(reread.letters[0]?.unread).toBe(false);
-});
+  // Wrangler restarts and the postbox wait alone can exceed Bun's 5s default on CI runners.
+}, 60_000);

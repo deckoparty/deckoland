@@ -56,14 +56,17 @@ jobs:
           }
 
           # Return a blocker from live metadata, not from the old CI result.
+          # A PR that is only behind main is not blocked: CI already checked GitHub's test
+          # merge, and main CI checks every merged result again before it can deploy.
+          # Waiting for the author to update the branch left passing PRs stuck forever.
           blocker() {
-            jq -r --arg sha "$SHA" --arg repo "$HEAD_REPO" '
+            jq -r --arg sha "$SHA" --arg repo "$HEAD_REPO" --arg phase "${1:-}" '
               if .state != "open" or .draft or .head.sha != $sha or
                  .head.repo.full_name != $repo or .base.ref != "main" then
                 "PR changed or closed; wait for CI on the current head."
               elif .mergeable == false or .mergeable_state == "dirty" then
                 "PR conflicts with main. Resolve the conflicts and push the updated branch to run CI again."
-              elif .mergeable_state == "behind" then
+              elif $phase == "after-merge-failure" and .mergeable_state == "behind" then
                 "PR is behind main. Update the branch so CI can check it against the latest main."
               else
                 empty
@@ -112,8 +115,9 @@ jobs:
             note "PR #$pr merged: $merge_sha."
           else
             # main or the head may have moved between the last GET and the merge attempt.
+            # "behind" only blocks here, if branch protection requires up-to-date branches again.
             read_pr
-            reason=$(blocker)
+            reason=$(blocker after-merge-failure)
             if [[ -n "$reason" ]]; then
               note "PR #$pr: $reason"
               exit 0

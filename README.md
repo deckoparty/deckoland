@@ -89,7 +89,7 @@ tests/e2e/    Playwright 브라우저 테스트
 
 ## 운영 배포
 
-1. 같은 저장소의 작업 브랜치를 푸시하고 `main`을 대상으로 PR을 엽니다. 초안이 아닌 PR이 현재 `main` 기준으로 [CI](.github/workflows/ci.yml)의 필수 `check`를 통과하면 [automerge](.github/workflows/automerge.yml)가 확인한 커밋만 squash 병합합니다. 검사 중 `main`이 앞서거나 충돌이 생기면 자동 병합은 중단하고 Actions 실행 요약에 이유를 남깁니다. 작업 브랜치에 최신 `main`을 반영하고 충돌을 해결해 푸시하면 CI가 다시 실행됩니다. 포크 소유자와 PR 작성자가 저장소 쓰기 권한을 가진 포크 PR도 별도 리뷰 없이 같은 CI 기준으로 자동 병합합니다. 외부 포크는 수동으로 검토합니다.
+1. 같은 저장소의 작업 브랜치를 푸시하고 `main`을 대상으로 PR을 엽니다. 초안이 아닌 PR이 [CI](.github/workflows/ci.yml)의 필수 `check`(PR을 그 시점 `main`에 합친 테스트 병합 커밋 검사)를 통과하면 [automerge](.github/workflows/automerge.yml)가 확인한 커밋만 squash 병합합니다. 작업 브랜치가 `main`보다 뒤처진 것만으로는 멈추지 않습니다. 브랜치 보호의 「최신 브랜치 요구」(strict)는 꺼 두고, 병합 결과는 아래 `main` CI가 다시 검사한 뒤에만 배포합니다. 충돌이 생기면 자동 병합은 중단하고 Actions 실행 요약에 이유를 남깁니다. 작업 브랜치에 최신 `main`을 반영하고 충돌을 해결해 푸시하면 CI가 다시 실행됩니다. 포크 소유자와 PR 작성자가 저장소 쓰기 권한을 가진 포크 PR도 별도 리뷰 없이 같은 CI 기준으로 자동 병합합니다. 외부 포크는 수동으로 검토합니다.
 2. `GITHUB_TOKEN`으로 병합하면 `push` CI가 시작되지 않으므로 `automerge`가 `main` CI를 직접 호출합니다. 일반 `main` 푸시에도 같은 CI가 실행됩니다. `main` 검증을 통과한 커밋만 Wrangler로 `land.decko.party`에 배포합니다.
 
 배포가 실패하면 Actions 로그를 확인하고, 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main`으로 시작합니다. 운영 자격은 GitHub의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`을 사용하며 `production` 환경은 `main`에서만 접근할 수 있습니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
