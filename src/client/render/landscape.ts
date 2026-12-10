@@ -68,11 +68,6 @@ function softContact(g: CanvasRenderingContext2D, x: number, y: number, rx: numb
   g.restore();
 }
 
-interface Stamp extends Rect {
-  key: string;
-  depth: number;
-}
-
 /** Shared surface across all world positions, including negative x in the orchard. */
 function meadow(textures: Phaser.Textures.TextureManager): HTMLCanvasElement {
   const texture = textures.createCanvas(MEADOW_TEXTURE, TILE, TILE)!;
@@ -458,7 +453,6 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
   private readonly surf: Surf;
-  private readonly drawn: Stamp[] = [];
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
@@ -505,7 +499,6 @@ export class Landscape {
           .setDepth(GROUND + 0.5)
           .setDisplaySize(w, h),
       );
-      this.drawn.push({ key: variation.key, x: x - w / 2, y: y - h / 2, w, h, depth: GROUND + 0.5 });
     }
     const riverLeft = Math.floor(Math.min(...terrain.river.map(({ x }) => x))) - 17;
     const riverRight = Math.ceil(Math.max(...terrain.river.map(({ x }) => x))) + 17;
@@ -664,24 +657,20 @@ export class Landscape {
     scale = DENSITY,
   ) {
     this.texture(key, box, draw, scale);
-    this.drawn.push({ key, ...box, depth });
     const image = this.scene.add.image(box.x, box.y, key).setOrigin(0).setDepth(depth).setDisplaySize(box.w, box.h);
     this.images.push(image);
     return image;
   }
 
-  /** Same landscape textures as the game, framed as a small map for the first entry screen. */
-  preview(canvas: HTMLCanvasElement): void {
+  /** The exact roof texture used in the shared village, not a symbolic swatch. */
+  housePreview(canvas: HTMLCanvasElement, slot: number, selection: string): void {
+    const roof = selection !== 'original' && Object.hasOwn(ROOFS, selection) ? (selection as Roof) : roofing(slot);
+    const image = this.scene.textures.get(roofKey(roof)).getSourceImage() as HTMLCanvasElement;
     const g = canvas.getContext('2d')!;
-    g.save();
-    g.scale(canvas.width / 756, canvas.height / 835);
-    g.translate(-340, 0);
-    g.fillStyle = g.createPattern(this.floor, 'repeat')!;
-    g.fillRect(340, 0, 756, 835);
-    for (const { key, x, y, w, h } of [...this.drawn].sort((a, b) => a.depth - b.depth)) {
-      const source = this.scene.textures.get(key).getSourceImage() as CanvasImageSource;
-      g.drawImage(source, x, y, w, h);
-    }
-    g.restore();
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    const scale = Math.min((canvas.width * 0.84) / image.width, (canvas.height * 0.94) / image.height);
+    const w = image.width * scale;
+    const h = image.height * scale;
+    g.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) * 0.42, w, h);
   }
 }

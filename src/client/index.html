@@ -12,7 +12,19 @@
       <div id="field"></div>
       <canvas id="props" aria-hidden="true"></canvas>
       <canvas id="weather" aria-hidden="true"></canvas>
-      <div id="loading">마을 불러오는 중…</div>
+      <div id="loading" class="crossing crossing--boot">
+        <div class="crossing-brand" aria-hidden="true">덱코랜드</div>
+        <svg class="crossing-mark" aria-hidden="true" viewBox="0 0 180 94">
+          <path class="wake" d="M4 74c15-6 27 6 42 0s27-6 42 0 27 6 42 0 27-6 46 0M36 88c11-4 23 4 34 0m48 0c7-3 15 3 22 0"/>
+          <g class="ferry">
+            <path fill="#cb794f" d="M45 54h91l-17 17H63z"/><path fill="#f7dfad" d="M45 53h91v4H45z"/>
+            <path fill="#e1b86e" d="M63 47h21v6H63zm29-11h18l10 17H92z"/>
+            <path stroke="#f7dfad" stroke-width="3" d="M89 22v31"/><path fill="#db9870" d="M90 22c7-2 11 5 24 3l-24 9z"/>
+          </g>
+        </svg>
+        <p role="status">마을을 준비하는 중</p>
+        <a class="crossing-reload" href="">오래 걸리나요? 다시 열기</a>
+      </div>
 
       <div class="hud">
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
@@ -70,24 +82,26 @@
       </section>
 
       <dialog id="arrival" aria-labelledby="arrival-title">
-        <div class="arrival-landscape" aria-hidden="true"><canvas id="arrival-landscape" width="630" height="740"></canvas><span>덱코랜드</span></div>
+        <div class="arrival-title-art" aria-hidden="true">
+          <svg viewBox="0 0 80 43" width="67" height="36"><path d="M3 32c10-4 16 4 25 0s16-4 25 0 15 3 24 0M17 40c6-3 12 3 18 0m14 0c6-3 12 3 18 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M24 28c-3-5 0-11 6-13 2-8 8-11 13-9 6 1 8 7 13 7 4 0 7-4 5-8 8 7 3 15-5 15v8z" fill="currentColor"/><path d="M32 21v1m12-1v1" stroke="#314238" stroke-width="3" stroke-linecap="round"/></svg>
+          <span>덱코랜드</span>
+        </div>
         <div class="arrival-content">
           <h1 id="arrival-title">내 월드</h1>
           <div id="arrival-library" class="world-library">
             <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
               <h2 id="worlds-solo-title">저장된 혼자 마을</h2>
               <ul id="worlds-solo" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn" id="arrival-solo">내 마을 만들기</button>
+              <button type="button" class="hudbtn green" id="arrival-solo">내 마을 만들기</button>
             </section>
             <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
               <h2 id="worlds-shared-title">내 마을과 방문한 마을</h2>
               <ul id="worlds-shared" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn" id="arrival-new">내 마을 만들기</button>
-              <p>내 마을은 이 브라우저에서 하나만 만들 수 있어요.</p>
+              <button type="button" class="hudbtn green" id="arrival-new">내 마을 만들기</button>
               <form id="arrival-invite">
                 <label for="arrival-code">초대 링크 또는 마을 코드</label>
                 <div class="invite-entry"><input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" aria-describedby="arrival-status" />
-                  <button class="hudbtn" id="arrival-join">참가</button></div>
+                  <button class="hudbtn" id="arrival-join">방문</button></div>
               </form>
               <button type="button" class="textbtn" id="arrival-resume" hidden>패스키로 이어하기</button>
             </section>
@@ -97,20 +111,28 @@
             <input id="arrival-resume-code" maxlength="280" autocomplete="off" autocapitalize="none" />
             <button class="hudbtn green" id="arrival-sign-in">패스키로 입장</button>
             <p id="arrival-resume-status" class="form-status" role="status"></p>
-            <button type="button" class="textbtn" id="arrival-resume-back">← 내 월드</button>
+            <button type="button" class="textbtn" id="arrival-resume-back">← 마을 목록</button>
           </form>
           <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
-            <label id="world-title-field" for="world-name">월드 이름 <input id="world-name" required autocomplete="off" /></label>
+            <label id="world-title-field" for="world-name">마을 이름 <input id="world-name" required autocomplete="off" /></label>
             <label for="arrival-name">내 이름 <input id="arrival-name" maxlength="24" required autocomplete="nickname" /></label>
             <fieldset class="join-avatars">
               <legend>형태</legend>
               <div class="avatar-options" id="arrival-avatars"></div>
             </fieldset>
             <label class="dye-row" for="arrival-color">색상 <input type="color" id="arrival-color" value="#df6351" /></label>
-            <button class="hudbtn green" id="world-submit">월드 만들기</button>
-            <button type="button" class="textbtn" id="arrival-back">← 내 월드</button>
+            <button class="hudbtn green" id="world-submit">마을 만들기</button>
+            <button type="button" class="textbtn" id="arrival-back">← 마을 목록</button>
           </form>
           <p role="status" id="arrival-status"></p>
+        </div>
+        <div id="crossing" class="crossing" hidden>
+          <div class="crossing-brand" id="crossing-destination" aria-hidden="true">덱코랜드</div>
+          <svg class="crossing-mark" aria-hidden="true" viewBox="0 0 180 94">
+            <path class="wake" d="M4 74c15-6 27 6 42 0s27-6 42 0 27 6 42 0 27-6 46 0M36 88c11-4 23 4 34 0m48 0c7-3 15 3 22 0"/>
+            <g class="ferry"><path fill="#cb794f" d="M45 54h91l-17 17H63z"/><path fill="#f7dfad" d="M45 53h91v4H45z"/><path fill="#e1b86e" d="M63 47h21v6H63zm29-11h18l10 17H92z"/><path stroke="#f7dfad" stroke-width="3" d="M89 22v31"/><path fill="#db9870" d="M90 22c7-2 11 5 24 3l-24 9z"/></g>
+          </svg>
+          <p role="status">마을로 가는 중</p>
         </div>
       </dialog>
 
@@ -172,12 +194,12 @@
           <div data-panel="bag" hidden>
             <h2>가방</h2>
             <div class="bag-items" aria-label="배치할 물건">
-              <button data-tool="tree" type="button" aria-pressed="false">묘목 <b id="bagSaplings">0</b></button>
-              <button data-tool="bench" type="button" aria-pressed="false">벤치 <b id="bagBenches">0</b></button>
-              <button data-tool="mat" type="button" aria-pressed="false">돗자리 <b id="bagMats">0</b></button>
-              <button data-tool="flowers" type="button" aria-pressed="false">화단 <b id="bagFlowers">0</b></button>
-              <button data-tool="fence" type="button" aria-pressed="false">나무 울타리 <b id="bagFences">0</b></button>
-              <button data-tool="lantern" type="button" aria-pressed="false">정원등 <b id="bagLanterns">0</b></button>
+              <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
+              <button data-tool="bench" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>벤치</span><b id="bagBenches">0</b></button>
+              <button data-tool="mat" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>돗자리</span><b id="bagMats">0</b></button>
+              <button data-tool="flowers" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>화단</span><b id="bagFlowers">0</b></button>
+              <button data-tool="fence" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>나무 울타리</span><b id="bagFences">0</b></button>
+              <button data-tool="lantern" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>정원등</span><b id="bagLanterns">0</b></button>
             </div>
             <dl class="bag-stock">
               <div><dt>씨앗</dt><dd id="bagSeeds">0</dd></div>
@@ -189,7 +211,10 @@
 
           <div data-panel="style" hidden>
             <h2>덱코와 내 집 꾸미기</h2>
-            <canvas id="portrait" width="160" height="125" aria-label="꾸미기 미리보기"></canvas>
+            <div class="style-preview">
+              <figure><canvas id="portrait" width="160" height="125" aria-hidden="true"></canvas><figcaption>내 덱코</figcaption></figure>
+              <figure><canvas id="housePreview" width="240" height="150" aria-hidden="true"></canvas><figcaption>우리 집 앞</figcaption></figure>
+            </div>
             <div class="selection">
               <label>
                 형태

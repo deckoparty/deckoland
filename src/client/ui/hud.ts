@@ -64,6 +64,20 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     focusCanvas();
   }
 
+  function drawBagArt(): void {
+    for (const button of toolButtons) {
+      const canvas = button.querySelector('canvas');
+      if (canvas && button.dataset.tool) painter.itemPreview(canvas, button.dataset.tool);
+    }
+  }
+
+  function drawStyle(): void {
+    const draft = game.draft;
+    if (!draft) return;
+    painter.portrait(canvasEl('portrait'), draft.kind, draft.accessory, draft.color);
+    painter.housePreview(canvasEl('housePreview'), game.slot, draft.roof, draft.decor);
+  }
+
   function drawBag(): void {
     const { pocket, harvest, fruit, fish } = game.state;
     for (const [id, count] of Object.entries({
@@ -198,7 +212,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
     buttonEl('menuBack').hidden = !backToMenu;
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
-    if (name === 'bag') drawBag();
+    if (name === 'bag') {
+      drawBagArt();
+      drawBag();
+    }
     if (name === 'map') paintMap(canvasEl('fullMap'), game, true);
     if (name === 'harbor') {
       inputEl('harborCode').value = '';
@@ -250,7 +267,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       };
       for (const k of ['kind', 'accessory', 'roof', 'decor'] as const) selectEl(k).value = game.draft[k];
       inputEl('avatarColor').value = game.draft.color;
-      painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
+      drawStyle();
     }
     if (name === 'profile') {
       inputEl('profileName').value = game.state.name;
@@ -425,13 +442,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     selectEl(k).onchange = () => {
       if (!game.draft) return;
       game.draft[k] = selectEl(k).value;
-      painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
+      drawStyle();
     };
   }
   inputEl('avatarColor').oninput = () => {
     if (!game.draft) return;
     game.draft.color = inputEl('avatarColor').value;
-    painter.portrait(canvasEl('portrait'), game.draft.kind, game.draft.accessory, game.draft.color);
+    drawStyle();
   };
   buttonEl('saveStyle').onclick = () => {
     if (!game.draft) return;
@@ -606,6 +623,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
     el('focusRoom').hidden = !game.indoors;
     el('stage').classList.toggle('in-focus', game.indoors);
+    el('stage').classList.toggle('low-motion', game.state.lowMotion);
     const status = game.autoWorking ? '일하는 중' : '집중 중';
     if (el('focusStatus').textContent !== status) {
       el('focusStatus').textContent = status;

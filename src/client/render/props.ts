@@ -18,7 +18,8 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export class PropsPainter {
   private c: CanvasRenderingContext2D | null = null;
   private art: ActorArt | null = null;
-  private landscape: ((canvas: HTMLCanvasElement) => void) | null = null;
+  private houseArt?: (canvas: HTMLCanvasElement, slot: number, roof: string) => void;
+  private gridArt?: (key: string) => HTMLCanvasElement | null;
 
   setContext(context: CanvasRenderingContext2D): void {
     this.c = context;
@@ -156,12 +157,27 @@ export class PropsPainter {
     this.c = previous;
   }
 
-  setLandscape(draw: (canvas: HTMLCanvasElement) => void): void {
-    this.landscape = draw;
+  setHouseArt(draw: (canvas: HTMLCanvasElement, slot: number, roof: string) => void): void {
+    this.houseArt = draw;
   }
 
-  arrivalLandscape(canvas: HTMLCanvasElement): void {
-    this.landscape?.(canvas);
+  setGridArt(source: (key: string) => HTMLCanvasElement | null): void {
+    this.gridArt = source;
+  }
+
+  itemPreview(canvas: HTMLCanvasElement, key: string): void {
+    const image = this.gridArt?.(key === 'tree' ? 'sapling' : key);
+    const g = canvas.getContext('2d');
+    if (!g || !image) return;
+    // Grid stamps reserve transparent space above their grounded foot.
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(image, 64, 110, 128, 114, 17, 3, 94, 82);
+  }
+
+  housePreview(canvas: HTMLCanvasElement, slot: number, roof: string, decor: string): void {
+    this.houseArt?.(canvas, slot, roof);
+    const g = canvas.getContext('2d');
+    if (g && (decor === 'planter' || decor === 'lamp')) this.stamp(g, decor, canvas.width * 0.75, canvas.height * 0.82);
   }
 
   setAvatarArt(art: ActorArt): void {

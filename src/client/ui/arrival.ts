@@ -5,7 +5,7 @@ import { connect, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId } from '../world-library';
-import { buttonEl, canvasEl, el, inputEl } from './dom';
+import { buttonEl, el, inputEl } from './dom';
 
 export function inviteCode(raw: string): string {
   const value = raw.trim();
@@ -42,6 +42,9 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   const code = inputEl('arrival-code');
   const dye = inputEl('arrival-color');
   const status = el('arrival-status');
+  const crossing = el('crossing');
+  const content = ticket.querySelector<HTMLElement>('.arrival-content')!;
+  let disabledControls: Array<HTMLInputElement | HTMLButtonElement> = [];
   let ready = false;
   let busy = false;
   let arriveByBoat = false;
@@ -57,8 +60,16 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   function setBusy(value: boolean, message = ''): void {
     busy = value;
-    for (const control of ticket.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
-      control.disabled = value;
+    if (value) {
+      disabledControls = [
+        ...ticket.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input:not(:disabled), button:not(:disabled)'),
+      ];
+      for (const control of disabledControls) control.disabled = true;
+    } else {
+      for (const control of disabledControls) control.disabled = false;
+      disabledControls = [];
+      crossing.hidden = true;
+      content.inert = false;
     }
     (passkey.hidden ? status : el('arrival-resume-status')).textContent = message;
   }
@@ -86,7 +97,10 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   function join(room: string, identity: Pick<Identity, 'name'> & Partial<Identity>, title?: string): void {
     retryFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setBusy(true, '월드에 들어가는 중…');
+    el('crossing-destination').textContent = title || game.library.shared(room)?.title || '덱코랜드';
+    setBusy(true);
+    content.inert = true;
+    crossing.hidden = false;
     connect(game, room, identity.name, networkHooks, { ...identity, title, arriveByBoat });
   }
 
@@ -96,6 +110,8 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     el('worlds-solo-section').hidden = __BUILD_TARGET__ !== 'solo' && !soloWorlds;
     buttonEl('arrival-solo').hidden = __BUILD_TARGET__ !== 'solo' || ownVillage;
     buttonEl('arrival-new').hidden = ownVillage;
+    el('worlds-solo-title').hidden = !soloWorlds;
+    el('worlds-shared-title').hidden = !game.library.entries().some((entry) => entry.mode === 'shared');
     for (const mode of ['solo', 'shared'] as const) {
       const entries = el(`worlds-${mode}`);
       const worlds = game.library.entries().filter((entry) => entry.mode === mode);
@@ -160,7 +176,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     library.hidden = true;
     form.hidden = false;
     heading.textContent = next.mode === 'join' ? '마을에 방문하기' : '내 마을 만들기';
-    buttonEl('world-submit').textContent = next.mode === 'join' ? '주민으로 참가' : '월드 만들기';
+    buttonEl('world-submit').textContent = next.mode === 'join' ? '주민으로 참가' : '마을 만들기';
     el('world-title-field').hidden = next.mode === 'join';
     title.disabled = next.mode === 'join';
     title.required = next.mode !== 'join';
@@ -235,7 +251,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       return name.reportValidity();
     }
     if (task.mode !== 'join' && !worldName) {
-      title.setCustomValidity('월드 이름을 입력해 줘.');
+      title.setCustomValidity('마을 이름을 입력해 줘.');
       return title.reportValidity();
     }
     const kind = ticket.querySelector<HTMLInputElement>('input[name="arrival-kind"]:checked')?.value ?? 'red';
@@ -283,7 +299,6 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (ready) return;
       ready = true;
       title.maxLength = WORLD_TITLE_MAX_LENGTH;
-      painter.arrivalLandscape(canvasEl('arrival-landscape'));
       for (const kind of PLAYABLE_DECKOS) {
         const label = document.createElement('label');
         const radio = document.createElement('input');

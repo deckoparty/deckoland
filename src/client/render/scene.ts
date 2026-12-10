@@ -52,6 +52,7 @@ export class VillageScene extends Phaser.Scene {
   private idleStall = 0;
   private hudAt = 0;
   private starting = true;
+  private boot = document.getElementById('loading');
   private travel: Point = { x: 0, y: 0 };
   private hover: { screen: Point; at: number } | null = null;
   private snapView = true;
@@ -126,7 +127,11 @@ export class VillageScene extends Phaser.Scene {
     this.buildStamps();
 
     this.landscape = new Landscape(this, this.app.layout.terrain);
-    this.client.painter.setLandscape((canvas) => this.landscape.preview(canvas));
+    this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
+    this.client.painter.setGridArt((key) => {
+      const texture = `grid-${key}`;
+      return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
+    });
     this.garden = new GardenPainter(this);
     this.bindAvatarTouch();
     this.game.canvas.tabIndex = 0;
@@ -155,7 +160,6 @@ export class VillageScene extends Phaser.Scene {
       window.removeEventListener('resize', this.resize);
       stopHiddenWalk();
     });
-    document.getElementById('loading')!.hidden = true;
   }
 
   private bindAvatarTouch(): void {
@@ -215,7 +219,7 @@ export class VillageScene extends Phaser.Scene {
   enter(): void {
     this.app.resetIdle();
     this.snapView = true;
-    if (!this.quiet()) this.cameras.main.fadeIn(420, 45, 62, 35);
+    if (!this.quiet()) this.cameras.main.fadeIn(320, 36, 72, 68);
     this.game.canvas.focus({ preventScroll: true });
   }
 
@@ -604,7 +608,14 @@ export class VillageScene extends Phaser.Scene {
 
     const quiet = this.quiet();
     const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
-    this.cameraMotion.step(game.p, this.travel, dt, game.indoors, quiet || this.snapView);
+    const titleView = game.arriving ? game.places.plaza : undefined;
+    this.cameraMotion.step(
+      titleView ?? game.p,
+      this.travel,
+      dt,
+      !titleView && game.indoors,
+      !!titleView || quiet || this.snapView,
+    );
     this.snapView = false;
     this.frameCamera(room);
     game.publish();
@@ -644,6 +655,10 @@ export class VillageScene extends Phaser.Scene {
       this.client.refreshHud(ms, sky);
     }
     this.paint(dt);
+    if (this.boot && this.hudAt > 0) {
+      this.boot.hidden = true;
+      this.boot = null;
+    }
   }
 
   /** Cuts a soft hole in the weather overlay so rain and snow do not fall inside the focused room. */
