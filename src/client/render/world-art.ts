@@ -207,26 +207,26 @@ function lantern(g: CanvasRenderingContext2D): void {
 }
 
 /** A red roadside postbox: a rounded cap, deep letter slot and enamel hatch. */
-function mailbox(g: CanvasRenderingContext2D, home = false): void {
+function mailbox(g: CanvasRenderingContext2D): void {
   shadow(g, 65, 105, 19, 7);
   ellipse(g, 64, 102, 11.5, 4, '#73493d');
   const side = g.createLinearGradient(50, 65, 79, 100);
-  side.addColorStop(0, home ? '#557785' : '#aa5141');
-  side.addColorStop(1, home ? '#344f5c' : '#7b3931');
+  side.addColorStop(0, '#aa5141');
+  side.addColorStop(1, '#7b3931');
   g.fillStyle = side;
   g.beginPath();
   g.roundRect(51, 64, 28, 39, [7, 10, 4, 4]);
   g.fill();
   const enamel = g.createLinearGradient(51, 63, 67, 102);
-  enamel.addColorStop(0, home ? '#8ea8a7' : '#e48a6c');
-  enamel.addColorStop(0.42, home ? '#6b919b' : '#c7634f');
-  enamel.addColorStop(1, home ? '#466975' : '#a44d40');
+  enamel.addColorStop(0, '#e48a6c');
+  enamel.addColorStop(0.42, '#c7634f');
+  enamel.addColorStop(1, '#a44d40');
   g.fillStyle = enamel;
   g.beginPath();
   g.roundRect(49, 64, 23, 38, [7, 7, 3, 3]);
   g.fill();
-  ellipse(g, 62.5, 65.5, 14.5, 5.5, home ? '#91adae' : '#e18b6f');
-  ellipse(g, 59, 63, 8, 1.5, home ? '#b5c6be' : '#efaa86');
+  ellipse(g, 62.5, 65.5, 14.5, 5.5, '#e18b6f');
+  ellipse(g, 59, 63, 8, 1.5, '#efaa86');
   g.fillStyle = '#f1cb9d';
   g.fillRect(53, 74, 15.5, 5.5);
   g.fillStyle = '#49342b';
@@ -257,7 +257,6 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     'fence',
     'lantern',
     'mailbox',
-    'home-mailbox',
   ]) {
     const t = textures.createCanvas(`grid-${name}`, W * 2, W * 2)!;
     const g = t.getContext();
@@ -267,7 +266,7 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     else if (name === 'flowers') flowers(g);
     else if (name === 'fence') fence(g);
     else if (name === 'lantern') lantern(g);
-    else if (name === 'mailbox' || name === 'home-mailbox') mailbox(g, name === 'home-mailbox');
+    else if (name === 'mailbox') mailbox(g);
     else if (name === 'sapling') smallTree(g);
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();

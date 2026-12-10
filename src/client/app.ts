@@ -216,7 +216,7 @@ export class Game {
   worldReady = false;
   places: Record<string, Place> = {};
   harborAction: (() => void) | null = null;
-  mailAction: ((slot: number) => void) | null = null;
+  mailAction: ((slot: number | null, dropbox?: number) => void) | null = null;
   unreadLetters = 0;
   readonly sound = new Sound();
 
@@ -654,7 +654,7 @@ export class Game {
     if (op === 'check-mail') {
       if (this.layout.garden.objectAt(this.state.ground, index)?.kind === 'mailbox') {
         this.sound.beep(390, 0.08);
-        this.notice('우체통이 비어 있어.');
+        this.mailAction?.(null, index);
       }
       return;
     }

@@ -140,7 +140,7 @@ export class VillageScene extends Phaser.Scene {
     this.postboxes = villageMap.homes.map((home) => {
       const box = houseMailbox(home.door);
       return this.add
-        .image(box.x, box.y, 'grid-home-mailbox')
+        .image(box.x, box.y, 'grid-mailbox')
         .setDisplaySize(128, 128)
         .setOrigin(0.5, STAMP_FOOT)
         .setDepth(box.y + 0.25)

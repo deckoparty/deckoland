@@ -22,6 +22,7 @@ export const mailSend = z.object({
     .min(0)
     .max(MAX_PLAYERS - 1),
   text: z.string().max(LETTER_LENGTH * 2),
+  dropbox: z.number().int().min(0).max(9999).optional(),
 });
 
 export type MailRequest = z.infer<typeof mailOpen> | z.infer<typeof mailSend>;

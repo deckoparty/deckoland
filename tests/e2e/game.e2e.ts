@@ -1005,7 +1005,9 @@ test('a mailbox placed from the bag stays on its path across reloads @smoke', as
   await expect.poll(object).toBe('mailbox');
   await page.keyboard.press('1');
   await tapWorld(page, patch.x, patch.y - 17);
-  await expect(page.locator('#note')).toContainText('우체통이 비어 있어.');
+  await expect(page.getByRole('dialog', { name: '우체통' })).toBeVisible();
+  await expect(page.locator('#letterStatus')).toContainText('편지는 공유 마을에서 주고받을 수 있어.');
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: info.outputPath('mailbox-on-path.png'), animations: 'disabled' });
 
   await boot(page, '/?test');

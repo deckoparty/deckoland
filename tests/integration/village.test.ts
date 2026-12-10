@@ -609,18 +609,31 @@ test('house mail is private, idempotent, and survives an offline recipient and r
   expect((await result(observer, 'wrong-box')).ok).toBe(false);
   expect(JSON.stringify(observer.inbox)).not.toContain(text);
   expect(JSON.stringify(sender.inbox)).not.toContain(text);
+  const coast = { x: -1584, y: 918 };
+  const dropbox = cellAt(coast);
+  const secondText = '공용 우체통에서도 안녕!';
+  const publicDelivery = { type: 'mail-send', id: 'letter-from-coast', slot: b.slot, text: secondText, dropbox };
+  sender.move(coast.x + 39, coast.y);
+  sender.send({ ...publicDelivery, id: 'no-box-here' });
+  expect((await result(sender, 'no-box-here')).ok).toBe(false);
+  expect((await sender.action('public-postbox', 'tend', { op: 'place-mailbox', index: dropbox })).ok).toBe(true);
+  await wait(1850);
+  sender.send(publicDelivery);
+  expect((await result(sender, publicDelivery.id)).ok).toBe(true);
+  expect(JSON.stringify(observer.inbox)).not.toContain(secondText);
   if (!supplied) {
     await stop();
     await start();
   }
   const restored = connect(room, '받는 덱코', b.token);
   await restored.get('welcome');
-  expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(1);
+  expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(2);
   restored.move(box(b.slot).x, box(b.slot).y);
   restored.send({ type: 'mail-open', id: 'read-mine' });
   const inbox = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-mine');
-  expect(inbox.letters).toHaveLength(1);
-  expect(inbox.letters[0]).toMatchObject({ sender: '편지 쓰는 덱코', text, unread: true });
+  expect(inbox.letters).toHaveLength(2);
+  expect(inbox.letters[0]).toMatchObject({ sender: '편지 쓰는 덱코', text: secondText, unread: true });
+  expect(inbox.letters[1]).toMatchObject({ sender: '편지 쓰는 덱코', text, unread: true });
   expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(0);
   restored.send({ type: 'mail-open', id: 'read-again' });
   const reread = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-again');

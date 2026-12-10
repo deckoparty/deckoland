@@ -358,8 +358,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     closePanel();
   });
   const mail = villageMail(game, () => openPanel('mail'));
-  game.mailAction = (slot) => {
-    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat) mail.open(slot);
+  game.mailAction = (slot, dropbox) => {
+    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat) mail.open(slot, dropbox);
   };
   const hooks: NetHooks = {
     mail: mail.receive,

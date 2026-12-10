@@ -1,3 +1,4 @@
+import { cellCenter } from '../shared/gardening';
 import {
   houseMailbox,
   INBOX_LIMIT,
@@ -28,7 +29,11 @@ export class VillagePost {
     if (request.type === 'mail-send' && target.hash === user.profile.hash)
       return result(false, '내 우체통에는 편지를 남길 수 없어.');
     const { x, y } = user.player;
-    const box = houseMailbox(door);
+    let box = houseMailbox(door);
+    if (request.type === 'mail-send' && request.dropbox !== undefined) {
+      if (space.ground.objects[request.dropbox]?.kind !== 'mailbox') return result(false, '그 우체통은 옮겨졌어.');
+      box = cellCenter(request.dropbox);
+    }
     if (isIndoors(user, now) || x == null || y == null || Math.hypot(x - box.x, y - box.y) > MAIL_REACH)
       return result(false, '집 앞 우체통에 가까이 가 봐.');
 
