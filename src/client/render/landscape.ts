@@ -7,6 +7,7 @@ import { type Shrub, shrubContact } from '../../shared/scenery';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
+import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
 import { paintGridIsland } from './a-grid-art';
 import { paintAHouse } from './a-house';
 import { paintAPalm } from './a-palm';
@@ -544,9 +545,26 @@ export class Landscape {
     const riverBox = { x: riverLeft, y, w: riverRight - riverLeft, h };
     if (!terrain.grid) this.add('stream', riverBox, GROUND + 1, (g) => water(g, riverBox, terrain), 1);
     const deck = BRIDGE_LANDING;
-    this.add('bridge-deck', { ...deck, h: deck.h + 12 }, GROUND + 2, walkway);
-    this.add('bridge-north', { x: deck.x, y: deck.y - 15, w: deck.w, h: 29 }, deck.y, railing);
-    this.add('bridge-south', { x: deck.x, y: deck.y + deck.h - 1, w: deck.w, h: 29 }, deck.y + deck.h + 10, railing);
+    if (grid) {
+      const inset = 12;
+      const [left, right] = riverEdges(terrain.river, deck.y + deck.h / 2);
+      const x = deck.x - inset;
+      const width = deck.w + inset * 2;
+      const span = { left: left - x, right: right - x, width, depth: deck.h, inset };
+      this.add('a-bridge-deck', { x, y: deck.y - inset, w: width, h: deck.h + inset * 3 }, GROUND + 2, (g) =>
+        paintABridgeDeck(g, span),
+      );
+      this.add('a-bridge-north', { x, y: deck.y - 20, w: width, h: 32 }, deck.y, (g) =>
+        paintABridgeRail(g, span, false),
+      );
+      this.add('a-bridge-south', { x, y: deck.y + deck.h - 15, w: width, h: 32 }, deck.y + deck.h + 8, (g) =>
+        paintABridgeRail(g, span, true),
+      );
+    } else {
+      this.add('bridge-deck', { ...deck, h: deck.h + 12 }, GROUND + 2, walkway);
+      this.add('bridge-north', { x: deck.x, y: deck.y - 15, w: deck.w, h: 29 }, deck.y, railing);
+      this.add('bridge-south', { x: deck.x, y: deck.y + deck.h - 1, w: deck.w, h: 29 }, deck.y + deck.h + 10, railing);
+    }
 
     this.add('harbor', HARBOR_ART, HARBOR.y - 10, (g) => {
       // A wooden pier from the beach out over the sea, and a little boat tied at its end.
