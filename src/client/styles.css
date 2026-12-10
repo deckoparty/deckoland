@@ -1477,51 +1477,72 @@ input[type="checkbox"] {
   bottom: 2px;
   color: #785c37;
 }
-.gear-section {
-  margin: 9px 0 17px;
-}
-.bag-slot-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 7px 9px;
-}
-.bag-slot-row > span {
-  font-size: 13px;
-  font-weight: 750;
-}
-#bagSlots {
-  display: flex;
-  gap: 3px;
-}
-#bagSlots button,
-#emptyGearSlot {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 9px;
-  border: 1px solid #ddc59b;
-  color: var(--ink);
+[data-gear-slots] .bag-inventory {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
   background: var(--paper-2);
-  font-weight: 730;
+  border-radius: 16px;
 }
-#bagSlots [aria-pressed="true"] {
-  background: #f6df9d;
-  border-color: #b89755;
+[data-gear-slots] .bag-inventory .bag-items,
+[data-gear-slots] #gearSection,
+[data-gear-slots] #bagSlots {
+  display: contents;
 }
-#emptyGearSlot {
-  padding-inline: 9px;
+[data-gear-slots] .bag-inventory button[hidden],
+[data-gear-slots] #toolBar kbd[hidden],
+.bag-slot-actions [hidden] {
+  display: none;
 }
-#emptyGearSlot:disabled {
+#bagSlots button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 61px;
+  border-radius: 11px;
+  border: 1px solid #cfb98f;
+  background: #fcf0d2;
+}
+#bagSlots button[data-empty] {
+  background: #e9dcbe;
+  box-shadow: inset 0 1px 3px #7d612020;
+}
+#bagSlots button[aria-pressed="true"] {
+  background: #fae8b2;
+  outline: 2px solid #ac8246;
+  outline-offset: -2px;
+}
+#bagSlots .quick-art svg {
+  width: 34px;
+  height: 34px;
+}
+#bagSlots button[data-unavailable] .quick-art {
+  opacity: 0.48;
+}
+.bag-slot-actions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 5px;
+}
+.bag-slot-actions button {
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 1px solid #d9c49b;
+  border-radius: 9px;
+  color: var(--ink);
+  background: #fcf1d8;
+  font-weight: 680;
+}
+.bag-slot-actions button:disabled {
   opacity: 0.5;
 }
 #bagGearHint {
-  margin: 9px 0;
-  color: var(--ink-soft);
+  margin: 0 3px;
   font-size: 12px;
-}
-.gear-items {
-  margin-bottom: 0;
+  color: var(--ink-soft);
 }
 .gear-items [data-gear-art],
 .shop-tool-art {

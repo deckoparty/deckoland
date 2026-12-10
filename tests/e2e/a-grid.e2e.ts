@@ -36,8 +36,15 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.click('#closeModal');
 
   await expect(page.locator('#quickSlots [data-empty]')).toHaveCount(4);
+  await expect(page.locator('#quickSlots .quick-art')).toHaveText(['', '', '', '']);
   await page.keyboard.press('3');
   await expect(page.locator('#gearSection [data-tool="path"]')).toBeDisabled();
+  await expect(page.locator('#bagSlots [data-empty]')).toHaveCount(4);
+  await expect(page.locator('#bagSlots .quick-art')).toHaveText(['', '', '', '']);
+  const firstRow = await page
+    .locator('#bagSlots button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+  expect(new Set(firstRow).size).toBe(1);
   await page.click('#closeModal');
 
   const navigate = async (name: 'plaza' | 'home' | 'south') => {
@@ -156,6 +163,17 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.locator('#gearSection [data-tool="rod"]').click();
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('rod');
   await expect(page.locator('[data-quick-slot="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('q');
+  const bagSlot = page.locator('#bagSlots [data-slot-target="1"]');
+  await expect(bagSlot.locator('.quick-art')).toHaveAttribute('data-item', 'rod');
+  await expect(page.locator('#gearSection [data-tool="rod"]')).toBeHidden();
+  await bagSlot.click();
+  await page.click('#emptyGearSlot');
+  await expect(bagSlot).toHaveAttribute('data-empty', '');
+  await expect(page.locator('#quickSlots [data-quick-slot="1"]')).toHaveAttribute('data-empty', '');
+  await expect(page.locator('#gearSection [data-tool="rod"]')).toBeVisible();
+  await page.locator('#gearSection [data-tool="rod"]').click();
+  await expect(page.locator('#quickSlots [data-quick-slot="1"] .quick-art')).toHaveAttribute('data-item', 'rod');
   for (const p of patches!) expect(await page.evaluate((q) => window.deckoTest.groundAt(q), p)).toBe('path');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe('{"unchanged":true}');
   expect(errors).toEqual([]);

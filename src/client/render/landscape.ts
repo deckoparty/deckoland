@@ -9,7 +9,7 @@ import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
 import { paintGridIsland } from './a-grid-art';
-import { paintAHouse } from './a-house';
+import { paintAHouse, paintAHouseShadow } from './a-house';
 import { paintAPalm } from './a-palm';
 import { paintAShrub } from './a-surfaces';
 import { paintATree } from './a-trees';
@@ -478,6 +478,7 @@ export class Landscape {
   private readonly surf: Surf;
   private readonly current: AWaterMotion | null;
   private readonly houses: Phaser.GameObjects.Image[] = [];
+  private readonly houseShadows: Phaser.GameObjects.Image[] = [];
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
   private readonly images: Phaser.GameObjects.Image[] = [];
@@ -700,6 +701,7 @@ export class Landscape {
         grid ? paintAHouse(g, w, h, ROOFS[roof]) : building(g, w, h, 0.68, roof, false),
       );
     }
+    if (grid) this.texture('a-house-shadow', homeBox, paintAHouseShadow);
     for (const { slot, door } of villageMap.homes) {
       const box = houseBox(door);
       const image = scene.add
@@ -708,6 +710,16 @@ export class Landscape {
         .setDepth(door.y - 9)
         .setDisplaySize(box.w, box.h)
         .setVisible(false);
+      if (grid) {
+        const shadow = scene.add
+          .image(box.x, box.y, 'a-house-shadow')
+          .setOrigin(0)
+          .setDepth(-9987)
+          .setDisplaySize(box.w, box.h)
+          .setVisible(false);
+        this.houseShadows[slot] = shadow;
+        this.images.push(shadow);
+      }
       this.houses[slot] = image;
       this.images.push(image);
     }
@@ -746,6 +758,7 @@ export class Landscape {
     const key = roofKey(roof);
     if (image && image.texture.key !== key) image.setTexture(key);
     image?.setVisible(visible).setAlpha(alpha);
+    this.houseShadows[slot]?.setVisible(visible).setAlpha(alpha);
   }
 
   private texture(

@@ -219,27 +219,29 @@
 
           <div data-panel="bag" hidden>
             <h2>가방</h2>
-            <section id="gearSection" class="gear-section" aria-label="도구와 슬롯" hidden>
-              <div class="bag-slot-row">
-                <span>넣을 슬롯</span>
-                <div id="bagSlots" role="group" aria-label="넣을 슬롯"></div>
-                <button type="button" id="emptyGearSlot">비우기</button>
+            <div class="bag-inventory">
+              <section id="gearSection" class="gear-section" aria-label="도구와 슬롯" hidden>
+                <div id="bagSlots" role="group" aria-label="가방 첫 줄 · 빠른 슬롯"></div>
+                <div class="bag-items gear-items" aria-label="도구">
+                  <button data-tool="hoe" type="button"><span data-gear-art="hoe"></span><span>괭이</span><b id="bagHoes">0</b></button>
+                  <button data-tool="rod" type="button"><span data-gear-art="rod"></span><span>낚싯대</span><b id="bagRods">0</b></button>
+                  <button data-tool="path" type="button"><span data-gear-art="path"></span><span>흙길 키트</span><b id="bagPathKits">0</b></button>
+                </div>
+              </section>
+              <div class="bag-items" aria-label="배치할 물건">
+                <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
+                <button data-tool="bench" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>벤치</span><b id="bagBenches">0</b></button>
+                <button data-tool="mat" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>돗자리</span><b id="bagMats">0</b></button>
+                <button data-tool="flowers" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>화단</span><b id="bagFlowers">0</b></button>
+                <button data-tool="fence" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>나무 울타리</span><b id="bagFences">0</b></button>
+                <button data-tool="lantern" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>정원등</span><b id="bagLanterns">0</b></button>
+                <button data-tool="mailbox" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>우체통</span><b id="bagMailboxes">0</b></button>
               </div>
-              <p id="bagGearHint">슬롯을 고르고 가진 도구를 골라 봐.</p>
-              <div class="bag-items gear-items" aria-label="도구">
-                <button data-tool="hoe" type="button"><span data-gear-art="hoe"></span><span>괭이</span><b id="bagHoes">0</b></button>
-                <button data-tool="rod" type="button"><span data-gear-art="rod"></span><span>낚싯대</span><b id="bagRods">0</b></button>
-                <button data-tool="path" type="button"><span data-gear-art="path"></span><span>흙길 키트</span><b id="bagPathKits">0</b></button>
-              </div>
-            </section>
-            <div class="bag-items" aria-label="배치할 물건">
-              <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
-              <button data-tool="bench" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>벤치</span><b id="bagBenches">0</b></button>
-              <button data-tool="mat" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>돗자리</span><b id="bagMats">0</b></button>
-              <button data-tool="flowers" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>화단</span><b id="bagFlowers">0</b></button>
-              <button data-tool="fence" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>나무 울타리</span><b id="bagFences">0</b></button>
-              <button data-tool="lantern" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>정원등</span><b id="bagLanterns">0</b></button>
-              <button data-tool="mailbox" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>우체통</span><b id="bagMailboxes">0</b></button>
+            </div>
+            <div class="bag-slot-actions" id="bagSlotActions" hidden>
+              <p id="bagGearHint">첫 줄에 올려두면 바로 꺼낼 수 있어.</p>
+              <button type="button" id="equipBagSlot" hidden>들기</button>
+              <button type="button" id="emptyGearSlot" hidden>가방 안쪽으로</button>
             </div>
             <dl class="bag-stock">
               <div><dt>씨앗</dt><dd id="bagSeeds">0</dd></div>

@@ -245,47 +245,51 @@ function mailbox(g: CanvasRenderingContext2D): void {
   g.stroke();
 }
 
-/** A curbside red letter box on one slender wood post, with the old foot anchor. */
+/** A small red mailbox on a slender post, keeping the original ground anchor. */
 function curbMailbox(g: CanvasRenderingContext2D): void {
-  ellipse(g, 66, 104, 16, 4, '#594d3437');
-  g.fillStyle = '#8e6c4a';
-  g.fillRect(62, 79, 6, 25);
-  g.fillStyle = '#bb9665';
-  g.fillRect(62, 80, 2, 23);
-  g.fillStyle = '#9f493d';
+  ellipse(g, 66, 104, 10, 2.8, '#55653735');
+  g.fillStyle = '#80644b';
   g.beginPath();
-  g.moveTo(45, 82);
-  g.lineTo(45, 68);
-  g.quadraticCurveTo(46, 61, 53, 60);
-  g.lineTo(80, 60);
-  g.quadraticCurveTo(87, 60, 88, 68);
-  g.lineTo(88, 79);
-  g.lineTo(74, 83);
-  g.lineTo(45, 83);
+  g.roundRect(64, 79, 3.5, 25, 1.6);
   g.fill();
-  g.fillStyle = '#d26853';
+
+  // A softly domed lid and a darker face, like the shallow planes on the roof.
+  g.fillStyle = '#ae5347';
   g.beginPath();
-  g.moveTo(47, 80);
-  g.lineTo(47, 71);
-  g.quadraticCurveTo(47, 61, 56, 61);
-  g.lineTo(79, 61);
-  g.quadraticCurveTo(85, 61, 86, 67);
-  g.lineTo(64, 69);
-  g.lineTo(64, 80);
+  g.moveTo(51, 82);
+  g.lineTo(51, 73);
+  g.quadraticCurveTo(51, 65, 59, 64);
+  g.lineTo(75, 64);
+  g.quadraticCurveTo(81, 64, 81, 71);
+  g.lineTo(81, 79);
+  g.quadraticCurveTo(81, 82, 77, 82);
+  g.closePath();
   g.fill();
-  g.fillStyle = '#bd5548';
+  g.fillStyle = '#cb6758';
   g.beginPath();
-  g.moveTo(49, 80);
-  g.lineTo(49, 72);
-  g.quadraticCurveTo(49, 65, 55.5, 65);
-  g.quadraticCurveTo(62, 65, 62, 72);
-  g.lineTo(62, 80);
+  g.moveTo(52, 72);
+  g.quadraticCurveTo(53, 65, 60, 65);
+  g.lineTo(74, 65);
+  g.quadraticCurveTo(79, 65, 80, 71);
+  g.lineTo(65, 74);
+  g.closePath();
   g.fill();
-  g.fillStyle = '#f3d7a6';
-  g.fillRect(52, 72, 7, 1.6);
-  g.fillStyle = '#e58365';
-  g.fillRect(75, 57, 2, 18);
-  g.fillRect(76, 57, 8, 6);
+  g.fillStyle = '#973f36';
+  g.beginPath();
+  g.moveTo(52, 81);
+  g.lineTo(52, 73);
+  g.quadraticCurveTo(52, 67, 58.5, 67);
+  g.quadraticCurveTo(65, 67, 65, 73);
+  g.lineTo(65, 81);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#edd1aa';
+  g.fillRect(55, 73.5, 7, 1.8);
+  g.fillStyle = '#a0483e';
+  g.beginPath();
+  g.roundRect(76, 63, 2, 13, 1);
+  g.roundRect(75.9, 62, 5, 3, 1);
+  g.fill();
 }
 
 export function buildGridArt(textures: Phaser.Textures.TextureManager): void {

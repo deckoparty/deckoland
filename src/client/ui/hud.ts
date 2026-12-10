@@ -120,6 +120,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const slotNav = el('quickSlots');
   const gearSection = el('gearSection');
   const slotsPicker = el('bagSlots');
+  const slotActions = el('bagSlotActions');
+  const equipBagSlot = buttonEl('equipBagSlot');
+  const emptyGearSlot = buttonEl('emptyGearSlot');
+  const itemsInBag = toolButtons.filter((b) => b.closest('.bag-inventory'));
   const legacyBarButtons = toolButtons.filter((b) => b.closest('#toolBar'));
   let slots = readGearSlots(undefined);
   let slotsKey = '';
@@ -151,58 +155,74 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     button.append(art, key);
     button.onclick = () => useSlot(i);
     slotNav.append(button);
-    return { button, art };
+    return { button, art, key };
   });
   const slotTargets = Array.from({ length: SLOT_COUNT }, (_, i) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.slotTarget = String(i);
-    button.textContent = String(i + 1);
+    button.className = 'quick-item';
+    const art = document.createElement('span');
+    art.className = 'quick-art';
+    art.setAttribute('aria-hidden', 'true');
+    button.append(art);
     button.onclick = () => {
       selectedSlot = i;
       drawSlots();
     };
     slotsPicker.append(button);
-    return button;
+    return { button, art };
   });
   for (const el of document.querySelectorAll<HTMLElement>('[data-gear-art]')) {
     const tool = el.dataset.gearArt!;
     if (isGear(tool)) el.innerHTML = toolArt(tool);
   }
 
+  function drawSlotArt(art: HTMLElement, tool: Tool | null): void {
+    if (art.dataset.item === (tool ?? 'empty')) return;
+    art.replaceChildren();
+    art.dataset.item = tool ?? 'empty';
+    if (!tool) return;
+    if (isGear(tool)) art.innerHTML = toolArt(tool);
+    else {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 84;
+      painter.itemPreview(canvas, tool);
+      art.append(canvas);
+    }
+  }
+
   function drawSlots(): void {
     const show = game.gearMode;
-    slotNav.hidden = gearSection.hidden = !show;
+    slotNav.hidden = gearSection.hidden = slotActions.hidden = !show;
     document.body.toggleAttribute('data-gear-slots', show);
     for (const b of legacyBarButtons) b.hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
+    if (show) readSlots();
+    for (const b of itemsInBag) b.hidden = show && slots.some((tool) => tool === b.dataset.tool);
     if (!show) return;
-    readSlots();
-    for (const [i, { button, art }] of hotbar.entries()) {
-      const tool = slots[i];
+    for (const [i, { button, art, key }] of hotbar.entries()) {
+      const tool = slots[i] ?? null;
       const usable = tool && game.canEquip(tool);
       const label = tool ? TOOL_LABEL[tool] : '비어 있음';
       button.setAttribute('aria-label', `슬롯 ${i + 1}: ${label}`);
       button.setAttribute('aria-pressed', String(i === activeSlot && tool === game.tool));
       button.toggleAttribute('data-empty', !tool);
       button.toggleAttribute('data-unavailable', !!tool && !usable);
-      if (art.dataset.item !== (tool ?? 'empty')) {
-        art.replaceChildren();
-        art.dataset.item = tool ?? 'empty';
-        if (tool && isGear(tool)) art.innerHTML = toolArt(tool);
-        else if (tool) {
-          const canvas = document.createElement('canvas');
-          canvas.width = 128;
-          canvas.height = 84;
-          painter.itemPreview(canvas, tool);
-          art.append(canvas);
-        } else art.textContent = '+';
-      }
+      key.hidden = !tool;
+      drawSlotArt(art, tool);
       const target = slotTargets[i]!;
-      target.setAttribute('aria-label', `${i + 1}번에 넣기: ${label}`);
-      target.setAttribute('aria-pressed', String(i === selectedSlot));
+      target.button.setAttribute('aria-label', `첫 줄 ${i + 1}번째 칸: ${label}`);
+      target.button.setAttribute('aria-pressed', String(i === selectedSlot));
+      target.button.toggleAttribute('data-empty', !tool);
+      target.button.toggleAttribute('data-unavailable', !!tool && !usable);
+      drawSlotArt(target.art, tool);
     }
-    buttonEl('emptyGearSlot').disabled = slots[selectedSlot] == null;
+    const picked = slots[selectedSlot] ?? null;
+    emptyGearSlot.hidden = equipBagSlot.hidden = !picked;
+    el('bagGearHint').hidden = !!picked;
+    equipBagSlot.disabled = !picked || !game.canEquip(picked);
   }
 
   function useSlot(index: number): void {
@@ -232,7 +252,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       if (slots[i]) return void useSlot(i);
     }
   }
-  buttonEl('emptyGearSlot').onclick = () => {
+  equipBagSlot.onclick = () => {
+    const tool = slots[selectedSlot];
+    if (!tool || !game.canEquip(tool)) return;
+    closePanel();
+    activeSlot = selectedSlot;
+    equip(tool);
+  };
+  emptyGearSlot.onclick = () => {
     readSlots();
     if (activeSlot === selectedSlot) {
       activeSlot = -1;
@@ -241,7 +268,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     slots = putGearInSlot(slots, selectedSlot, null);
     persistSlots();
     drawSlots();
-    slotTargets[selectedSlot]?.focus({ preventScroll: true });
+    slotTargets[selectedSlot]?.button.focus({ preventScroll: true });
   };
   function equip(tool: Tool): void {
     if (!game.canEquip(tool)) return void game.notice('상점에서 먼저 도구를 사야 해.');
