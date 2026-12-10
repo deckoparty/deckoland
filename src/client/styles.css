@@ -22,6 +22,12 @@
   --edge-right: max(16px, calc(var(--safe-right) + 8px));
   --edge-top: max(16px, calc(var(--safe-top) + 8px));
   --edge-bottom: max(16px, calc(var(--safe-bottom) + 8px));
+  --card-gutter: clamp(12px, 4.5vw, 24px);
+  --card-space: 14px;
+  --recess: #efe2c2;
+  --selection-leaf: #e0ebd2;
+  --selection-lift: #aebf99;
+  --selection-mark: #4f7052;
   --safe-width: calc(100% - var(--edge-left) - var(--edge-right));
 }
 * {
@@ -796,8 +802,8 @@ button {
   max-height: calc(var(--chat-viewport-height, 100%) - var(--chat-top) - var(--edge-bottom));
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 4px 12px 10px;
+  gap: 9px;
+  padding: 8px var(--card-gutter) 13px;
 }
 /* In a short window the log shrinks, and other HUD controls retain visible keyboard focus. */
 .hud :is(.mini-map:focus-visible, .tool-control:has(:focus-visible)) {
@@ -848,7 +854,7 @@ button {
 #chat form {
   display: flex;
   flex: none;
-  gap: 5px;
+  gap: 8px;
 }
 #chatInput {
   min-width: 0;
@@ -878,8 +884,8 @@ button {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px 12px;
+  padding: 12px 15px;
   z-index: 4;
 }
 #focusRoom .overline {
@@ -924,8 +930,8 @@ button {
 dialog {
   color: var(--ink);
   background: var(--paper);
-  border: 4px solid #fffdf6;
-  border-radius: 26px;
+  border: 3px solid #fffdf6;
+  border-radius: 22px;
   max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom));
   padding: 0;
   box-shadow:
@@ -956,7 +962,9 @@ dialog[open] {
 }
 #drawer {
   inset: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
-  width: min(430px, var(--safe-width));
+  width: min(456px, var(--safe-width));
+  overflow: auto;
+  overflow-x: hidden;
 }
 #focusRoom {
   left: var(--edge-left);
@@ -966,20 +974,44 @@ dialog[open] {
   max-width: var(--safe-width);
 }
 .panel {
-  padding: 14px 18px 18px;
+  position: relative;
+  padding: var(--card-gutter);
 }
 .panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.panel-head:has(#menuBack[hidden]) {
+  position: absolute;
+  top: calc(var(--card-gutter) - 4px);
+  right: var(--card-gutter);
+  margin-bottom: 0;
+  z-index: 1;
+}
+.panel-head:has(#menuBack[hidden]) ~ [data-panel] > h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-height: 40px;
+  padding-right: 52px;
+}
+.panel-head:has(#menuBack[hidden]) ~ .shop-panel > h2 {
+  display: none;
+}
+.panel-head:has(#menuBack[hidden]) ~ .shop-panel > .shop-sign {
+  margin-right: 54px;
 }
 #closeModal {
   margin-left: auto;
 }
 .panel h2 {
-  margin: 0 0 12px;
+  margin: 0 0 var(--card-space);
   font-size: 22px;
+  line-height: 1.2;
   font-weight: 820;
   letter-spacing: -0.043em;
   color: var(--ink);
@@ -1006,23 +1038,23 @@ dialog[open] {
 .menu-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 6px 9px;
 }
 .menu-places {
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--paper-2);
 }
 .menu-actions {
-  grid-template-columns: repeat(3, auto);
-  padding-top: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--card-space);
 }
 .menu-places button,
 .menu-actions button {
   text-align: left;
   min-height: 44px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1030,6 +1062,9 @@ dialog[open] {
   padding: 6px 9px;
   font-size: 14px;
   font-weight: 650;
+}
+.menu-actions button {
+  background: #fcf6e3;
 }
 .menu-places button::after {
   content: "›";
@@ -1062,13 +1097,13 @@ dialog[open] {
 }
 .stack {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .selection {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  margin: 8px 0 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 10px 0 var(--card-space);
 }
 .selection label,
 .stack label {
@@ -1082,9 +1117,9 @@ select {
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 7px 9px;
-  background: #faf8ef;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff9eb;
   font-size: max(16px, 1em);
 }
 input[type="checkbox"] {
@@ -1093,9 +1128,9 @@ input[type="checkbox"] {
 .style-preview {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
-  margin: 0 0 15px;
-  background: #e0e3c8;
-  border-radius: 8px 8px 3px 3px;
+  margin: 0 0 var(--card-space);
+  background: #e5e8d0;
+  border-radius: 14px;
 }
 .style-preview figure {
   display: grid;
@@ -1139,9 +1174,10 @@ input[type="checkbox"] {
   position: absolute;
 }
 #profilePasskey {
-  margin-top: 18px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  margin-top: var(--card-space);
+  padding: 12px 14px;
+  background: var(--paper-2);
+  border-radius: 14px;
 }
 #profilePasskey h3 {
   margin: 0;
@@ -1223,14 +1259,14 @@ input[type="checkbox"] {
 }
 .arrival-content {
   align-self: center;
-  padding: 26px;
+  padding: var(--card-gutter);
   background: #f8efd8;
-  border: 1px solid #e0d5b5;
-  border-radius: 18px 18px 7px 7px;
+  border: 2px solid #fffdf6;
+  border-radius: 20px;
   box-shadow: 0 6px #344c3c65;
 }
 .arrival-content h1 {
-  margin: 0 0 18px;
+  margin: 0 0 var(--card-space);
   font-size: 26px;
   line-height: 1.2;
   letter-spacing: -0.045em;
@@ -1417,11 +1453,11 @@ input[type="checkbox"] {
 #letterBody {
   width: 100%;
   min-height: 110px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   resize: vertical;
-  border: 1px solid #b7aa88;
-  border-radius: 7px;
-  background: #fbf1d8;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff9eb;
   font: inherit;
   font-size: 16px;
   line-height: 1.55;
@@ -1432,15 +1468,15 @@ input[type="checkbox"] {
 }
 .letters {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
 .letters li {
-  padding: 10px 13px;
-  border-left: 3px solid #a88960;
-  background: #f9eed2;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--paper-2);
   overflow-wrap: anywhere;
 }
 .letters header {
@@ -1596,19 +1632,29 @@ input[type="checkbox"] {
 [data-gear-slots] #toolBar .quick-item {
   width: 44px;
   height: 44px;
-  border: 1px solid #e0cba3;
-  border-radius: 10px;
-  background: #f8edcf;
+  border: 1px solid #ebdbb9;
+  border-radius: 12px;
+  background: #fcf3dc;
 }
 [data-gear-slots] #toolBar .quick-item[data-empty] {
-  background: #e8d9b5;
-  box-shadow: inset 0 1px 2px #947b4338;
+  background: var(--recess);
+  box-shadow: inset 0 1px 2px #947b4326;
 }
 [data-gear-slots] #toolBar .quick-item[aria-pressed="true"] {
-  border-color: #ae8b45;
-  background: #fae6a7;
-  transform: translateY(-2px);
-  box-shadow: 0 2px #b89a61;
+  border-color: #f7f7e7;
+  background: var(--selection-leaf);
+  box-shadow: inset 0 -3px var(--selection-lift);
+}
+[data-gear-slots] #toolBar .quick-item[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--selection-mark);
+  pointer-events: none;
 }
 #islandBagButton:not([hidden]) {
   grid-column: 2;
@@ -1664,11 +1710,21 @@ input[type="checkbox"] {
 .inventory-grid:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  position: relative;
+  gap: 7px 6px;
   padding: 8px;
-  background: #f1e4c7;
-  border-radius: 15px;
+  background: #f5ead1;
+  border-radius: 14px;
   user-select: none;
+}
+.inventory-grid::before {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset: -4px;
+  border-radius: 12px;
+  background: #e3e9d0;
+  pointer-events: none;
 }
 .inventory-grid button {
   position: relative;
@@ -1678,26 +1734,38 @@ input[type="checkbox"] {
   padding: 0;
   aspect-ratio: 1;
   border-radius: 10px;
-  border: 1px solid #dbc8a4;
-  background: #fcf2d9;
+  border: 1px solid #eddfbf;
+  background: #fcf4df;
   touch-action: none;
 }
 .inventory-grid button[data-quick-row] {
-  border-color: #bda778;
-  background: #f7e9bf;
-  margin-bottom: 3px;
+  border-color: #f3f1da;
+  background: #f3f1dc;
 }
 .inventory-grid button[data-empty] {
   background: #eaddc0;
   box-shadow: inset 0 1px 3px #7d612018;
 }
 .inventory-grid button[data-quick-row][data-empty] {
-  background: #e5d4a9;
+  background: #e9ecd7;
 }
 .inventory-grid button:is([aria-pressed="true"], [data-drop]) {
-  background: #fae8af;
-  outline: 2px solid #ac8246;
-  outline-offset: -2px;
+  background: var(--selection-leaf);
+  box-shadow: inset 0 -3px var(--selection-lift);
+}
+.inventory-grid button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--selection-mark);
+}
+.inventory-grid button[data-drop] {
+  outline: 2px dashed var(--selection-mark);
+  outline-offset: -4px;
 }
 .inventory-grid button[data-dragging] :is(.quick-art, .item-count) {
   opacity: 0.22;
@@ -1818,4 +1886,39 @@ input[type="checkbox"] {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+/* Match the vertical rhythm of shorter utility panels to the main drawer. */
+#drawer :is(.forecast-days, .resident-list, .world-list) {
+  margin-block: 0 var(--card-space);
+}
+#drawer :is(.map-panel, [data-panel="harbor"]) nav {
+  margin-top: var(--card-space);
+}
+#drawer :is(#renameForm, #harborInvite, #letterForm, #saveStyle) {
+  margin-top: var(--card-space);
+}
+#drawer [data-panel="settings"] > .stack {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+.shop-items button {
+  width: 100%;
+  max-width: 106px;
+  min-height: 44px;
+}
+@media (max-height: 440px) {
+  :root {
+    --card-space: 10px;
+  }
+  #drawer .panel {
+    padding-block: 12px;
+  }
+  #drawer .panel-head:has(#menuBack[hidden]) {
+    top: 8px;
+  }
+  #chat {
+    gap: 5px;
+  }
 }
