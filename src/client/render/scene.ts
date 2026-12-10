@@ -133,7 +133,7 @@ export class VillageScene extends Phaser.Scene {
     this.landscape = new Landscape(this, this.app.layout.terrain);
     this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
     this.client.painter.setGridArt((key) => {
-      const texture = `${key === 'mailbox' && this.app.gearMode ? 'a-' : ''}grid-${key}`;
+      const texture = `${this.app.gearMode ? 'a-' : ''}grid-${key}`;
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
     });
     this.garden = new GardenPainter(this);
@@ -739,7 +739,10 @@ export class VillageScene extends Phaser.Scene {
           : game.worldState?.homes.find((h) => h.slot === i);
       this.landscape.setHouse(i, occupied, home?.roof, mine ? 1 - roomAlpha : 1);
       const planter = home?.decor === 'planter' || (home && 'potted' in home && home.potted);
-      decor.setVisible(!!(planter || home?.decor === 'lamp')).setTexture(planter ? 'stamp-planter' : 'stamp-lamp');
+      const redraw = planter && game.gearMode;
+      decor.setVisible(!!(planter || home?.decor === 'lamp'));
+      decor.setTexture(redraw ? 'a-grid-planter' : planter ? 'stamp-planter' : 'stamp-lamp');
+      decor.setOrigin(0.5, redraw ? STAMP_FOOT : 0.75).setDisplaySize(redraw ? 110 : 64, redraw ? 110 : 64);
     }
 
     const postboxTexture = game.gearMode ? 'a-grid-mailbox' : 'grid-mailbox';

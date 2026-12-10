@@ -71,6 +71,7 @@
             <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
             <button id="bagButton" type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l2 11H4zM8 9V6a4 4 0 0 1 8 0v3m-8 6h8"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
+          <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l2 11H4zM8 9V6a4 4 0 0 1 8 0v3m-8 6h8"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
         <div class="world-actions">
@@ -219,15 +220,9 @@
 
           <div data-panel="bag" hidden>
             <h2>가방</h2>
-            <div class="bag-inventory">
-              <section id="gearSection" class="gear-section" aria-label="도구와 슬롯" hidden>
-                <div id="bagSlots" role="group" aria-label="가방 첫 줄 · 빠른 슬롯"></div>
-                <div class="bag-items gear-items" aria-label="도구">
-                  <button data-tool="hoe" type="button"><span data-gear-art="hoe"></span><span>괭이</span><b id="bagHoes">0</b></button>
-                  <button data-tool="rod" type="button"><span data-gear-art="rod"></span><span>낚싯대</span><b id="bagRods">0</b></button>
-                  <button data-tool="path" type="button"><span data-gear-art="path"></span><span>흙길 키트</span><b id="bagPathKits">0</b></button>
-                </div>
-              </section>
+            <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
+            <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden>물건을 끌어서 옮겨요.</p>
+            <div class="bag-legacy">
               <div class="bag-items" aria-label="배치할 물건">
                 <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
                 <button data-tool="bench" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>벤치</span><b id="bagBenches">0</b></button>
@@ -237,18 +232,13 @@
                 <button data-tool="lantern" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>정원등</span><b id="bagLanterns">0</b></button>
                 <button data-tool="mailbox" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>우체통</span><b id="bagMailboxes">0</b></button>
               </div>
+              <dl class="bag-stock">
+                <div><dt>씨앗</dt><dd id="bagSeeds">0</dd></div>
+                <div><dt>작물</dt><dd id="bagCrops">0</dd></div>
+                <div><dt>과일</dt><dd id="bagFruit">0</dd></div>
+                <div><dt>물고기</dt><dd id="bagFish">0</dd></div>
+              </dl>
             </div>
-            <div class="bag-slot-actions" id="bagSlotActions" hidden>
-              <p id="bagGearHint">첫 줄에 올려두면 바로 꺼낼 수 있어.</p>
-              <button type="button" id="equipBagSlot" hidden>들기</button>
-              <button type="button" id="emptyGearSlot" hidden>가방 안쪽으로</button>
-            </div>
-            <dl class="bag-stock">
-              <div><dt>씨앗</dt><dd id="bagSeeds">0</dd></div>
-              <div><dt>작물</dt><dd id="bagCrops">0</dd></div>
-              <div><dt>과일</dt><dd id="bagFruit">0</dd></div>
-              <div><dt>물고기</dt><dd id="bagFish">0</dd></div>
-            </dl>
           </div>
 
           <div data-panel="style" hidden>

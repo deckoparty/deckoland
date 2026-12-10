@@ -65,7 +65,7 @@ const profileSchema = z.object({
   harvest: z.number(),
   fruit: z.number().default(0),
   fish: z.number().default(0),
-  pocket: pocketSchema.default(starterPocket),
+  pocket: pocketSchema.default(() => starterPocket()),
   fishing: fishingSchema.nullable().default(null),
   focusStarted: z.number(),
   busyUntil: z.number(),

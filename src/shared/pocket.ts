@@ -17,7 +17,20 @@ export const pocketSchema = z.object({
   pathKits: count.default(0),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
-export const starterPocket = (): Pocket => pocketSchema.parse({ seeds: 12, saplings: 6, benches: 3, mats: 3 });
+export function starterPocket(purchaseOnly = false): Pocket {
+  return purchaseOnly
+    ? pocketSchema.parse({
+        seeds: 12,
+        saplings: 0,
+        benches: 0,
+        mats: 0,
+        flowers: 0,
+        fences: 0,
+        lanterns: 0,
+        mailboxes: 0,
+      })
+    : pocketSchema.parse({ seeds: 12, saplings: 6, benches: 3, mats: 3 });
+}
 const ITEM_KEY: Record<Furniture, keyof Pocket> = {
   bench: 'benches',
   mat: 'mats',

@@ -114,7 +114,7 @@ export class GardenPainter {
       const key = treeObject(obj) ? (!mature ? 'sapling' : ready ? obj.kind : `${obj.kind}-bare`) : obj.kind;
       this.plants.push(
         this.scene.add
-          .image(x, y, `${newTiles && ((treeObject(obj) && mature) || obj.kind === 'mailbox') ? 'a-' : ''}grid-${key}`)
+          .image(x, y, `${newTiles ? 'a-' : ''}grid-${key}`)
           .setOrigin(0.5, STAMP_FOOT)
           .setDisplaySize(
             newTiles && treeObject(obj) && mature ? 139 : 128,

@@ -35,16 +35,39 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.selectOption('#cameraRange', 'near');
   await page.click('#closeModal');
 
-  await expect(page.locator('#quickSlots [data-empty]')).toHaveCount(4);
-  await expect(page.locator('#quickSlots .quick-art')).toHaveText(['', '', '', '']);
+  await expect(page.locator('#quickSlots [data-empty]')).toHaveCount(5);
+  await expect(page.locator('#quickSlots .quick-art')).toHaveText(['', '', '', '', '']);
+  await expect(page.locator('#islandBagButton')).toBeVisible();
+  await expect(page.locator('#toolBar #islandBagButton')).toHaveCount(0);
+  expect(await page.evaluate(() => window.deckoTest.get().pocket)).toMatchObject({
+    seeds: 12,
+    benches: 0,
+    mats: 0,
+    fences: 0,
+    flowers: 0,
+    mailboxes: 0,
+    saplings: 0,
+    lanterns: 0,
+  });
+  const cell = (i: number) => page.locator(`#bagSlots [data-bag-cell="${i}"]`);
+  const stash = (item: string) => page.locator(`#bagSlots [data-bag-cell]:has([data-item="${item}"])`);
+  const drag = async (item: string, to: number) => {
+    const a = (await stash(item).boundingBox())!;
+    const b = (await cell(to).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+    await page.mouse.up();
+  };
   await page.keyboard.press('3');
-  await expect(page.locator('#gearSection [data-tool="path"]')).toBeDisabled();
-  await expect(page.locator('#bagSlots [data-empty]')).toHaveCount(4);
-  await expect(page.locator('#bagSlots .quick-art')).toHaveText(['', '', '', '']);
-  const firstRow = await page
-    .locator('#bagSlots button')
-    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
-  expect(new Set(firstRow).size).toBe(1);
+  await expect(page.locator('#bagSlots [data-bag-cell]')).toHaveCount(20);
+  await expect(page.locator('#bagSlots [data-quick-row][data-empty]')).toHaveCount(5);
+  await expect(stash('path')).toHaveCount(0);
+  await expect(stash('seeds')).toHaveAccessibleName('가방 6: 씨앗, 12개');
+  const square = (await cell(0).boundingBox())!;
+  expect(Math.abs(square.width - square.height)).toBeLessThan(1);
+  await drag('seeds', 4);
+  await expect(page.locator('[data-quick-slot="4"] .quick-art')).toHaveAttribute('data-item', 'seeds');
   await page.click('#closeModal');
 
   const navigate = async (name: 'plaza' | 'home' | 'south') => {
@@ -87,7 +110,9 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.click('#closeModal');
   await navigate('home');
   await page.keyboard.press('3');
-  await page.locator('#gearSection [data-tool="path"]').click();
+  await drag('path', 2);
+  await page.click('#closeModal');
+  await page.keyboard.press('3');
   await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-pressed', 'true');
   const patches = await page.evaluate(() => {
     const candidates = [528, 572, 616, 660, 704, 484, 440].map((x) => [
@@ -160,20 +185,19 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-label', '슬롯 3: 흙길');
   expect(await page.evaluate(() => window.deckoTest.get().pocket.rods)).toBe(1);
   await page.keyboard.press('2');
-  await page.locator('#gearSection [data-tool="rod"]').click();
+  await drag('rod', 1);
+  await expect(cell(1).locator('.quick-art')).toHaveAttribute('data-item', 'rod');
+  // A keyboard-accessible two-step move also swaps two occupied squares.
+  await cell(4).focus();
+  await page.keyboard.press('Enter');
+  await cell(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(cell(1).locator('.quick-art')).toHaveAttribute('data-item', 'seeds');
+  await expect(cell(4).locator('.quick-art')).toHaveAttribute('data-item', 'rod');
+  await page.click('#closeModal');
+  await page.keyboard.press('5');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('rod');
-  await expect(page.locator('[data-quick-slot="1"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('q');
-  const bagSlot = page.locator('#bagSlots [data-slot-target="1"]');
-  await expect(bagSlot.locator('.quick-art')).toHaveAttribute('data-item', 'rod');
-  await expect(page.locator('#gearSection [data-tool="rod"]')).toBeHidden();
-  await bagSlot.click();
-  await page.click('#emptyGearSlot');
-  await expect(bagSlot).toHaveAttribute('data-empty', '');
-  await expect(page.locator('#quickSlots [data-quick-slot="1"]')).toHaveAttribute('data-empty', '');
-  await expect(page.locator('#gearSection [data-tool="rod"]')).toBeVisible();
-  await page.locator('#gearSection [data-tool="rod"]').click();
-  await expect(page.locator('#quickSlots [data-quick-slot="1"] .quick-art')).toHaveAttribute('data-item', 'rod');
+  await expect(page.locator('[data-quick-slot="4"]')).toHaveAttribute('aria-pressed', 'true');
   for (const p of patches!) expect(await page.evaluate((q) => window.deckoTest.groundAt(q), p)).toBe('path');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe('{"unchanged":true}');
   expect(errors).toEqual([]);

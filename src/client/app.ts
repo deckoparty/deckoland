@@ -264,15 +264,16 @@ export class Game {
     const { ground, plots, pocket, messages, map, ...other } = loadObject(soloKey(id));
     const loaded = groundSchema.safeParse(ground);
     const savedPocket = pocketSchema.safeParse(pocket);
+    const recipe = identity ? newMapRecipe(gridPreview ? 2 : 1) : mapRecipeSchema.safeParse(map).data;
     this.state = {
       ...defaultProfile(),
       ...other,
       ...this.view,
       ...identity,
-      map: identity ? newMapRecipe(gridPreview ? 2 : 1) : mapRecipeSchema.safeParse(map).data,
+      map: recipe,
       fishing: null,
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
-      pocket: savedPocket.success ? savedPocket.data : starterPocket(),
+      pocket: savedPocket.success ? savedPocket.data : starterPocket(recipe?.version === 2),
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
     };
     this.soloId = id;
@@ -600,6 +601,7 @@ export class Game {
     if (this.tool === 'rod') return null;
     const { gridObjects, landAction } = this.layout.garden;
     if (this.tool !== 'hand') return landAction(ground, this.tool, this.aimCell(), now);
+    if (this.gearMode && this.near() === 'pot' && this.distanceTo(this.places.pot!) < 26) return null;
     const ahead = this.aimCell();
     let best: LandAction | null = null;
     let distance = 51;

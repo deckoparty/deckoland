@@ -177,7 +177,11 @@ export class PropsPainter {
   housePreview(canvas: HTMLCanvasElement, slot: number, roof: string, decor: string): void {
     this.houseArt?.(canvas, slot, roof);
     const g = canvas.getContext('2d');
-    if (g && (decor === 'planter' || decor === 'lamp')) this.stamp(g, decor, canvas.width * 0.75, canvas.height * 0.82);
+    if (g && (decor === 'planter' || decor === 'lamp')) {
+      const planter = decor === 'planter' && this.gridArt?.('planter');
+      if (planter) g.drawImage(planter, 82, 120, 92, 96, canvas.width * 0.7 - 16, canvas.height * 0.82 - 32, 32, 34);
+      else this.stamp(g, decor, canvas.width * 0.75, canvas.height * 0.82);
+    }
   }
 
   setAvatarArt(art: ActorArt): void {

@@ -96,7 +96,7 @@ export interface ActionInput {
   name?: unknown;
 }
 
-export function createProfile(hash: string, slot: number, name: string): Profile {
+export function createProfile(hash: string, slot: number, name: string, purchaseOnly = false): Profile {
   return {
     hash,
     slot,
@@ -112,7 +112,7 @@ export function createProfile(hash: string, slot: number, name: string): Profile
     harvest: 0,
     fruit: 0,
     fish: 0,
-    pocket: starterPocket(),
+    pocket: starterPocket(purchaseOnly),
     fishing: null,
     focusStarted: 0,
     busyUntil: 0,

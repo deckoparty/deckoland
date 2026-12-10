@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { A_STAMPS, paintAProp } from './a-furniture';
 import { paintATree } from './a-trees';
 
 // Painted-looking vector stamps: all art is drawn on a supersampled alpha canvas and keyed to a grid foot point.
@@ -319,11 +320,14 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();
   }
-  const post = textures.createCanvas('a-grid-mailbox', W * 2, W * 2)!;
-  const art = post.getContext();
-  art.scale(2, 2);
-  curbMailbox(art);
-  post.refresh();
+  for (const name of A_STAMPS) {
+    const tile = textures.createCanvas(`a-grid-${name}`, W * 2, W * 2)!;
+    const g = tile.getContext();
+    g.scale(2, 2);
+    if (name === 'mailbox') curbMailbox(g);
+    else paintAProp(g, name);
+    tile.refresh();
+  }
 }
 
 export function buildATreeArt(textures: Phaser.Textures.TextureManager): void {

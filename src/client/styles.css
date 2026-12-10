@@ -1419,31 +1419,37 @@ input[type="checkbox"] {
   }
 }
 
-/* A island gear tray: four interchangeable positions, one bag outside the slots. */
-[data-gear-slots] #toolBar {
+/* A-island: the quick strip is the first five inventory squares. */
+[data-gear-slots] .tool-control {
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 10px;
-  padding: 6px;
-  border-radius: 19px;
+  gap: 6px 12px;
 }
-.quick-slots {
+[data-gear-slots] #equipped {
+  grid-column: 1;
+  justify-self: center;
+}
+[data-gear-slots] #toolBar {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 5px;
+  border-radius: 16px;
+}
+.quick-slots:not([hidden]) {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
-[data-gear-slots] #toolBar .quick-item,
-[data-gear-slots] #bagButton {
-  width: 46px;
-  height: 46px;
-  border-radius: 11px;
+[data-gear-slots] #toolBar .quick-item {
+  width: 44px;
+  height: 44px;
   border: 1px solid #e0cba3;
+  border-radius: 10px;
   background: #f8edcf;
-  box-shadow: inset 0 1px 2px #947b4338;
 }
 [data-gear-slots] #toolBar .quick-item[data-empty] {
-  background: #eadcb7;
-}
-[data-gear-slots] #toolBar .quick-item[data-unavailable] .quick-art {
-  opacity: 0.48;
+  background: #e8d9b5;
+  box-shadow: inset 0 1px 2px #947b4338;
 }
 [data-gear-slots] #toolBar .quick-item[aria-pressed="true"] {
   border-color: #ae8b45;
@@ -1451,113 +1457,139 @@ input[type="checkbox"] {
   transform: translateY(-2px);
   box-shadow: 0 2px #b89a61;
 }
-[data-gear-slots] #bagButton {
-  box-shadow: none;
-  background: #f1e3be;
+#islandBagButton:not([hidden]) {
+  grid-column: 2;
+  grid-row: 2;
+  width: 45px;
+  height: 45px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff9e9;
+  border-radius: 50%;
+  background: #f3e5bf;
+  box-shadow: 0 3px #cdb47c;
+  color: #695336;
+  pointer-events: auto;
+}
+#islandBagButton svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#islandBagButton kbd {
+  position: absolute;
+  bottom: 3px;
+  right: 5px;
+  font-size: 9px;
 }
 .quick-art {
   display: grid;
   place-items: center;
-  width: 34px;
+  width: 36px;
   height: 34px;
-  color: #836f4c;
-  font-size: 19px;
+  pointer-events: none;
 }
+.quick-art svg,
 #toolBar .quick-art svg {
-  width: 34px;
-  height: 34px;
+  width: 31px;
+  height: 31px;
   stroke: none;
 }
 .quick-art canvas {
-  width: 34px;
-  height: 25px;
+  width: 41px;
+  height: 27px;
 }
 [data-gear-slots] #toolBar kbd {
-  right: 2px;
+  right: 3px;
   bottom: 2px;
   color: #785c37;
 }
-[data-gear-slots] .bag-inventory {
+.inventory-grid:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   padding: 8px;
-  background: var(--paper-2);
-  border-radius: 16px;
+  background: #f1e4c7;
+  border-radius: 15px;
+  user-select: none;
 }
-[data-gear-slots] .bag-inventory .bag-items,
-[data-gear-slots] #gearSection,
-[data-gear-slots] #bagSlots {
-  display: contents;
-}
-[data-gear-slots] .bag-inventory button[hidden],
-[data-gear-slots] #toolBar kbd[hidden],
-.bag-slot-actions [hidden] {
-  display: none;
-}
-#bagSlots button {
+.inventory-grid button {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: 61px;
-  border-radius: 11px;
-  border: 1px solid #cfb98f;
-  background: #fcf0d2;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 1px solid #dbc8a4;
+  background: #fcf2d9;
+  touch-action: none;
 }
-#bagSlots button[data-empty] {
-  background: #e9dcbe;
-  box-shadow: inset 0 1px 3px #7d612020;
+.inventory-grid button[data-quick-row] {
+  border-color: #bda778;
+  background: #f7e9bf;
+  margin-bottom: 3px;
 }
-#bagSlots button[aria-pressed="true"] {
-  background: #fae8b2;
+.inventory-grid button[data-empty] {
+  background: #eaddc0;
+  box-shadow: inset 0 1px 3px #7d612018;
+}
+.inventory-grid button[data-quick-row][data-empty] {
+  background: #e5d4a9;
+}
+.inventory-grid button:is([aria-pressed="true"], [data-drop]) {
+  background: #fae8af;
   outline: 2px solid #ac8246;
   outline-offset: -2px;
 }
-#bagSlots .quick-art svg {
-  width: 34px;
-  height: 34px;
+.inventory-grid button[data-dragging] :is(.quick-art, .item-count) {
+  opacity: 0.22;
 }
-#bagSlots button[data-unavailable] .quick-art {
-  opacity: 0.48;
+.item-count {
+  pointer-events: none;
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  color: #614a32;
+  font-size: 11px;
+  font-weight: 750;
 }
-.bag-slot-actions:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-top: 5px;
+.inventory-grid .quick-art :is(svg, canvas),
+.inventory-ghost .quick-art :is(svg, canvas) {
+  transform: scale(1.15);
 }
-.bag-slot-actions button {
-  min-height: 44px;
-  padding-inline: 11px;
-  border: 1px solid #d9c49b;
-  border-radius: 9px;
-  color: var(--ink);
-  background: #fcf1d8;
-  font-weight: 680;
+.inventory-ghost {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translate(-50%, -59%);
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 49px;
+  border-radius: 12px;
+  background: #fff2c9;
+  box-shadow: 0 5px 12px #67492d40;
 }
-.bag-slot-actions button:disabled {
-  opacity: 0.5;
-}
-#bagGearHint {
-  margin: 0 3px;
-  font-size: 12px;
+.inventory-hint {
+  margin: 8px 0 0;
+  min-height: 17px;
   color: var(--ink-soft);
+  font-size: 12px;
 }
-.gear-items [data-gear-art],
 .shop-tool-art {
   display: grid;
   place-items: center;
   width: 47px;
   height: 40px;
 }
-.gear-items [data-gear-art] svg,
 .shop-tool-art svg {
   width: 39px;
   height: 39px;
-}
-.gear-items button:disabled {
-  opacity: 0.6;
 }
 [data-gear-slots] .shop-items {
   gap: 9px;
@@ -1583,13 +1615,14 @@ input[type="checkbox"] {
   [data-gear-slots] .world-readout b {
     font-size: 13px;
   }
-  [data-gear-slots] #toolBar {
-    gap: 7px;
-    padding: 5px;
+  [data-gear-slots] .tool-control {
+    column-gap: 9px;
   }
-  [data-gear-slots] #toolBar .quick-item,
-  [data-gear-slots] #bagButton {
-    width: 44px;
-    height: 44px;
+  [data-gear-slots] #toolBar {
+    padding: 4px;
+  }
+  [data-gear-slots] #toolBar .quick-item {
+    width: clamp(38px, 11.28vw, 44px);
+    height: clamp(38px, 11.28vw, 44px);
   }
 }

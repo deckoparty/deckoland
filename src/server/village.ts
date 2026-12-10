@@ -256,7 +256,7 @@ export class VillageSpace extends DurableObject {
       if (!space.profiles.length) space.title = cleanText(input.title, WORLD_TITLE_MAX_LENGTH) ?? `${name}의 마을`;
       // Explicit creation of an empty space is the only time its geography can change.
       if (!space.profiles.length && input.create === true) space.map ??= newMapRecipe();
-      profile = createProfile(generated, space.profiles.length, name);
+      profile = createProfile(generated, space.profiles.length, name, space.map?.version === 2);
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
