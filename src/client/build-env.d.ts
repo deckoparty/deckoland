@@ -43,6 +43,7 @@ interface DeckoTestSnapshot {
 }
 
 interface DeckoTestHandle {
+  bounds: Readonly<import('../shared/map').Rect>;
   places: Record<string, { x: number; y: number; label?: string }>;
   clear(x: number, y: number): boolean;
   go(goal: { x: number; y: number }, action?: (() => void) | null): boolean;

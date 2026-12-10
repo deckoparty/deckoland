@@ -1,6 +1,7 @@
 // Entry point: wires the game state, HUD, overlay painter, weather and the Phaser scene together.
 import Phaser from 'phaser';
-import { cellAt, groundKind, objectAt } from '../shared/gardening';
+import { cellAt } from '../shared/gardening';
+import { villageMap } from '../shared/village';
 import { Game } from './app';
 import { PropsPainter } from './render/props';
 import { type Client, VillageScene } from './render/scene';
@@ -45,6 +46,7 @@ new Phaser.Game({
 // `?test` exposes a read-only-ish handle for automated checks; nothing in the game uses it.
 if (new URLSearchParams(location.search).has('test')) {
   (globalThis as unknown as Window).deckoTest = {
+    bounds: { ...villageMap.bounds },
     places: game.places,
     clear: (x, y) => game.isClear(x, y),
     go: (goal, action) => game.go(goal, action),
@@ -77,7 +79,7 @@ if (new URLSearchParams(location.search).has('test')) {
     imageSizes: () => scene?.imageSizes() ?? {},
     renderer: () => scene?.rendererName() ?? 'none',
     avatar: () => scene?.inspectPlayer() ?? null,
-    groundAt: (point) => groundKind(game.state.ground, cellAt(point), game.worldNow()),
-    objectAt: (point) => objectAt(game.state.ground, cellAt(point))?.kind ?? null,
+    groundAt: (point) => game.layout.garden.groundKind(game.state.ground, cellAt(point), game.worldNow()),
+    objectAt: (point) => game.layout.garden.objectAt(game.state.ground, cellAt(point))?.kind ?? null,
   };
 }

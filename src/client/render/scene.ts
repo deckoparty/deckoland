@@ -1,11 +1,9 @@
 // The Phaser scene: tiled terrain, depth-sorted actors, the zoom into the home cutaway,
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
-import { brushesShrub } from '../../shared/scenery';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import type { Input } from '../ui/input';
-import { isWater } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { GardenPainter } from './garden';
@@ -116,7 +114,7 @@ export class VillageScene extends Phaser.Scene {
     this.client.painter.setAvatarArt(this.art);
     this.buildStamps();
 
-    this.landscape = new Landscape(this);
+    this.landscape = new Landscape(this, this.app.layout.terrain);
     this.client.painter.setLandscape((canvas) => this.landscape.preview(canvas));
     this.garden = new GardenPainter(this);
     this.bindAvatarTouch();
@@ -224,7 +222,7 @@ export class VillageScene extends Phaser.Scene {
     const spot = Object.keys(game.places)
       .filter((k) => k !== 'pot' || (game.state.bought && !game.state.potted))
       .find((k) => Math.hypot(game.places[k]!.x - g.x, game.places[k]!.y - g.y) < 26);
-    if (!spot && isWater(g.x, g.y)) {
+    if (!spot && game.layout.walking.isWater(g.x, g.y)) {
       game.notice('물 위로는 걸을 수 없어.');
       return;
     }
@@ -485,7 +483,7 @@ export class VillageScene extends Phaser.Scene {
       game.vy += ((length ? (dy / length) * SPEED * throttle : 0) - game.vy) * ease;
     }
     if (!length && Math.hypot(game.vx, game.vy) < 9) game.vx = game.vy = 0;
-    const brush = brushesShrub(game.p.x, game.p.y) ? 0.86 : 1;
+    const brush = game.layout.walking.brushesShrub(game.p.x, game.p.y) ? 0.86 : 1;
     this.move(game.vx * dt * brush, game.vy * dt * brush);
     // Another player may have placed a solid object after the route was planned.
     this.idleStall =
@@ -531,6 +529,12 @@ export class VillageScene extends Phaser.Scene {
   override update(ms: number): void {
     if (document.hidden) return;
     const game = this.app;
+    if (this.landscape.terrain !== game.layout.terrain) {
+      this.landscape.destroy();
+      this.landscape = new Landscape(this, game.layout.terrain);
+      this.snapView = true;
+      this.hover = null;
+    }
     const input = this.client.input;
     if (game.modal || game.arriving) {
       input.keys.clear();

@@ -6,19 +6,12 @@ import {
   CELL_W,
   cellAt,
   cellCenter,
-  editableCell,
   FRUIT_GROW_MS,
-  fruitReady,
+  type Garden,
   type GroundState,
-  gridObjects,
-  groundKind,
-  hitObject,
-  landAction,
-  objectAt,
   TREE_GROW_MS,
   treeMature,
   treeObject,
-  WEEDS,
 } from '../../shared/gardening';
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
@@ -30,6 +23,7 @@ export class GardenPainter {
   private readonly cursor: Phaser.GameObjects.Graphics;
   private plants: Phaser.GameObjects.Image[] = [];
   private previous: GroundState | null = null;
+  private garden: Garden | null = null;
   private nextAt = Infinity;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -41,7 +35,10 @@ export class GardenPainter {
   paint(game: Game, hover: Point | null): void {
     const { ground } = game.state;
     const now = game.worldNow();
-    if (ground !== this.previous || now >= this.nextAt) this.refreshGround(ground, now);
+    const garden = game.layout.garden;
+    if (garden !== this.garden || ground !== this.previous || now >= this.nextAt)
+      this.refreshGround(garden, ground, now);
+    const { editableCell, hitObject, landAction, objectAt } = garden;
     this.cursor.clear();
     if (
       !game.indoors &&
@@ -69,7 +66,9 @@ export class GardenPainter {
     }
   }
 
-  private refreshGround(state: GroundState, now: number): void {
+  private refreshGround(garden: Garden, state: GroundState, now: number): void {
+    const { editableCell, fruitReady, gridObjects, groundKind, objectAt, WEEDS } = garden;
+    this.garden = garden;
     this.previous = state;
     this.nextAt = Infinity;
     this.ground.clear();
@@ -82,7 +81,7 @@ export class GardenPainter {
         if (!editableCell(id)) continue;
         const kind = groundKind(state, id, now);
         const { x, y } = cellCenter(id);
-        if (kind === 'path') this.drawPath(state, id, x, y, now, tone === 1);
+        if (kind === 'path') this.drawPath(garden, state, id, x, y, now, tone === 1);
         else if (!tone && (kind === 'soil' || kind === 'seed' || kind === 'ready')) this.drawBed(x, y, id);
         if (tone && !objectAt(state, id) && (kind === 'seed' || kind === 'ready' || kind === 'weed')) {
           const sprite = kind === 'ready' ? 'ripe' : kind;
@@ -113,9 +112,17 @@ export class GardenPainter {
     }
   }
 
-  private drawPath(state: GroundState, index: number, x: number, y: number, now: number, inset: boolean): void {
+  private drawPath(
+    garden: Garden,
+    state: GroundState,
+    index: number,
+    x: number,
+    y: number,
+    now: number,
+    inset: boolean,
+  ): void {
     const g = this.ground;
-    const [n, e, s, w] = adjoining(index).map((id) => id >= 0 && groundKind(state, id, now) === 'path');
+    const [n, e, s, w] = adjoining(index).map((id) => id >= 0 && garden.groundKind(state, id, now) === 'path');
     const dx = inset ? 18 : 20;
     const dy = inset ? 13 : 15;
     g.fillStyle(inset ? 0xe7c887 : 0xba9b60, inset ? 0.98 : 0.83);

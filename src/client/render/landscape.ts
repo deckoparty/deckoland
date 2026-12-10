@@ -1,9 +1,10 @@
 // A continuous tile floor, with independent water, bridges and buildings. The map's coordinates
 // are the shared collision/save coordinates, not pixels in a background collage.
 import type Phaser from 'phaser';
-import { houseBox, POND, SHORE } from '../../shared/island';
+import { houseBox } from '../../shared/island';
 import type { Rect } from '../../shared/map';
-import { type Shrub, scenery, shrubContact } from '../../shared/scenery';
+import { type Shrub, shrubContact } from '../../shared/scenery';
+import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 
@@ -92,17 +93,21 @@ function meadow(textures: Phaser.Textures.TextureManager): HTMLCanvasElement {
   return texture.canvas;
 }
 
-const riverLeft = Math.floor(Math.min(...villageMap.river.map(({ x }) => x)) - 17);
-const riverRight = Math.ceil(Math.max(...villageMap.river.map(({ x }) => x)) + 17);
-const riverBox = { x: riverLeft, y: villageMap.bounds.y, w: riverRight - riverLeft, h: villageMap.bounds.h };
+function polygonPath(g: CanvasRenderingContext2D, points: readonly Point[], xOffset = 0): void {
+  g.beginPath();
+  for (const [i, { x, y }] of points.entries()) {
+    if (i) g.lineTo(x - xOffset, y);
+    else g.moveTo(x - xOffset, y);
+  }
+  g.closePath();
+}
 
-function lineRiver(g: CanvasRenderingContext2D): void {
-  const vertices = villageMap.river;
+function lineRiver(g: CanvasRenderingContext2D, vertices: readonly Point[], { x: riverLeft, y, h }: Rect): void {
   g.beginPath();
   for (const [i, a] of vertices.entries()) {
     const before = vertices[(i - 1 + vertices.length) % vertices.length]!;
     const after = vertices[(i + 1) % vertices.length]!;
-    const bend = a.y <= riverBox.y || a.y >= riverBox.y + riverBox.h ? 0 : 0.39;
+    const bend = a.y <= y || a.y >= y + h ? 0 : 0.39;
     const x = a.x - riverLeft;
     const enterX = x + (before.x - a.x) * bend;
     const enterY = a.y + (before.y - a.y) * bend;
@@ -113,9 +118,15 @@ function lineRiver(g: CanvasRenderingContext2D): void {
   g.closePath();
 }
 
-function water(g: CanvasRenderingContext2D, w: number, h: number) {
-  g.translate(0, -riverBox.y);
-  lineRiver(g);
+function water(g: CanvasRenderingContext2D, box: Rect, terrain: Terrain) {
+  const { x: riverLeft, y: top, w, h } = box;
+  g.translate(0, -top);
+  if (terrain === legacyTerrain) lineRiver(g, terrain.river, box);
+  else {
+    polygonPath(g, terrain.shore, riverLeft);
+    g.clip();
+    polygonPath(g, terrain.river, riverLeft);
+  }
   g.lineJoin = 'round';
   g.lineWidth = 20;
   g.strokeStyle = '#81906492';
@@ -123,7 +134,7 @@ function water(g: CanvasRenderingContext2D, w: number, h: number) {
   g.lineWidth = 12;
   g.strokeStyle = '#999171';
   g.stroke();
-  const stream = g.createLinearGradient(w * 0.25, riverBox.y, w * 0.62, riverBox.y + h);
+  const stream = g.createLinearGradient(w * 0.25, top, w * 0.62, top + h);
   stream.addColorStop(0, '#78a4a8');
   stream.addColorStop(0.5, '#8bb1ac');
   stream.addColorStop(1, '#76a5a3');
@@ -138,7 +149,7 @@ function water(g: CanvasRenderingContext2D, w: number, h: number) {
   g.lineCap = 'round';
   for (let i = 0; i < 104; i++) {
     const x = random(i * 7 + 2) * w;
-    const y = riverBox.y + random(i * 7 + 3) * h;
+    const y = top + random(i * 7 + 3) * h;
     const length = 7 + random(i * 7 + 4) * 18;
     g.strokeStyle = i % 3 ? '#d0dfd253' : '#546e784c';
     g.beginPath();
@@ -153,7 +164,8 @@ function water(g: CanvasRenderingContext2D, w: number, h: number) {
     [909, 670, 13],
     [944, 817, 16],
   ] as const) {
-    const px = x - riverLeft;
+    const [left, right] = riverEdges(terrain.river, y);
+    const px = (terrain === legacyTerrain ? x : (left + right) / 2) - riverLeft;
     ell(g, px, y + 3, r * 1.45, r * 0.48, '#b6ccc48b');
     poly(g, '#747d79', [
       [px - r, y + 2],
@@ -362,7 +374,7 @@ function foliage(g: CanvasRenderingContext2D, w: number, h: number, tree: boolea
   }
 }
 
-function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasElement): void {
+function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasElement, { shore, pond }: Terrain): void {
   g.translate(-box.x, -box.y);
   g.fillStyle = '#80a6ac';
   g.fillRect(box.x, box.y, box.w, box.h);
@@ -377,12 +389,7 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
     g.lineTo(x + 4 + random(i + 92) * 16, y - 1);
     g.stroke();
   }
-  g.beginPath();
-  for (const [i, point] of SHORE.entries()) {
-    if (i) g.lineTo(point.x, point.y);
-    else g.moveTo(point.x, point.y);
-  }
-  g.closePath();
+  polygonPath(g, shore);
   g.lineJoin = 'round';
   g.lineWidth = 31;
   g.strokeStyle = '#aabcb0';
@@ -401,9 +408,9 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
   g.strokeStyle = '#e2d0a6';
   g.stroke();
   g.restore();
-  ell(g, POND.x, POND.y, POND.rx + 8, POND.ry + 7, '#a3aa82');
-  ell(g, POND.x, POND.y, POND.rx, POND.ry, '#81a8a8');
-  ell(g, POND.x - 8, POND.y - 4, POND.rx - 20, POND.ry - 12, '#8aafb0');
+  ell(g, pond.x, pond.y, pond.rx + 8, pond.ry + 7, '#a3aa82');
+  ell(g, pond.x, pond.y, pond.rx, pond.ry, '#81a8a8');
+  ell(g, pond.x - 8, pond.y - 4, pond.rx - 20, pond.ry - 12, '#8aafb0');
   for (const [dx, dy] of [
     [-67, -16],
     [59, -12],
@@ -411,8 +418,8 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
     [-15, 6],
     [-50, 26],
   ]) {
-    const x = POND.x + dx!;
-    const y = POND.y + dy!;
+    const x = pond.x + dx! * (pond.rx / 130);
+    const y = pond.y + dy! * (pond.ry / 61);
     g.beginPath();
     g.moveTo(x, y);
     g.quadraticCurveTo(x + 8, y - 2, x + 16, y);
@@ -428,10 +435,16 @@ export class Landscape {
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
-  constructor(private readonly scene: Phaser.Scene) {
+  private readonly images: Phaser.GameObjects.Image[] = [];
+  private readonly textureKeys = [MEADOW_TEXTURE, 'turf-tone'];
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    readonly terrain: Terrain,
+  ) {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
-    this.add('island-floor', { x, y, w, h }, GROUND, (g) => islandFloor(g, { x, y, w, h }, this.floor), 1);
+    this.add('island-floor', { x, y, w, h }, GROUND, (g) => islandFloor(g, { x, y, w, h }, this.floor, terrain), 1);
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     const turf = variation.getContext();
     const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -453,20 +466,25 @@ export class Landscape {
       [522, 1104, 510, 202],
       [-509, 1111, 420, 208],
     ] as const) {
-      scene.add
-        .image(x, y, variation.key)
-        .setOrigin(0.5)
-        .setDepth(GROUND + 0.5)
-        .setDisplaySize(w, h);
+      this.images.push(
+        scene.add
+          .image(x, y, variation.key)
+          .setOrigin(0.5)
+          .setDepth(GROUND + 0.5)
+          .setDisplaySize(w, h),
+      );
       this.drawn.push({ key: variation.key, x: x - w / 2, y: y - h / 2, w, h, depth: GROUND + 0.5 });
     }
-    this.add('stream', riverBox, GROUND + 1, water, 1);
+    const riverLeft = Math.floor(Math.min(...terrain.river.map(({ x }) => x))) - 17;
+    const riverRight = Math.ceil(Math.max(...terrain.river.map(({ x }) => x))) + 17;
+    const riverBox = { x: riverLeft, y, w: riverRight - riverLeft, h };
+    this.add('stream', riverBox, GROUND + 1, (g) => water(g, riverBox, terrain), 1);
     const deck = BRIDGE_LANDING;
     this.add('bridge-deck', { ...deck, h: deck.h + 12 }, GROUND + 2, walkway);
     this.add('bridge-north', { x: deck.x, y: deck.y - 15, w: deck.w, h: 29 }, deck.y, railing);
     this.add('bridge-south', { x: deck.x, y: deck.y + deck.h - 1, w: deck.w, h: 29 }, deck.y + deck.h + 10, railing);
 
-    for (const [i, { x: tx, y: ty, r }] of villageMap.roots.entries()) {
+    for (const [i, { x: tx, y: ty, r }] of terrain.roots.entries()) {
       const w = r * 3.6;
       const h = r * 4.3;
       this.add(
@@ -476,7 +494,7 @@ export class Landscape {
         (g, sw, sh) => foliage(g, sw, sh, true, 29 + i * 2),
       );
     }
-    for (const [i, shrub] of scenery.entries()) {
+    for (const [i, shrub] of terrain.shrubs.entries()) {
       const w = Math.round(shrub.rx * 2.32);
       const h = Math.round(shrub.ry * 3.34);
       const anchor = 0.84;
@@ -511,6 +529,11 @@ export class Landscape {
     }
   }
 
+  destroy(): void {
+    for (const image of this.images) image.destroy();
+    for (const key of this.textureKeys) this.scene.textures.remove(key);
+  }
+
   rustle(actors: Point[], dt: number, quiet: boolean): void {
     for (const item of this.shrubs) {
       const contact = actors.find(({ x, y }) => shrubContact(item.prop, x, y) < 1);
@@ -536,6 +559,7 @@ export class Landscape {
     draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
     scale = DENSITY,
   ) {
+    this.textureKeys.push(key);
     const t = this.scene.textures.createCanvas(key, box.w * scale, box.h * scale)!;
     const g = t.getContext();
     g.scale(scale, scale);
@@ -552,7 +576,9 @@ export class Landscape {
   ) {
     this.texture(key, box, draw, scale);
     this.drawn.push({ key, ...box, depth });
-    return this.scene.add.image(box.x, box.y, key).setOrigin(0).setDepth(depth).setDisplaySize(box.w, box.h);
+    const image = this.scene.add.image(box.x, box.y, key).setOrigin(0).setDepth(depth).setDisplaySize(box.w, box.h);
+    this.images.push(image);
+    return image;
   }
 
   /** Same landscape textures as the game, framed as a small map for the first entry screen. */

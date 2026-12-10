@@ -431,9 +431,18 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await expect(visitor.locator('#arrival')).toBeHidden();
     expect(await visitor.evaluate(() => window.deckoTest.get().kind)).toBe('green');
     expect(await visitor.evaluate(() => document.activeElement?.parentElement?.id)).toBe('field');
+    const sharedPond = await host.evaluate(() => window.deckoTest.places.pond);
+    expect(await visitor.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
     const before = await host.evaluate(() => window.deckoTest.get().p.x);
     await holdKey(host, 'd', 330);
     expect(await host.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThan(before + 10);
+    await openMenuItem(host, '#net');
+    await host.click('#leaveSpace');
+    await expect.poll(() => host.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
+    const soloPond = await host.evaluate(() => window.deckoTest.places.pond);
+    expect(soloPond).not.toEqual(sharedPond);
+    await join(host, link.hash.slice(7), '새싹', 'yellow');
+    expect(await host.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
   } finally {
     await first.close();
     await guest.close();
@@ -506,6 +515,59 @@ test('touch: the chat tap target and composer work in a narrow viewport', async 
   } finally {
     await context.close();
   }
+});
+
+test('a new solo island keeps its rendered map and edits after reload', async ({ page }, testInfo) => {
+  await boot(page, '/?test&intro');
+  const originalPond = await page.evaluate(() => window.deckoTest.places.pond);
+  await page.locator('#arrival-name').fill('새봄');
+  await page.getByRole('button', { name: '다음' }).click();
+  await page.click('#arrival-solo');
+  await clearDay(page);
+  const pond = await page.evaluate(() => window.deckoTest.places.pond!);
+  expect(pond).not.toEqual(originalPond);
+  expect(await page.evaluate(({ x, y }) => window.deckoTest.clear(x, y - 50), pond)).toBe(false);
+
+  const patch = await page.evaluate(() =>
+    [528, 572, 616, 660].map((x) => ({ x, y: 486 })).find((p) => window.deckoTest.groundAt(p) === 'grass'),
+  );
+  expect(patch).toBeDefined();
+  await page.keyboard.press('3');
+  await tapWorld(page, patch!.x, patch!.y);
+  await expect.poll(() => page.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
+  await boot(page, '/?test&intro');
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.places.pond)).toEqual(pond);
+  expect(await page.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
+
+  await page.click('#mapButton');
+  const map = page.locator('#fullMap');
+  await expect(map).toBeVisible();
+  const bankPixel = await map.evaluate((canvas: HTMLCanvasElement, pond) => {
+    const bounds = window.deckoTest.bounds;
+    const scale = Math.min((canvas.width - 12) / bounds.w, (canvas.height - 12) / bounds.h);
+    const x = (canvas.width - bounds.w * scale) / 2 + (pond.x - bounds.x) * scale;
+    const y = (canvas.height - bounds.h * scale) / 2 + (pond.y - bounds.y) * scale;
+    // Sample the far half of the pond, away from the map label drawn above the bank.
+    const pixel = canvas.getContext('2d')!.getImageData(Math.round(x), Math.round(y - 105 * scale), 1, 1).data;
+    return {
+      x: (x * canvas.clientWidth) / canvas.width,
+      y: (y * canvas.clientHeight) / canvas.height,
+      pixel: [...pixel],
+    };
+  }, pond);
+  expect(bankPixel.pixel).toEqual([129, 169, 175, 255]);
+  await page.screenshot({ path: testInfo.outputPath('generated-island-map.png'), animations: 'disabled' });
+  await map.click({ position: { x: bankPixel.x, y: bankPixel.y } });
+  await page.waitForFunction(
+    ({ x, y }) => {
+      const { p, route } = window.deckoTest.get();
+      return route === 0 && Math.hypot(p.x - x, p.y - y) < 10;
+    },
+    pond,
+    { timeout: 15_000 },
+  );
+  await page.screenshot({ path: testInfo.outputPath('generated-pond.png') });
 });
 
 test('short viewport: first arrival validation and plaza chat return keyboard focus to the world', async ({ page }) => {

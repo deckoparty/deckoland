@@ -1,5 +1,6 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 import { INVITE_PATTERN } from '../shared/content';
+import { mapRecipeSchema } from '../shared/map-recipe';
 import type { ChatEntry, PasskeyMode, Presence, SelfState } from '../shared/protocol';
 import type { Point } from '../shared/village';
 import { defaultProfile, type Game, type Peer } from './app';
@@ -88,6 +89,7 @@ export function connect(
     game.peers.clear();
     game.roomMessages = [];
     game.activeRoom = '';
+    game.useMap(game.soloState.map);
     game.setSlot(0);
   }
 
@@ -169,8 +171,15 @@ export function connect(
       }
     } else if (type === 'welcome') {
       window.clearTimeout(deadline);
+      const recipe = mapRecipeSchema.optional().safeParse(m.map);
+      if (!recipe.success) {
+        failure = '이 마을의 지도를 열 수 없어. 게임을 새로고침해 줘.';
+        ws.close();
+        return;
+      }
       const oldPos = { ...game.p };
       const oldSlot = game.slot;
+      const oldLayout = game.layout;
       // Solo and online profiles are separate saves; only the display settings carry over.
       if (!game.owner) {
         game.soloState = game.state;
@@ -183,8 +192,11 @@ export function connect(
       }
       game.owner = m.id as string;
       game.activeRoom = room;
+      game.useMap(recipe.data);
       game.setSlot(m.slot as number);
-      if (resuming && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y)) game.p = oldPos;
+      game.world(m.world as never);
+      if (resuming && oldLayout === game.layout && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y))
+        game.p = oldPos;
       game.netStatus = 'online';
       game.retryCount = 0;
       game.actionPending.clear();
@@ -199,7 +211,6 @@ export function connect(
       game.roomMessages = (m.messages as ChatEntry[] | undefined) ?? [];
       if (!resuming) game.queued = 0;
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
-      game.world(m.world as never);
       game.palette(m.self as SelfState);
       el('netState').textContent = '함께 플레이';
       hooks.drawLog();
@@ -301,7 +312,8 @@ export function leaveSpace(game: Game, hooks: NetHooks): void {
   game.activeRoom = '';
   game.netStatus = 'solo';
   el('netState').textContent = '혼자 플레이';
-  game.setSlot(0);
+  game.startSolo();
+  game.save();
   hooks.drawLog();
   hooks.closePanel();
   hooks.entered?.();

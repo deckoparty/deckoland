@@ -1,0 +1,95 @@
+import { onIsland, POND, SHORE } from './island';
+import type { Circle, Place, Point } from './map';
+import { type MapRecipe, seededRandom } from './map-recipe';
+import { type Shrub, scenery } from './scenery';
+import { villageMap } from './village';
+
+export interface Terrain {
+  shore: readonly Point[];
+  pond: Point & { rx: number; ry: number };
+  river: readonly Point[];
+  roots: readonly Circle[];
+  shrubs: readonly Shrub[];
+  places: Readonly<Record<string, Place>>;
+}
+
+export const legacyTerrain: Terrain = {
+  shore: SHORE,
+  pond: POND,
+  river: villageMap.river,
+  roots: villageMap.roots,
+  shrubs: scenery,
+  places: villageMap.places,
+};
+
+/** Left and right water edge at a given height, interpolated between the polygon's vertices. */
+export function riverEdges(river: readonly Point[], y: number): [number, number] {
+  let left = Infinity;
+  let right = -Infinity;
+  for (let i = 0; i < river.length; i++) {
+    const a = river[i]!;
+    const b = river[(i + 1) % river.length]!;
+    if (!((a.y <= y && y < b.y) || (b.y <= y && y < a.y))) continue;
+    const x = a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+  }
+  return Number.isFinite(left) ? [left, right] : [785, 977];
+}
+
+/** V1 varies the island around a reserved village core. Keep this recipe stable for saved cell IDs. */
+export function createTerrain(recipe: MapRecipe): Terrain {
+  const rng = seededRandom(recipe.seed, 'terrain-v1');
+  const between = (min: number, max: number) => Math.round(min + rng() * (max - min));
+  const shore = SHORE.map(({ x, y }) => ({
+    x: Math.max(-1229, Math.min(1650, x + between(-70, 70))),
+    y: Math.max(-478, Math.min(1426, y + between(-75, 75))),
+  }));
+  const shifts = new Map<number, { center: number; width: number }>();
+  for (const { y } of villageMap.river) {
+    // Both banks use the same offset at each height; the bridge and its approaches do not move.
+    if (!shifts.has(y) && (y < 336 || y > 627)) shifts.set(y, { center: between(-85, 85), width: between(-20, 24) });
+  }
+  const river = villageMap.river.map(({ x, y }, i) => {
+    const shift = shifts.get(y);
+    return { x: shift ? x + shift.center + (i < villageMap.river.length / 2 ? -shift.width : shift.width) : x, y };
+  });
+  const pond = { x: between(-535, -260), y: between(-268, -224), rx: between(96, 145), ry: between(49, 70) };
+  const places = {
+    ...villageMap.places,
+    north: { x: between(155, 605), y: between(-320, -245), label: '북쪽 숲' },
+    pond: { x: pond.x, y: pond.y + pond.ry + 25, label: '숲 연못' },
+    south: { x: between(220, 565), y: between(1080, 1205), label: '남쪽 해안' },
+  };
+  const keepClear = [...Object.values(places), ...villageMap.homes.flatMap(({ door, decor }) => [door, decor])];
+  const spaced = (p: Point, others: readonly Point[], gap: number) =>
+    others.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= gap);
+  const dry = (x: number, y: number) => {
+    if (!onIsland(x, y, shore) || Math.hypot((x - pond.x) / pond.rx, (y - pond.y) / pond.ry) < 1) return false;
+    const [left, right] = riverEdges(river, y);
+    return x <= left - 6 || x >= right + 6;
+  };
+  const roots = villageMap.roots.filter(({ x, y }) => x > -950 && x < 1500 && y >= 0 && y <= 920 && dry(x, y));
+  const shrubs = scenery.filter(({ x, y }) => dry(x, y));
+  for (const [x0, x1, y0, y1, count] of [
+    [-750, -120, -363, -95, 6], // Pond-side grove
+    [25, 715, -378, -108, 7], // Northern woods
+    [-1020, -300, 930, 1240, 5], // Orchard edge
+    [-220, 630, 995, 1275, 5], // Southern coast
+    [1120, 1470, 1020, 1190, 3], // Far bank
+  ] as const) {
+    for (let placed = 0, tries = 0; placed < count && tries < count * 24; tries++) {
+      const p = { x: between(x0, x1), y: between(y0, y1) };
+      if (
+        !spaced(p, keepClear, 90) ||
+        !spaced(p, roots, 94) ||
+        !spaced(p, shrubs, 95) ||
+        ![-42, 0, 42].every((dx) => [-36, 0, 36].every((dy) => dry(p.x + dx, p.y + dy)))
+      )
+        continue;
+      if (placed++ % 3 === 2) shrubs.push({ ...p, name: `grove-shrub-${shrubs.length}`, rx: between(30, 43), ry: 16 });
+      else roots.push({ ...p, r: between(22, 30) });
+    }
+  }
+  return { shore, pond, river, roots, shrubs, places };
+}

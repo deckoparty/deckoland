@@ -5,6 +5,7 @@ import { AVATAR_COLOR_PATTERN } from './avatar';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
 import type { Fishing } from './fishing';
 import type { GroundState } from './gardening';
+import type { MapRecipe } from './map-recipe';
 import type { Pocket } from './pocket';
 
 export const moveFields = z.object({ x: z.number(), y: z.number(), sleeping: z.boolean().optional() });
@@ -142,6 +143,7 @@ export type ServerMessage =
       session?: string;
       peers: Presence[];
       messages: ChatEntry[];
+      map?: MapRecipe;
       serverNow?: number;
     } & {
       self: SelfState;

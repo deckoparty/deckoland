@@ -15,11 +15,13 @@ import {
   STARTING_COINS,
 } from '../shared/content';
 import { castLine, type Fishing, reelLine } from '../shared/fishing';
-import { actionSpot, emptyGround, type GroundState, tendGround } from '../shared/gardening';
+import { emptyGround, type GroundState } from '../shared/gardening';
+import { type Layout, loadLayout } from '../shared/layout';
+import type { MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
-import { arrival } from '../shared/walkable';
+import { legacyWalkable, type Walkable } from '../shared/walkable';
 import type { SavedPasskey } from './passkeys';
 
 export interface Receipt {
@@ -54,6 +56,7 @@ export interface Profile {
 }
 
 export interface Space {
+  map?: MapRecipe;
   rev: number;
   plots: number[];
   ground: GroundState;
@@ -229,7 +232,7 @@ export function closeFocus(profile: Profile, now: number, force = false): boolea
 }
 
 /** Puts the player back at their own front door. */
-export function setDoor(user: User): void {
+export function setDoor(user: User, { arrival }: Walkable = legacyWalkable): void {
   const spot = arrival(HOME_SPOTS[user.profile.slot] ?? HOME_SPOTS[0]!);
   user.player.x = spot.x;
   user.player.y = spot.y;
@@ -249,11 +252,12 @@ export function applyAction(
   m: ActionInput,
   now: number,
   occupants: Point[] = [],
+  { walking, garden }: Layout = loadLayout(space.map),
 ): ActionOutcome {
   const { profile } = user;
   const expired = profile.busyUntil > 0 && now >= profile.busyUntil;
   closeFocus(profile, now);
-  if (expired) setDoor(user);
+  if (expired) setDoor(user, walking);
 
   const busy = isBusy(profile, now);
   let ok = false;
@@ -291,7 +295,7 @@ export function applyAction(
         const line =
           x == null || y == null || typeof m.x !== 'number' || typeof m.y !== 'number'
             ? null
-            : castLine({ x, y }, { x: m.x, y: m.y }, now);
+            : castLine({ x, y }, { x: m.x, y: m.y }, now, walking);
         if (!line) {
           message = '물가에서 낚싯대를 던져야 해.';
           break;
@@ -308,7 +312,7 @@ export function applyAction(
         const { x, y } = user.player;
         const line = profile.fishing;
         profile.fishing = null;
-        if (x != null && y != null && line && reelLine({ x, y }, line, now)) {
+        if (x != null && y != null && line && reelLine({ x, y }, line, now, walking)) {
           profile.fish++;
           mark('물고기를 잡았어.');
         } else message = '물고기를 놓쳤어.';
@@ -324,14 +328,14 @@ export function applyAction(
           break;
         }
         if ((m.op === 'plant-tree' || m.op === 'place-bench') && typeof m.index === 'number') {
-          const at = actionSpot(m.index);
+          const at = garden.actionSpot(m.index);
           if (at && occupants.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 29)) {
             message = '다른 덱코가 비켜나면 놓을 수 있어.';
             break;
           }
         }
         const { x, y } = user.player;
-        const text = x == null || y == null ? null : tendGround(space.ground, { x, y }, m.op, m.index, now);
+        const text = x == null || y == null ? null : garden.tendGround(space.ground, { x, y }, m.op, m.index, now);
         if (!text) {
           message = '그 자리는 가꿀 수 없거나, 이미 달라졌어.';
           break;
@@ -373,7 +377,7 @@ export function applyAction(
         break;
       }
       case 'auto-work-start': {
-        const door = arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
+        const door = walking.arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
         if (!inRange(user, door, 24)) {
           message = '내 집 앞에서 들어갈 수 있어.';
           break;
@@ -414,7 +418,7 @@ export function applyAction(
           break;
         }
         closeFocus(profile, now, true);
-        setDoor(user);
+        setDoor(user, walking);
         mark('집중을 마쳤어.', true, true);
         break;
       case 'buy-pot': {

@@ -42,11 +42,11 @@ export function houseFootprint(door: Point): Rect {
   return { x: box.x + 18, y: door.y - 61, w: box.w - 36, h: 49 };
 }
 
-export function onIsland(x: number, y: number): boolean {
+export function onIsland(x: number, y: number, shore = SHORE): boolean {
   let land = false;
-  for (let i = 0, j = SHORE.length - 1; i < SHORE.length; j = i++) {
-    const a = SHORE[i]!;
-    const b = SHORE[j]!;
+  for (let i = 0, j = shore.length - 1; i < shore.length; j = i++) {
+    const a = shore[i]!;
+    const b = shore[j]!;
     if (a.y > y !== b.y > y && x < a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)) land = !land;
   }
   return land;

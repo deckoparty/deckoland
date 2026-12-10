@@ -177,6 +177,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     field.focus();
   };
   buttonEl('arrival-solo').onclick = () => {
+    game.startSolo();
     game.state.kind = selected();
     game.state.color = dye.value;
     finish();

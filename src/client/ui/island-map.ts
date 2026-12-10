@@ -1,4 +1,3 @@
-import { POND, SHORE } from '../../shared/island';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 
@@ -20,6 +19,7 @@ export function mapClick(canvas: HTMLCanvasElement, event: MouseEvent): Point {
 
 export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): void {
   const c = canvas.getContext('2d')!;
+  const { shore, pond: lake, river, places } = game.layout.terrain;
   const { width, height } = canvas;
   const view = fit(width, height);
   const at = (p: Point) => ({ x: view.x + p.x * view.scale, y: view.y + p.y * view.scale });
@@ -36,7 +36,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   };
   c.fillStyle = '#92b4b8';
   c.fillRect(0, 0, width, height);
-  polygon(SHORE, '#b6c594');
+  polygon(shore, '#b6c594');
   if (full) {
     c.strokeStyle = '#e4d7b6';
     c.lineWidth = 3;
@@ -44,12 +44,12 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   }
   c.save();
   c.clip();
-  polygon(villageMap.river, '#81a9af');
+  polygon(river, '#81a9af');
   c.restore();
-  const pond = at(POND);
+  const pond = at(lake);
   c.fillStyle = '#81a9af';
   c.beginPath();
-  c.ellipse(pond.x, pond.y, POND.rx * view.scale, POND.ry * view.scale, 0, 0, Math.PI * 2);
+  c.ellipse(pond.x, pond.y, lake.rx * view.scale, lake.ry * view.scale, 0, 0, Math.PI * 2);
   c.fill();
   const bridge = at({ x: villageMap.bridge.x, y: villageMap.bridge.y + villageMap.bridge.h / 2 });
   c.fillStyle = '#766b53';
@@ -65,7 +65,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     c.textAlign = 'center';
     c.fillStyle = '#394e42';
     for (const name of ['north', 'south', 'pond', 'trail', 'plaza']) {
-      const spot = villageMap.places[name]!;
+      const spot = places[name]!;
       const p = at(spot);
       c.fillText(name === 'trail' ? '과수원' : name === 'plaza' ? '광장' : spot.label, p.x, p.y - 6);
     }

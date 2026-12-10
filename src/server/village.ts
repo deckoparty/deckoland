@@ -18,6 +18,8 @@ import {
   TOKEN_PATTERN,
   TOKEN_REFILL_PER_MS,
 } from '../shared/content';
+import { legacyLayout, loadLayout } from '../shared/layout';
+import { newMapRecipe } from '../shared/map-recipe';
 import {
   type ActionMessage,
   actionSchema,
@@ -26,6 +28,7 @@ import {
   type PasskeyMode,
   passkeyFinish,
   passkeyStart,
+  type ServerMessage,
 } from '../shared/protocol';
 import { villageMap } from '../shared/village';
 import {
@@ -95,6 +98,12 @@ const chatFields = z.object({ text: z.string() });
 
 export class VillageSpace extends DurableObject {
   private readonly store: VillageStore;
+  private layout = legacyLayout;
+
+  private layoutFor(space: Space) {
+    this.layout = loadLayout(space.map, this.layout);
+    return this.layout;
+  }
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -140,10 +149,10 @@ export class VillageSpace extends DurableObject {
   }
 
   /** Ends a finished focus session for this user. Returns true when it just completed. */
-  private syncFinish(user: Connected, time: number): boolean {
+  private syncFinish(user: Connected, space: Space, time: number): boolean {
     if (user.profile.busyUntil && time >= user.profile.busyUntil) {
       closeFocus(user.profile, time);
-      setDoor(user);
+      setDoor(user, this.layoutFor(space).walking);
       user.ws.serializeAttachment(user.attachment);
       return true;
     }
@@ -230,6 +239,8 @@ export class VillageSpace extends DurableObject {
     }
     const first = !profile;
     if (!profile) {
+      // Explicit creation of an empty space is the only time its geography can change.
+      if (!space.profiles.length && input.create === true) space.map ??= newMapRecipe();
       profile = createProfile(generated, space.profiles.length, name);
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
@@ -273,7 +284,7 @@ export class VillageSpace extends DurableObject {
     delete attachment.joinBy;
     delete attachment.passkey;
     const user: Connected = { ws, profile, player: attachment.player, attachment };
-    if (!isBusy(profile, time)) setDoor(user);
+    if (!isBusy(profile, time)) setDoor(user, this.layoutFor(space).walking);
     ws.serializeAttachment(attachment);
 
     this.send(ws, {
@@ -284,9 +295,10 @@ export class VillageSpace extends DurableObject {
       ...(session ? { session } : {}),
       peers: active.map((x) => presence(x, time)),
       messages: space.messages,
+      map: space.map,
       self: selfState(profile, time),
       world: worldState(space, time),
-    });
+    } satisfies ServerMessage);
     this.share({ type: 'presence', ...presence(user, time) }, ws);
     if (changed) this.broadcastWorld(space, time, ws);
     this.ctx.waitUntil(this.schedule());
@@ -382,7 +394,7 @@ export class VillageSpace extends DurableObject {
 
   private handleMessageSync(ws: WebSocket, user: Connected, space: Space): void {
     const time = now();
-    const completed = this.syncFinish(user, time);
+    const completed = this.syncFinish(user, space, time);
     if (completed) space.rev++;
     if (completed || closeFocus(user.profile, time)) this.store.write(space);
     this.send(ws, { type: 'state', self: selfState(user.profile, time, user.player), world: worldState(space, time) });
@@ -407,7 +419,14 @@ export class VillageSpace extends DurableObject {
             return isIndoors(other, time) || x == null || y == null ? [] : [{ x, y }];
           })
         : [];
-    const { result, refreshPresence, publicChanged, effect } = applyAction(user, space, input, time, occupants);
+    const { result, refreshPresence, publicChanged, effect } = applyAction(
+      user,
+      space,
+      input,
+      time,
+      occupants,
+      this.layoutFor(space),
+    );
     this.store.write(space);
     if (refreshPresence) ws.serializeAttachment(user.attachment);
     this.send(ws, { type: 'result', ...result, self: selfState(profile, time, player) });
@@ -563,7 +582,7 @@ export class VillageSpace extends DurableObject {
         if (user) {
           user.attachment = user.ws.deserializeAttachment();
           user.player = user.attachment.player ?? user.player;
-          setDoor(user);
+          setDoor(user, this.layoutFor(space).walking);
           user.ws.serializeAttachment(user.attachment);
         }
       }

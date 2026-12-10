@@ -7,7 +7,9 @@ import { connect as netConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cellAt, type GroundState, groundKind } from '../../src/shared/gardening';
+import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
+import { loadLayout } from '../../src/shared/layout';
+import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const tmp = await mkdtemp(path.join(tmpdir(), 'decko-wrangler-'));
@@ -99,6 +101,7 @@ interface Welcome extends Inbox {
   slot: number;
   id: string;
   token: string;
+  map?: MapRecipe;
   peers: { id: string; busy: boolean; x?: number; y?: number; hash?: string; token?: string; autoWorking?: boolean }[];
   self: {
     name: string;
@@ -185,6 +188,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const a = connect(code, '덱코', null, undefined, true);
   const A: Welcome = await a.get('welcome');
   expect(A.slot).toBe(0);
+  const recipe = mapRecipeSchema.parse(A.map);
+  const { terrain, garden: layout, walking } = loadLayout(recipe);
 
   // Room codes are case-insensitive; the second player gets the next house and sees the first.
   const b = connect(code.toUpperCase(), '민트', null, 'green');
@@ -192,6 +197,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(B.slot).toBe(1);
   expect(B.self.kind).toBe('green');
   expect(B.peers[0]?.id).toBe(A.id);
+  expect(B.map).toEqual(recipe);
   expect((await a.action('empty-name', 'rename', { name: ' ' })).ok).toBe(false);
   expect((await a.action('rename', 'rename', { name: ' 덱코잎 ' })).self.name).toBe('덱코잎');
   expect(
@@ -203,6 +209,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const O: Welcome = await outside.get('welcome');
   expect(O.slot).toBe(0);
   expect(O.peers).toEqual([]);
+  const outsideRecipe = mapRecipeSchema.parse(O.map);
+  expect(outsideRecipe).not.toEqual(recipe);
 
   // Two players plant the same plot at once: exactly one wins and both converge on one revision.
   a.move(481, 603);
@@ -227,31 +235,38 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect((await b.get<{ action: string; index: number }>('effect', (m) => m.action === 'plant')).index).toBe(3);
 
   // Free landscaping uses the same room authority, and races cannot undo edits.
-  const trail = cellAt({ x: 528, y: 486 });
+  const trail = [528, 572, 616, 660]
+    .map((x) => cellAt({ x, y: 486 }))
+    .find((i) => layout.landAction(A.world.ground, 'path', i, Date.now())?.op === 'lay')!;
+  expect(trail).toBeDefined();
   expect((await b.action('too-far', 'tend', { op: 'lay', index: trail })).ok).toBe(false);
-  a.move(510, 471);
-  b.move(551, 485);
+  const pavingSpot = cellCenter(trail);
+  a.move(pavingSpot.x - 10, pavingSpot.y);
+  b.move(pavingSpot.x + 10, pavingSpot.y);
   const paving = await Promise.all([
     a.action('lay-a', 'tend', { op: 'lay', index: trail }),
     b.action('lay-b', 'tend', { op: 'lay', index: trail }),
   ]);
   expect(paving.filter((r) => r.ok)).toHaveLength(1);
-  const kindAtTrail = (w: GroundState) => groundKind(w, trail, Date.now());
+  const kindAtTrail = (w: GroundState) => layout.groundKind(w, trail, Date.now());
   for (const c of [a, b]) {
     c.send({ type: 'sync' });
     const s = await c.get<{ world: { ground: GroundState } }>('state', (m) => kindAtTrail(m.world.ground) === 'path');
     expect(kindAtTrail(s.world.ground)).toBe('path');
   }
-  const tree = cellAt({ x: 484, y: 90 });
-  b.move(484, 124);
+  const tree = layout.WILD_TREES.keys().next().value!;
+  const treeSpot = cellCenter(tree);
+  b.move(treeSpot.x, treeSpot.y + 16);
   expect((await b.action('pick-tree', 'tend', { op: 'fruit', index: tree })).ok).toBe(true);
   expect((await b.action('same-tree', 'tend', { op: 'fruit', index: tree })).ok).toBe(false);
-  expect(kindAtTrail(O.world.ground)).toBe('grass');
+  expect(O.world.ground.cells[trail]).toBeUndefined();
 
-  // Shared fishing pays only the angler, and consumes the cast even if the client repeats the request.
-  a.move(510, 1290);
-  const water = { x: 510, y: 1350 };
-  const cast = await a.action('cast-south', 'cast', water);
+  // Cast into the generated pond, not the original island's water.
+  const bank = terrain.places.pond!;
+  a.move(bank.x, bank.y);
+  expect((await a.action('cast-dry', 'cast', { x: bank.x, y: bank.y })).ok).toBe(false);
+  const water = { x: terrain.pond.x, y: terrain.pond.y + terrain.pond.ry - 12 };
+  const cast = await a.action('cast-pond', 'cast', water);
   expect(cast.ok).toBe(true);
   await wait(Math.max(0, cast.self.fishing!.biteAt - Date.now() + 45));
   expect((await a.action('reel-south', 'reel')).self.fish).toBe(1);
@@ -261,8 +276,20 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect((await b.get<{ self: Welcome['self'] }>('state')).self.fish).toBe(0);
 
   // A bench costs only the placer an item, including on newly opened northern ground.
-  a.move(411, -316);
-  const benchCell = cellAt({ x: 440, y: -306 });
+  const north = terrain.places.north!;
+  const benchCell = [-44, 44, -88, 88]
+    .flatMap((dx) => [-36, 0, 36].map((dy) => cellAt({ x: north.x + dx, y: north.y + dy })))
+    .find((i) => {
+      const p = cellCenter(i);
+      return (
+        walking.clear(north.x, north.y) &&
+        Math.hypot(p.x - north.x, p.y - north.y) >= 29 &&
+        Math.hypot(p.x - north.x, p.y - north.y) <= 70 &&
+        layout.landAction(A.world.ground, 'bench', i, Date.now())?.op === 'place-bench'
+      );
+    })!;
+  expect(benchCell).toBeDefined();
+  a.move(north.x, north.y);
   const placedBench = await a.action('place-in-north', 'tend', { op: 'place-bench', index: benchCell });
   expect(placedBench.ok).toBe(true);
   expect(placedBench.self.pocket.benches).toBe(A.self.pocket.benches - 1);
@@ -328,6 +355,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const R: Welcome = await again.get('welcome');
   expect(R.slot).toBe(A.slot);
   expect(R.token).toBe(A.token);
+  expect(R.map).toEqual(recipe);
   expect(R.self.name).toBe('덱코잎'); // The old local token rejoins without restoring the old display name.
   expect(R.self.kind).toBe('blue');
   expect(R.self.color).toBe('#ab4059');
