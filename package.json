@@ -10,6 +10,7 @@
     "test": "bun test",
     "test:unit": "bun test tests/unit",
     "test:e2e": "bunx playwright test",
+    "test:e2e:smoke": "bunx playwright test --grep @smoke",
     "deploy": "bun run build && bunx wrangler deploy"
   },
   "dependencies": {
