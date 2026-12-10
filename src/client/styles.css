@@ -564,6 +564,11 @@ button {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.decko-swatches label,
+.decko-swatches input,
+.decko-colors summary {
+  -webkit-tap-highlight-color: transparent;
+}
 .decko-swatches label {
   position: relative;
   display: grid;
