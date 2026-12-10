@@ -455,9 +455,10 @@ test('shape changes preserve the dye, and dragging a Decko squishes its body wit
   await boot(page, '/?test');
   await clearDay(page);
   await openMenuItem(page, '#wardrobe');
-  await page.locator('#avatarColor').fill('#a64caf');
+  await page.locator('#avatarColor summary').click();
+  await page.locator('#avatarColor-custom').fill('#a64caf');
   await page.selectOption('#kind', 'green');
-  await expect(page.locator('#avatarColor')).toHaveValue('#a64caf');
+  await expect(page.locator('#avatarColor-custom')).toHaveValue('#a64caf');
   await page.click('#saveStyle');
   await expect
     .poll(() => page.evaluate(() => window.deckoTest.get()))

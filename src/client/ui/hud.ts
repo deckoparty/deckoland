@@ -13,6 +13,7 @@ import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
 import { loadObject, storeObject } from '../world-library';
 import { arrival, inviteCode, inviteLink } from './arrival';
+import { deckoColor } from './decko-color';
 import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
 import { Input } from './input';
 import {
@@ -124,6 +125,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   let passkeyWait = 0;
   let passkeyPending = false;
   const drawer = document.querySelector<HTMLDialogElement>('#drawer')!;
+  const dye = deckoColor(el('avatarColor'), (color) => {
+    if (!game.draft) return;
+    game.draft.color = color;
+    drawStyle();
+  });
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
   const chatInput = inputEl('chatInput');
@@ -633,7 +639,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         decor: game.state.decor,
       };
       for (const k of ['kind', 'accessory', 'roof', 'decor'] as const) selectEl(k).value = game.draft[k];
-      inputEl('avatarColor').value = game.draft.color;
+      dye.reset(game.draft.color);
       drawStyle();
     }
     if (name === 'profile') {
@@ -828,11 +834,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawStyle();
     };
   }
-  inputEl('avatarColor').oninput = () => {
-    if (!game.draft) return;
-    game.draft.color = inputEl('avatarColor').value;
-    drawStyle();
-  };
   buttonEl('saveStyle').onclick = () => {
     if (!game.draft) return;
     if (game.owner) {

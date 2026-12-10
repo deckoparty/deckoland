@@ -535,14 +535,100 @@ button {
   font-weight: 720;
   font-variant-numeric: tabular-nums;
 }
-.dye-row {
+.decko-colors {
+  container-type: inline-size;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.decko-colors legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.decko-colors legend span {
+  margin-inline-start: 8px;
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 500;
+}
+.decko-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+@container (max-width: 283px) {
+  .decko-swatches {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.decko-swatches label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.decko-swatches label:has(input:focus-visible),
+.decko-colors summary:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+.decko-swatches input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+.decko-swatches label span {
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(51 35 23 / 24%);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.decko-swatches label:has(:checked) span {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.decko-swatches label:has(:checked) span::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border: solid #252c22;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+  filter: drop-shadow(0 0 1px #fff8e9);
+}
+.decko-colors details {
+  font-size: 13px;
+  color: var(--forest);
+}
+.decko-colors summary {
+  width: fit-content;
+  min-height: 44px;
+  line-height: 44px;
+  border-radius: 5px;
+  padding-inline: 3px;
+  cursor: pointer;
+}
+.decko-colors label.decko-custom-color {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  margin-block: 2px 8px;
 }
-input[type="color"] {
+.decko-custom-color input[type="color"] {
   width: 62px;
-  min-height: 44px;
   padding: 4px;
   cursor: pointer;
 }

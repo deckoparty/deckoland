@@ -7,6 +7,7 @@ import { connect, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId } from '../world-library';
+import { deckoColor } from './decko-color';
 import { buttonEl, el, inputEl } from './dom';
 
 export function inviteCode(raw: string): string {
@@ -42,7 +43,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   const name = inputEl('arrival-name');
   const title = inputEl('world-name');
   const code = inputEl('arrival-code');
-  const dye = inputEl('arrival-color');
+  const dye = deckoColor(el('arrival-color'), repaint);
   const status = el('arrival-status');
   const crossing = el('crossing');
   const content = ticket.querySelector<HTMLElement>('.arrival-content')!;
@@ -253,7 +254,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     title.value = '';
     name.value = identity?.name ?? '';
     name.setCustomValidity('');
-    dye.value = avatarColor(identity?.color, identity?.kind ?? 'red');
+    dye.reset(avatarColor(identity?.color, identity?.kind ?? 'red'));
     const radios = [...options.querySelectorAll<HTMLInputElement>('input')];
     (radios.find((option) => option.value === identity?.kind) ?? radios[0])!.checked = true;
     repaint();
@@ -301,7 +302,6 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   });
   name.addEventListener('input', () => name.setCustomValidity(''));
   title.addEventListener('input', () => title.setCustomValidity(''));
-  dye.oninput = repaint;
   code.addEventListener('input', () => {
     code.removeAttribute('aria-invalid');
     status.textContent = '';

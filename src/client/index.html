@@ -133,7 +133,7 @@
               <legend>형태</legend>
               <div class="avatar-options" id="arrival-avatars"></div>
             </fieldset>
-            <label class="dye-row" for="arrival-color">색상 <input type="color" id="arrival-color" value="#df6351" /></label>
+            <div id="arrival-color"></div>
             <button class="hudbtn green" id="world-submit">마을 만들기</button>
             <button type="button" class="textbtn" id="arrival-back">← 마을 목록</button>
           </form>
@@ -260,10 +260,6 @@
                 <select id="kind"><option value="red">둥근형</option><option value="yellow">물결형</option><option value="blue">긴형</option><option value="green">납작형</option></select>
               </label>
               <label>
-                색상
-                <input type="color" id="avatarColor" value="#df6351" />
-              </label>
-              <label>
                 소품
                 <select id="accessory"><option value="none">없음</option><option value="leaf">새싹</option><option value="flower">꽃</option><option value="glasses">안경</option></select>
               </label>
@@ -276,6 +272,7 @@
                 <select id="decor"><option value="none">기본</option><option value="lamp">작은 등</option><option value="planter">꽃화분</option></select>
               </label>
             </div>
+            <div id="avatarColor"></div>
             <button class="hudbtn green" id="saveStyle">꾸미기 적용</button>
           </div>
 
