@@ -422,7 +422,10 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   a.send({ type: 'action', id: 'bad', action: 'wave', index: '3' });
   expect((await a.get<{ id: string; ok: boolean }>('result', (m) => m.id === 'bad')).ok).toBe(false);
 
-  await wait(5100);
+  // The retained earnings fund the later flowerpot purchase. Wait for the real minute alarm.
+  await wait(57_000);
+  const payday = await a.get<{ self: Welcome['self'] }>('state', (m) => m.self.coins > work.self.coins);
+  expect(payday.self).toMatchObject({ coins: work.self.coins + 24, autoWorking: true });
   if (!supplied) {
     await stop();
     await start(); // everything below must survive a process restart
@@ -448,7 +451,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
   expect(R.world.ground.objects[mailboxCell]?.kind).toBe('mailbox');
   expect(R.self.pocket.mailboxes).toBe(0);
-  expect(R.self.coins).toBe(work.self.coins);
+  expect(R.self.coins).toBe(payday.self.coins);
   expect(R.self.autoWorking).toBeUndefined();
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');
