@@ -337,7 +337,7 @@ export function applyAction(
           break;
         }
         profile.fishing = line;
-        mark('입질을 기다려.');
+        mark('');
         break;
       }
       case 'reel': {

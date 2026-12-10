@@ -1027,7 +1027,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
               ? '낚싯줄 거두기'
               : phase === 'cast'
                 ? '찌 던지는 중'
-                : '입질 기다리는 중'
+                : '찌가 잠기길 기다리기'
           : game.fishTarget()
             ? '낚싯대 던지기'
             : '';

@@ -828,7 +828,6 @@ export class Game {
     this.vx = this.vy = 0;
     if (this.netStatus !== 'solo') return void this.locationAction('cast', { ...spot });
     this.state.fishing = castLine(this.p, spot, this.worldNow(), walking);
-    this.notice('찌가 푹 잠길 때 낚아채 봐.');
   }
 
   reel(): void {
