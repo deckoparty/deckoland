@@ -39,6 +39,7 @@ export async function buildClient({
     define: {
       __BUILD_TARGET__: JSON.stringify(target),
       __GRID_PREVIEW__: JSON.stringify(gridPreview && target === 'solo'),
+      __UPGRADE_SAVED_ISLANDS__: JSON.stringify(process.env.DECKO_KEEP_LEGACY_CLIENT !== '1'),
     },
     loader: { '.webp': 'file', '.json': 'json' },
     naming: { asset: 'assets/[name]-[hash].[ext]', chunk: '[name]-[hash].[ext]', entry: '[name].[ext]' },

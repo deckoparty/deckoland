@@ -44,7 +44,7 @@ async function pump(stream: ReadableStream<Uint8Array> | number | undefined, int
 const code = randomUUID().replaceAll('-', '');
 const otherCode = randomUUID().replaceAll('-', '');
 
-async function start(): Promise<void> {
+async function start(legacy = true): Promise<void> {
   if (supplied || worker?.exitCode === null) return;
   log.length = 0;
   worker = Bun.spawn(
@@ -59,6 +59,7 @@ async function start(): Promise<void> {
       staticFixture,
       '--ip',
       '127.0.0.1',
+      ...(legacy ? ['--var', 'KEEP_LEGACY_ISLANDS:1'] : []),
       '--port',
       String(port),
       '--inspector-port',
@@ -640,3 +641,52 @@ test('house mail is private, idempotent, and survives an offline recipient and r
   expect(reread.letters[0]?.unread).toBe(false);
   // Wrangler restarts and the postbox wait alone can exceed Bun's 5s default on CI runners.
 }, 60_000);
+
+test.skipIf(!!supplied)(
+  'same-storage rollout upgrades old rooms and preserves saved furniture and inventory',
+  async () => {
+    await start();
+    const room = randomUUID().replaceAll('-', '');
+    const founder = connect(room, '기존 주민', null, undefined, true, '기존 마을');
+    const before = await founder.get<Welcome>('welcome');
+    expect(before.map?.version).toBe(1);
+    const ground = before.world.ground;
+    const { garden } = loadLayout(before.map);
+    const candidates = [
+      { x: 528, y: 486 },
+      { x: 572, y: 486 },
+      { x: 616, y: 486 },
+      { x: 528, y: 522 },
+    ];
+    const patch = candidates.find(
+      (point) => garden.landAction(ground, 'bench', cellAt(point), Date.now())?.op === 'place-bench',
+    )!;
+    expect(patch).toBeDefined();
+    const index = cellAt(patch);
+    founder.move(patch.x, patch.y + 34);
+    expect((await founder.action('put-bench-before-release', 'tend', { op: 'place-bench', index })).ok).toBe(true);
+    await stop();
+    await start(false);
+    const restored = await connect(room, '기존 주민', before.token).get<Welcome>('welcome');
+    expect(restored.map).toMatchObject({ version: 2, source: 'v1', seed: before.map!.seed });
+    expect(restored.world.ground.objects[index]?.kind).toBe('bench');
+    expect(restored.world.homes).toEqual(before.world.homes);
+    expect(restored.self.coins).toBe(before.self.coins);
+    expect(restored.self.pocket).toEqual({
+      ...before.self.pocket,
+      benches: before.self.pocket.benches - 1,
+      hoes: 1,
+      rods: 1,
+      pathKits: 1,
+    });
+    const guest = await connect(room, '새 주민', null).get<Welcome>('welcome');
+    expect(guest.self.pocket).toMatchObject({ mats: 0, benches: 0, hoes: 0 });
+    expect(guest.map).toEqual(restored.map);
+    const created = await connect(randomUUID().replaceAll('-', ''), '새 섬 주민', null, undefined, true).get<Welcome>(
+      'welcome',
+    );
+    expect(created.map).toMatchObject({ version: 2, grove: 'coastal-palms' });
+    expect(created.self.pocket).toMatchObject({ seeds: 12, benches: 0, rods: 0 });
+  },
+  60_000,
+);

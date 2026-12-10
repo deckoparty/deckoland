@@ -4,7 +4,7 @@ import { CELL_H, CELL_W, cellAt, cellCenter } from '../../src/shared/grid';
 import { gridShape } from '../../src/shared/grid-terrain';
 import { HARBOR, onIsland } from '../../src/shared/island';
 import { loadLayout } from '../../src/shared/layout';
-import { mapRecipeSchema, newMapRecipe } from '../../src/shared/map-recipe';
+import { mapRecipeSchema, newMapRecipe, upgradeMap } from '../../src/shared/map-recipe';
 import { villageMap } from '../../src/shared/village';
 import { BRIDGE_LANDING } from '../../src/shared/walkable';
 
@@ -16,6 +16,28 @@ describe('A grid terrain', () => {
     expect(loadLayout().terrain.grid).toBeUndefined();
     expect(loadLayout({ seed, version: 1 }).terrain.grid).toBeUndefined();
     for (const id of [0, 66, 67, 2700, 4298, 4950, 6000, 6559]) expect(cellAt(cellCenter(id))).toBe(id);
+  });
+
+  test('the A finish keeps every old walkable edge, editable cell and natural object', () => {
+    for (const source of [undefined, { version: 1, seed: '3'.repeat(32) }] as const) {
+      const old = loadLayout(source);
+      const map = upgradeMap(source);
+      const next = loadLayout(map);
+      expect(upgradeMap(map)).toBe(map);
+      expect(next.terrain.grid).toBeDefined();
+      expect(next.terrain.shore).toEqual(old.terrain.shore);
+      expect(next.terrain.river).toEqual(old.terrain.river);
+      for (let y = -440; y <= 1400; y += 19) {
+        for (let x = -1770; x <= 1630; x += 23) {
+          expect(next.walking.clear(x, y)).toBe(old.walking.clear(x, y));
+          expect(next.walking.isWater(x, y)).toBe(old.walking.isWater(x, y));
+        }
+      }
+      const ground = { cells: {}, objects: {} };
+      expect([...next.garden.gridObjects(ground)]).toEqual([...old.garden.gridObjects(ground)]);
+      expect(next.garden.WEEDS).toEqual(old.garden.WEEDS);
+      for (let i = 0; i < 6560; i++) expect(next.garden.editableCell(i)).toBe(old.garden.editableCell(i));
+    }
   });
 
   test('rounded contours match point checks, including holes and disconnected islands', () => {

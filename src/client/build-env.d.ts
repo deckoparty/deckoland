@@ -79,3 +79,4 @@ interface Window {
 }
 
 declare const __GRID_PREVIEW__: boolean;
+declare const __UPGRADE_SAVED_ISLANDS__: boolean;

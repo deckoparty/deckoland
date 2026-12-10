@@ -28,14 +28,19 @@ import {
 import { HARBOR } from '../shared/island';
 import { loadLayout } from '../shared/layout';
 import { houseMailbox, MAIL_REACH } from '../shared/mail';
-import { type MapRecipe, mapRecipeSchema, newMapRecipe } from '../shared/map-recipe';
-import { canSpend, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
+import {
+  CURRENT_ISLAND_VERSION,
+  type MapRecipe,
+  mapRecipeSchema,
+  newMapRecipe,
+  upgradeMap,
+} from '../shared/map-recipe';
+import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { buyItem, withObject } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
-import { gridPreview } from './preview-mode';
 import { el } from './ui/dom';
 import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
@@ -264,7 +269,11 @@ export class Game {
     const { ground, plots, pocket, messages, map, ...other } = loadObject(soloKey(id));
     const loaded = groundSchema.safeParse(ground);
     const savedPocket = pocketSchema.safeParse(pocket);
-    const recipe = identity ? newMapRecipe(gridPreview ? 2 : 1) : mapRecipeSchema.safeParse(map).data;
+    const previous = mapRecipeSchema.safeParse(map).data;
+    const isExisting = !identity && (previous !== undefined || Object.keys(other).length > 0 || !!ground || !!plots);
+    const upgrade = isExisting && previous?.version !== 2 && __UPGRADE_SAVED_ISLANDS__;
+    const recipe = identity ? newMapRecipe(CURRENT_ISLAND_VERSION) : upgrade ? upgradeMap(previous) : previous;
+    const inventory = savedPocket.success ? savedPocket.data : starterPocket(recipe?.version === 2 && !upgrade);
     this.state = {
       ...defaultProfile(),
       ...other,
@@ -273,7 +282,7 @@ export class Game {
       map: recipe,
       fishing: null,
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
-      pocket: savedPocket.success ? savedPocket.data : starterPocket(recipe?.version === 2),
+      pocket: upgrade ? keepExistingTools(inventory) : inventory,
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
     };
     this.soloId = id;

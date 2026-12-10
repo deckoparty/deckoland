@@ -27,6 +27,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 90_000,
     env: {
+      DECKO_KEEP_LEGACY_CLIENT: '1', // Legacy-browser regression fixtures; offline and shared A are tested independently.
       DECKO_DO_LOCAL_DIR: `.wrangler/village-e2e-${PORT}`,
       DECKO_INSPECTOR_PORT: String(PORT + 1000),
     },

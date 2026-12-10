@@ -191,7 +191,7 @@ export function connect(
       const oldPos = { ...game.p };
       const oldSlot = game.slot;
       const oldLayout = game.layout;
-      game.state = { ...game.freshState(), name };
+      game.state = { ...game.freshState(), name, map: recipe.data };
       game.owner = m.id as string;
       game.activeRoom = room;
       game.useMap(recipe.data);

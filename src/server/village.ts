@@ -21,7 +21,8 @@ import {
 } from '../shared/content';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
-import { newMapRecipe } from '../shared/map-recipe';
+import { CURRENT_ISLAND_VERSION, newMapRecipe, upgradeMap } from '../shared/map-recipe';
+import { keepExistingTools } from '../shared/pocket';
 import {
   type ActionMessage,
   actionSchema,
@@ -100,7 +101,9 @@ const moveEnvelope = z.object({ type: z.literal('move') }).passthrough();
 const chatEnvelope = z.object({ type: z.literal('chat') }).passthrough();
 const chatFields = z.object({ text: z.string() });
 
-export class VillageSpace extends DurableObject {
+type VillageEnv = Env & { KEEP_LEGACY_ISLANDS?: string };
+
+export class VillageSpace extends DurableObject<VillageEnv> {
   private readonly store: VillageStore;
   private readonly post: VillagePost;
   private layout = legacyLayout;
@@ -110,7 +113,7 @@ export class VillageSpace extends DurableObject {
     return this.layout;
   }
 
-  constructor(ctx: DurableObjectState, env: Env) {
+  constructor(ctx: DurableObjectState, env: VillageEnv) {
     super(ctx, env);
     this.store = new VillageStore(ctx.storage.sql);
     this.post = new VillagePost(ctx.storage.sql);
@@ -255,8 +258,14 @@ export class VillageSpace extends DurableObject {
     if (!profile) {
       if (!space.profiles.length) space.title = cleanText(input.title, WORLD_TITLE_MAX_LENGTH) ?? `${name}의 마을`;
       // Explicit creation of an empty space is the only time its geography can change.
-      if (!space.profiles.length && input.create === true) space.map ??= newMapRecipe();
-      profile = createProfile(generated, space.profiles.length, name, space.map?.version === 2);
+      if (!space.profiles.length && input.create === true)
+        space.map ??= newMapRecipe(this.env.KEEP_LEGACY_ISLANDS === '1' ? 1 : CURRENT_ISLAND_VERSION);
+      const willUpgrade =
+        this.env.KEEP_LEGACY_ISLANDS !== '1' &&
+        space.profiles.length > 0 &&
+        space.map?.version !== 2 &&
+        this.allUsers(space).length === 0;
+      profile = createProfile(generated, space.profiles.length, name, willUpgrade || space.map?.version === 2);
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
@@ -286,9 +295,20 @@ export class VillageSpace extends DurableObject {
       ws.close(1008, 'room full');
       return;
     }
+    // Do not switch terrain underneath any connected browser. Both passwordless
+    // resumes and normal joins reach this point; the empty-room upgrade is atomic.
+    const upgrading =
+      active.length === 0 &&
+      space.profiles.length > 0 &&
+      space.map?.version !== 2 &&
+      this.env.KEEP_LEGACY_ISLANDS !== '1';
+    if (upgrading) {
+      space.map = upgradeMap(space.map);
+      for (const resident of space.profiles) resident.pocket = keepExistingTools(resident.pocket);
+    }
     if (first) space.profiles.push(profile);
     const expired = profile.busyUntil > 0 && time >= profile.busyUntil;
-    const changed = first || expired;
+    const changed = first || expired || upgrading;
     profile.fishing = null;
     closeFocus(profile, time);
     if (changed) space.rev++;

@@ -202,3 +202,43 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe('{"unchanged":true}');
   expect(errors).toEqual([]);
 });
+
+test('an existing offline v1 island opens with its furniture, savings and A inventory @smoke', async ({ page }) => {
+  const url = pathToFileURL('덱코랜드 - 플레이.html');
+  url.search = '?test&intro';
+  const id = '3'.repeat(32);
+  await page.goto(url.href);
+  await page.evaluate((id) => {
+    localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { mode: 'solo', id, title: '오래된 섬' } }));
+    localStorage.setItem(
+      `deckoland-solo-${id}`,
+      JSON.stringify({
+        name: '덱코',
+        coins: 37,
+        map: { version: 1, seed: id },
+        ground: { cells: {}, objects: { 897: { kind: 'bench', made: 123, picked: 0 } } },
+        pocket: { seeds: 4, saplings: 2, benches: 1, mats: 0, fences: 0 },
+      }),
+    );
+  }, id);
+  await page.reload();
+  await page.getByRole('button', { name: '오래된 섬', exact: true }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  await expect(page.locator('#quickSlots [data-quick-slot]')).toHaveCount(5);
+  const snapshot = await page.evaluate(() => window.deckoTest.get());
+  expect(snapshot).toMatchObject({ coins: 37, map: { version: 2, source: 'v1', seed: id } });
+  expect(snapshot.ground.objects[897]).toEqual({ kind: 'bench', made: 123, picked: 0 });
+  expect(snapshot.pocket).toMatchObject({
+    seeds: 4,
+    saplings: 2,
+    benches: 1,
+    fences: 0,
+    hoes: 1,
+    rods: 1,
+    pathKits: 1,
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '오래된 섬', exact: true }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.get().pocket)).toEqual(snapshot.pocket);
+});

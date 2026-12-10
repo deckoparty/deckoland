@@ -1,12 +1,23 @@
 import { z } from 'zod';
 
-// A missing recipe means the original island. Never reinterpret a saved version.
+// A missing recipe means the original island. An upgrade keeps a durable source tag.
 const seed = z.string().regex(/^[0-9a-f]{32}$/);
 export const mapRecipeSchema = z.discriminatedUnion('version', [
   z.object({ version: z.literal(1), seed }),
-  z.object({ version: z.literal(2), seed, grove: z.literal('coastal-palms').optional() }),
+  z.object({
+    version: z.literal(2),
+    seed,
+    grove: z.literal('coastal-palms').optional(),
+    source: z.enum(['legacy', 'v1']).optional(),
+  }),
 ]);
 export type MapRecipe = z.infer<typeof mapRecipeSchema>;
+export const CURRENT_ISLAND_VERSION = 2;
+
+export function upgradeMap(recipe?: MapRecipe): Extract<MapRecipe, { version: 2 }> {
+  if (recipe?.version === 2) return recipe;
+  return { version: 2, seed: recipe?.seed ?? '0'.repeat(32), source: recipe ? 'v1' : 'legacy' };
+}
 
 export function newMapRecipe(version: MapRecipe['version'] = 1): MapRecipe {
   const seed = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');

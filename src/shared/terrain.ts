@@ -1,5 +1,5 @@
 import { CELL_H, CELL_W, cellAt, cellCenter } from './grid';
-import { createGridTerrain, type GridTerrain } from './grid-terrain';
+import { createGridTerrain, type GridShape, type GridTerrain } from './grid-terrain';
 import { BASE_SHORE, extendWest, HARBOR, onIsland, POND, SHORE } from './island';
 import type { Circle, Place, Point } from './map';
 import { type MapRecipe, seededRandom } from './map-recipe';
@@ -42,6 +42,37 @@ export function riverEdges(river: readonly Point[], y: number): [number, number]
     right = Math.max(right, x);
   }
   return Number.isFinite(left) ? [left, right] : [785, 977];
+}
+
+/** An existing island gets the A finish without re-cutting the island or its banks. */
+export function withAIslandFinish(old: Terrain): Terrain {
+  const bank = (y: number) => riverEdges(old.river, y);
+  const surfacing = createGridTerrain(old.shore, old.gardenShore, old.pond, bank);
+  const shape = (ring: readonly Point[]): GridShape => ({
+    rings: [ring],
+    contains: (x, y) => onIsland(x, y, ring),
+  });
+  // The original walking guard has a 5px/6px margin around the visible river.
+  const lake = old.pond;
+  const ellipse = Array.from({ length: 64 }, (_, i) => {
+    const a = (i / 64) * 2 * Math.PI;
+    return { x: lake.x + lake.rx * Math.cos(a), y: lake.y + lake.ry * Math.sin(a) };
+  });
+  const grid: GridTerrain = {
+    land: shape(old.shore),
+    garden: shape(old.gardenShore),
+    river: shape(old.river),
+    pond: { rings: [ellipse], contains: (x, y) => Math.hypot((x - lake.x) / lake.rx, (y - lake.y) / lake.ry) < 1 },
+    beach: {
+      rings: surfacing.beach.rings,
+      contains: (x, y) => onIsland(x, y, old.shore) && surfacing.beach.contains(x, y),
+    },
+  };
+  return {
+    ...old,
+    grid,
+    roots: old.roots.map((root) => (grid.beach.contains(root.x, root.y) ? { ...root, kind: 'palm' } : root)),
+  };
 }
 
 /** V1 varies the island around a reserved village core. Keep this recipe stable for saved cell IDs. */
