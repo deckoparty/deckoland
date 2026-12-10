@@ -985,6 +985,41 @@ test('the west beach is walkable, editable and has surf that respects reduced mo
   await expect(page.locator('#bagLanterns')).toHaveText('3');
 });
 
+test('a mailbox placed from the bag stays on its path across reloads @smoke', async ({ page }, info) => {
+  await boot(page, '/?test');
+  const patch = { x: 528, y: 486 };
+  const object = () => page.evaluate((p) => window.deckoTest.objectAt(p), patch);
+  const ground = () => page.evaluate((p) => window.deckoTest.groundAt(p), patch);
+  expect(await object()).toBeNull();
+  expect(await page.evaluate(() => window.deckoTest.places.mail)).toBeUndefined();
+  await page.keyboard.press('3');
+  await tapWorld(page, patch.x, patch.y);
+  await expect.poll(ground).toBe('path');
+
+  const bagSlot = page.locator('.bag-items [data-tool="mailbox"]');
+  await page.keyboard.press('q');
+  await expect(page.locator('#bagMailboxes')).toHaveText('1');
+  await bagSlot.click();
+  await tapWorld(page, patch.x, patch.y);
+  await expect.poll(object).toBe('mailbox');
+  await page.keyboard.press('1');
+  await tapWorld(page, patch.x, patch.y - 17);
+  await expect(page.locator('#note')).toContainText('우체통이 비어 있어.');
+  await page.screenshot({ path: info.outputPath('mailbox-on-path.png'), animations: 'disabled' });
+
+  await boot(page, '/?test');
+  expect(await object()).toBe('mailbox');
+  expect(await ground()).toBe('path');
+  await page.keyboard.press('q');
+  await expect(page.locator('#bagMailboxes')).toHaveText('0');
+  await bagSlot.click();
+  await tapWorld(page, patch.x, patch.y - 17);
+  await expect.poll(object).toBeNull();
+  expect(await ground()).toBe('path');
+  await page.keyboard.press('q');
+  await expect(page.locator('#bagMailboxes')).toHaveText('1');
+});
+
 test('single-file build runs offline and refuses to join a space @smoke', async ({ page }, testInfo) => {
   const file = pathToFileURL(path.resolve('덱코랜드 - 플레이.html')).href;
   await boot(page, `${file}?test&intro`);

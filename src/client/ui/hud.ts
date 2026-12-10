@@ -19,7 +19,6 @@ const ACTION_LABELS: Record<string, string> = {
   shop: '화분 사기 · 15코인',
   plaza: '채팅 열기',
   pot: '화분 놓기',
-  mail: '우체통 열기',
 };
 
 const TOOL_LABEL: Record<Tool, string> = {
@@ -33,6 +32,7 @@ const TOOL_LABEL: Record<Tool, string> = {
   flowers: '화단',
   fence: '나무 울타리',
   lantern: '정원등',
+  mailbox: '우체통',
 };
 const WEATHER_LABEL: Record<string, string> = { clear: '맑음', rain: '비', snow: '눈' };
 const clockFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -87,6 +87,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       bagFlowers: pocket.flowers,
       bagFences: pocket.fences,
       bagLanterns: pocket.lanterns,
+      bagMailboxes: pocket.mailboxes,
       bagSeeds: pocket.seeds,
       bagCrops: harvest,
       bagFruit: fruit,

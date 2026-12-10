@@ -220,6 +220,7 @@ export class Game {
     this.places.trail!.label = '과수원';
     this.places.shop!.label = '상점';
     this.places.plaza!.label = '광장';
+    delete this.places.mail; // Legacy map marker; mailboxes only appear when placed from the bag.
     delete this.places.bench;
     delete this.places.picnic;
   }
@@ -552,7 +553,7 @@ export class Game {
     const ground = this.state.ground;
     const now = this.worldNow();
     const { actionSpot, groundKind, hitObject, landAction, objectAt } = this.layout.garden;
-    const picked = hitObject(ground, point, now);
+    const picked = this.tool === 'path' ? -1 : hitObject(ground, point, now);
     const index = picked >= 0 ? picked : cellAt(point);
     const action = landAction(ground, this.tool, index, now);
     if (!action) {
@@ -592,6 +593,13 @@ export class Game {
     const { actionSpot, tendGround } = this.layout.garden;
     const spot = actionSpot(index);
     if (!spot || this.distanceTo(spot) > REACH) return void this.notice('조금 더 가까이 가 봐.');
+    if (op === 'check-mail') {
+      if (this.layout.garden.objectAt(this.state.ground, index)?.kind === 'mailbox') {
+        this.sound.beep(390, 0.08);
+        this.notice('우체통이 비어 있어.');
+      }
+      return;
+    }
     if (op === 'rest') {
       this.restAt = this.t;
       this.notice('여기서 잠깐 쉬어 가.');
@@ -744,7 +752,6 @@ export class Game {
       this.save();
       this.notice('집 앞에 화분을 놓았어!');
     } else if (key === 'plaza') this.toggleChat();
-    else if (key === 'mail') this.notice('우체통은 비어 있어. 광장에 나가서 인사해 볼까?');
     else this.notice('근처에 할 수 있는 일이 없어.');
   }
 

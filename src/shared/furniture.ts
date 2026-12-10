@@ -1,4 +1,4 @@
-export const FURNITURE = ['bench', 'mat', 'flowers', 'fence', 'lantern'] as const;
+export const FURNITURE = ['bench', 'mat', 'flowers', 'fence', 'lantern', 'mailbox'] as const;
 export type Furniture = (typeof FURNITURE)[number];
 
 interface FurnitureSpec {
@@ -37,6 +37,14 @@ export const FURNITURE_SPEC: Record<Furniture, FurnitureSpec> = {
     lifted: '울타리를 거뒀어.',
     top: 30,
     foot: [25, 11],
+  },
+  mailbox: {
+    put: '우체통 놓기',
+    take: '우체통 거두기',
+    placed: '우체통을 놓았어.',
+    lifted: '우체통을 거뒀어.',
+    top: 49,
+    foot: [15, 11],
   },
   lantern: {
     put: '정원등 놓기',

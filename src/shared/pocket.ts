@@ -11,6 +11,7 @@ export const pocketSchema = z.object({
   flowers: count.default(6),
   fences: count.default(12),
   lanterns: count.default(4),
+  mailboxes: count.default(1),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
 export const starterPocket = (): Pocket => pocketSchema.parse({ seeds: 12, saplings: 6, benches: 3, mats: 3 });
@@ -20,6 +21,7 @@ const ITEM_KEY: Record<Furniture, keyof Pocket> = {
   flowers: 'flowers',
   fence: 'fences',
   lantern: 'lanterns',
+  mailbox: 'mailboxes',
 };
 
 function itemCost(op: string): keyof Pocket | undefined {

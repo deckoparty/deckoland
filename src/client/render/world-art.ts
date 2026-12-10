@@ -206,6 +206,44 @@ function lantern(g: CanvasRenderingContext2D): void {
   ellipse(g, 64, 60.5, 2.3, 2.2, '#557062');
 }
 
+/** A red roadside postbox: a rounded cap, deep letter slot and enamel hatch. */
+function mailbox(g: CanvasRenderingContext2D): void {
+  shadow(g, 65, 105, 19, 7);
+  ellipse(g, 64, 102, 11.5, 4, '#73493d');
+  const side = g.createLinearGradient(50, 65, 79, 100);
+  side.addColorStop(0, '#aa5141');
+  side.addColorStop(1, '#7b3931');
+  g.fillStyle = side;
+  g.beginPath();
+  g.roundRect(51, 64, 28, 39, [7, 10, 4, 4]);
+  g.fill();
+  const enamel = g.createLinearGradient(51, 63, 67, 102);
+  enamel.addColorStop(0, '#e48a6c');
+  enamel.addColorStop(0.42, '#c7634f');
+  enamel.addColorStop(1, '#a44d40');
+  g.fillStyle = enamel;
+  g.beginPath();
+  g.roundRect(49, 64, 23, 38, [7, 7, 3, 3]);
+  g.fill();
+  ellipse(g, 62.5, 65.5, 14.5, 5.5, '#e18b6f');
+  ellipse(g, 59, 63, 8, 1.5, '#efaa86');
+  g.fillStyle = '#f1cb9d';
+  g.fillRect(53, 74, 15.5, 5.5);
+  g.fillStyle = '#49342b';
+  g.fillRect(54, 75.5, 13.5, 2.4);
+  g.strokeStyle = '#803d35';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.roundRect(53, 85, 15, 13, 2);
+  g.stroke();
+  ellipse(g, 65, 91, 1.4, 1.4, '#f2cc95');
+  g.strokeStyle = '#e08365';
+  g.beginPath();
+  g.moveTo(51.5, 82);
+  g.lineTo(51.5, 96);
+  g.stroke();
+}
+
 export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
   for (const name of [
     'apple',
@@ -218,6 +256,7 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     'flowers',
     'fence',
     'lantern',
+    'mailbox',
   ]) {
     const t = textures.createCanvas(`grid-${name}`, W * 2, W * 2)!;
     const g = t.getContext();
@@ -227,6 +266,7 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     else if (name === 'flowers') flowers(g);
     else if (name === 'fence') fence(g);
     else if (name === 'lantern') lantern(g);
+    else if (name === 'mailbox') mailbox(g);
     else if (name === 'sapling') smallTree(g);
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();

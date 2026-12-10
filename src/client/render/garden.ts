@@ -48,7 +48,7 @@ export class GardenPainter {
       game.tool !== 'hand' &&
       game.tool !== 'rod'
     ) {
-      const hit = hover ? hitObject(ground, hover, now) : -1;
+      const hit = hover && game.tool !== 'path' ? hitObject(ground, hover, now) : -1;
       const index = hit >= 0 ? hit : hover ? cellAt(hover) : game.aimCell();
       if (!editableCell(index) && !objectAt(ground, index)) return;
       const { x, y } = cellCenter(index);

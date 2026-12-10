@@ -45,7 +45,19 @@ export const groundSchema = z.object({
   objects: z.record(z.string().regex(/^\d{1,4}$/), objectSchema.nullable()).default({}),
 });
 export type GroundState = z.infer<typeof groundSchema>;
-export const TOOLS = ['hand', 'hoe', 'path', 'tree', 'bench', 'mat', 'rod', 'flowers', 'fence', 'lantern'] as const;
+export const TOOLS = [
+  'hand',
+  'hoe',
+  'path',
+  'tree',
+  'bench',
+  'mat',
+  'rod',
+  'flowers',
+  'fence',
+  'lantern',
+  'mailbox',
+] as const;
 export type Tool = (typeof TOOLS)[number];
 export type GroundKind = 'grass' | 'weed' | 'path' | 'soil' | 'seed' | 'ready';
 export type GroundOp =
@@ -61,7 +73,8 @@ export type GroundOp =
   | 'pull-tree'
   | `place-${Furniture}`
   | `lift-${Furniture}`
-  | 'rest';
+  | 'rest'
+  | 'check-mail';
 export interface LandAction {
   op: GroundOp;
   index: number;
@@ -277,11 +290,19 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     'plant-tree': '묘목 심기',
     'pull-tree': '나무 뽑기',
     rest: '잠깐 쉬기',
+    'check-mail': '우체통 열기',
   } satisfies Record<Exclude<GroundOp, `place-${Furniture}` | `lift-${Furniture}`>, string>;
 
   function landAction(state: GroundState, tool: Tool, index: number, now: number): LandAction | null {
     const obj = objectAt(state, index);
     const action = (op: keyof typeof LABELS): LandAction => ({ op, index, label: LABELS[op] });
+    const canEdit = editableCell(index);
+    const kind = groundKind(state, index, now);
+    if (tool === 'path' && canEdit && (!obj || isFurniture(obj.kind))) {
+      if (kind === 'grass') return action('lay');
+      if (kind === 'path') return action('lift');
+      if (!obj && kind === 'soil') return action('level');
+    }
     if (obj) {
       if (treeObject(obj))
         return tool === 'hoe'
@@ -292,17 +313,16 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
       if (!isFurniture(obj.kind)) return null;
       const spec = FURNITURE_SPEC[obj.kind];
       if (tool === obj.kind) return { op: `lift-${obj.kind}`, index, label: spec.take };
-      return tool === 'hand' && spec.seat ? action('rest') : null;
+      if (tool !== 'hand') return null;
+      if (obj.kind === 'mailbox') return action('check-mail');
+      return spec.seat ? action('rest') : null;
     }
-    if (!editableCell(index)) return null;
-    const kind = groundKind(state, index, now);
+    if (!canEdit) return null;
     let op: keyof typeof LABELS | null = kind === 'weed' ? 'weed' : null;
-    if (kind === 'grass') {
-      if (isFurniture(tool)) return { op: `place-${tool}`, index, label: FURNITURE_SPEC[tool].put };
-      op = tool === 'hoe' ? 'till' : tool === 'path' ? 'lay' : tool === 'tree' ? 'plant-tree' : null;
-    }
-    if (kind === 'path' && tool === 'path') op = 'lift';
-    if (kind === 'soil') op = tool === 'path' ? 'level' : 'sow';
+    if ((kind === 'grass' || kind === 'path') && isFurniture(tool))
+      return { op: `place-${tool}`, index, label: FURNITURE_SPEC[tool].put };
+    if (kind === 'grass') op = tool === 'hoe' ? 'till' : tool === 'tree' ? 'plant-tree' : null;
+    if (kind === 'soil') op = 'sow';
     if (kind === 'ready' && tool !== 'path') op = 'reap';
     return op ? { op, index, label: LABELS[op] } : null;
   }
@@ -325,6 +345,18 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     )
       return null;
     const obj = objectAt(state, index);
+    const kind = groundKind(state, index, now);
+    if (editableCell(index) && (!obj || isFurniture(obj.kind))) {
+      if (op === 'lay' && kind === 'grass') {
+        state.cells[index] = PATH;
+        return '길을 놓았어.';
+      }
+      if (op === 'lift' && kind === 'path') {
+        if (weeds.has(index)) state.cells[index] = CLEARED;
+        else delete state.cells[index];
+        return '길을 걷어 냈어.';
+      }
+    }
     if (obj) {
       if (op === 'fruit' && fruitReady(state, index, now)) {
         state.objects[index] = { ...obj, picked: now };
@@ -345,9 +377,8 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
       return null;
     }
     if (!editableCell(index)) return null;
-    const kind = groundKind(state, index, now);
     const item = placing(op);
-    if (kind === 'grass' && (op === 'plant-tree' || item)) {
+    if ((kind === 'grass' && op === 'plant-tree') || (item && (kind === 'grass' || kind === 'path'))) {
       if (needsPlacementSpace(op) && Math.hypot(actor.x - spot.x, actor.y - spot.y) < 29) return null;
       state.objects[index] = { kind: item ?? 'apple', made: now, picked: 0 };
       return item ? FURNITURE_SPEC[item].placed : '사과 묘목을 심었어.';
@@ -356,14 +387,10 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
       state.cells[index] = CLEARED;
       return '풀을 뽑았어.';
     }
-    if (op === 'lay' && kind === 'grass') {
-      state.cells[index] = PATH;
-      return '길을 놓았어.';
-    }
-    if ((op === 'lift' && kind === 'path') || (op === 'level' && kind === 'soil')) {
+    if (op === 'level' && kind === 'soil') {
       if (weeds.has(index)) state.cells[index] = CLEARED;
       else delete state.cells[index];
-      return op === 'lift' ? '길을 걷어 냈어.' : '흙을 골라서 풀밭으로 되돌렸어.';
+      return '흙을 골라서 풀밭으로 되돌렸어.';
     }
     if (op === 'till' && kind === 'grass') {
       state.cells[index] = TILLED;

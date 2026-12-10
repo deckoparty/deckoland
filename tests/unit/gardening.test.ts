@@ -86,7 +86,16 @@ test('west coast edits use additive IDs and can join old paths across the grid s
 
 test('coastal furniture can be placed, saved, and lifted, keeping old pocket counts', () => {
   const pocket = pocketSchema.parse({ seeds: 2, saplings: 0, benches: 1, mats: 0 });
-  expect(pocket).toEqual({ seeds: 2, saplings: 0, benches: 1, mats: 0, flowers: 6, fences: 12, lanterns: 4 });
+  expect(pocket).toEqual({
+    seeds: 2,
+    saplings: 0,
+    benches: 1,
+    mats: 0,
+    flowers: 6,
+    fences: 12,
+    lanterns: 4,
+    mailboxes: 1,
+  });
   const coast = { x: -1584, y: 918 };
   const cell = cellAt(coast);
   const near = { x: coast.x, y: coast.y - 36 };
@@ -147,4 +156,29 @@ test('benches and mats occupy real cells and the original crop timers migrate', 
   expect(tendGround(state, near, 'lift-bench', index, now)).toBeTruthy();
   expect(tendGround(state, near, 'place-mat', index, now)).toBeTruthy();
   expect(objectAt(state, index)?.kind).toBe('mat');
+});
+
+test('a new mailbox starts in the bag; the path and postbox are independent saved layers', () => {
+  const state = emptyGround();
+  const near = { x: patch.x, y: patch.y + 36 };
+  const bag = pocketSchema.parse({ seeds: 2, saplings: 0, benches: 1, mats: 0 });
+  expect(objectAt(state, index)).toBeNull();
+  expect(bag.mailboxes).toBe(1);
+  expect(tendGround(state, near, 'lay', index, now)).toBeTruthy();
+  expect(landAction(state, 'mailbox', index, now)?.op).toBe('place-mailbox');
+  expect(tendGround(state, near, 'place-mailbox', index, now)).toBe('우체통을 놓았어.');
+  settlePocket(bag, 'place-mailbox');
+  expect(canSpend(bag, 'place-mailbox')).toBe(false);
+  expect(tendGround(state, near, 'place-mailbox', index, now)).toBeNull();
+  const saved = groundSchema.parse(JSON.parse(JSON.stringify(state)));
+  expect(landAction(saved, 'hand', index, now)?.op).toBe('check-mail');
+  expect(blockedByObject(saved, patch.x, patch.y)).toBe(true);
+  expect(tendGround(saved, near, 'lift', index, now)).toBeTruthy();
+  expect(objectAt(saved, index)?.kind).toBe('mailbox');
+  expect(landAction(saved, 'path', index, now)?.op).toBe('lay');
+  expect(tendGround(saved, near, 'lay', index, now)).toBeTruthy();
+  expect(tendGround(saved, near, 'lift-mailbox', index, now)).toBe('우체통을 거뒀어.');
+  settlePocket(bag, 'lift-mailbox');
+  expect(groundKind(saved, index, now)).toBe('path');
+  expect(bag.mailboxes).toBe(1);
 });

@@ -335,6 +335,24 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(duplicate.self.pocket.lanterns).toBe(B.self.pocket.lanterns);
   expect(O.world.ground.objects[lanternCell]).toBeUndefined();
 
+  const nearMailbox = { x: coast.x + 38, y: coast.y };
+  const mailboxCell = [cellAt({ x: coast.x + 44, y: coast.y + 36 }), cellAt({ x: coast.x + 88, y: coast.y })].find(
+    (i) => layout.landAction(visible.world.ground, 'mailbox', i, Date.now())?.op === 'place-mailbox',
+  )!;
+  expect(mailboxCell).toBeDefined();
+  expect(A.self.pocket.mailboxes).toBe(1);
+  expect(A.world.ground.objects[mailboxCell]).toBeUndefined();
+  a.move(nearMailbox.x, nearMailbox.y);
+  expect((await a.action('mailbox-path', 'tend', { op: 'lay', index: mailboxCell })).ok).toBe(true);
+  const postbox = await a.action('mailbox-place', 'tend', { op: 'place-mailbox', index: mailboxCell });
+  expect(postbox.ok).toBe(true);
+  expect(postbox.self.pocket.mailboxes).toBe(0);
+  const postboxVisible = await b.get<{ world: Welcome['world'] }>(
+    'world',
+    (m) => m.world.ground.objects[mailboxCell]?.kind === 'mailbox',
+  );
+  expect(layout.groundKind(postboxVisible.world.ground, mailboxCell, Date.now())).toBe('path');
+
   // Styling is public and shows up on the home exterior.
   expect(
     (
@@ -405,6 +423,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.world.ground.objects[benchCell]?.kind).toBe('bench');
   expect(R.world.ground.objects[lanternCell]?.kind).toBe('lantern');
   expect(R.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
+  expect(R.world.ground.objects[mailboxCell]?.kind).toBe('mailbox');
+  expect(R.self.pocket.mailboxes).toBe(0);
   expect(R.self.coins >= 10).toBe(true);
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');
@@ -417,6 +437,16 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const activeMs = Math.max(0, Date.now() - R.self.focusStarted);
   if (!supplied && activeMs < 20_200) await wait(20_200 - activeMs);
   expect((await again.action('stop', 'focus-stop')).ok).toBe(true);
+  again.move(nearMailbox.x, nearMailbox.y);
+  const pickedUp = await again.action('mailbox-pickup', 'tend', { op: 'lift-mailbox', index: mailboxCell });
+  expect(pickedUp.ok).toBe(true);
+  expect(pickedUp.self.pocket.mailboxes).toBe(1);
+  again.send({ type: 'sync' });
+  const afterPickup = await again.get<{ world: Welcome['world'] }>(
+    'state',
+    (m) => !m.world.ground.objects[mailboxCell],
+  );
+  expect(layout.groundKind(afterPickup.world.ground, mailboxCell, Date.now())).toBe('path');
   expect((await again.action('custom', 'style', { roof: 'red' })).ok).toBe(true); // replay of the earlier success
   again.send({ type: 'sync' });
   expect((await again.get<{ self: { roof: string } }>('state')).self.roof).toBe('mint');
