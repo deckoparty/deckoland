@@ -548,7 +548,11 @@ export class Landscape {
     const deck = BRIDGE_LANDING;
     if (grid) {
       const inset = 12;
-      const [left, right] = riverEdges(terrain.river, deck.y + deck.h / 2);
+      // Older rivers can flare inside the wider crossing. Keep both ends
+      // resting on land, even when their visible edge isn't a single straight line.
+      const banks = Array.from({ length: deck.h + 1 }, (_, offset) => riverEdges(terrain.river, deck.y + offset));
+      const left = Math.min(...banks.map(([left]) => left));
+      const right = Math.max(...banks.map(([, right]) => right));
       const x = deck.x - inset;
       const width = deck.w + inset * 2;
       const span = { left: left - x, right: right - x, width, depth: deck.h, inset };

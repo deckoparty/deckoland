@@ -38,13 +38,13 @@ export function paintABridgeDeck(g: CanvasRenderingContext2D, span: BridgeArtSpa
     g.fillStyle = '#b39e6b82';
     g.beginPath();
     g.moveTo(edge, top - 1);
-    g.quadraticCurveTo(end, top - 4, end, top + 17);
+    g.quadraticCurveTo(end, top - 4, end, top + depth * 0.47);
     g.quadraticCurveTo(end - (from < 1 ? 1 : -1), front + 5, edge, front + 1);
     g.fill();
     g.fillStyle = '#d8bf88';
     g.beginPath();
     g.moveTo(edge, top + 2);
-    g.quadraticCurveTo(end + (from < 1 ? 5 : -5), top + 1, end + (from < 1 ? 5 : -5), top + 17);
+    g.quadraticCurveTo(end + (from < 1 ? 5 : -5), top + 1, end + (from < 1 ? 5 : -5), top + depth * 0.47);
     g.quadraticCurveTo(end + (from < 1 ? 4 : -4), front, edge, front - 2);
     g.fill();
   }
@@ -56,14 +56,14 @@ export function paintABridgeDeck(g: CanvasRenderingContext2D, span: BridgeArtSpa
     shape(g, '#827f69', [x - 8, front + 3], [x + 14, front + 4], [x + 14, front + 8], [x - 8, front + 7]);
   }
 
-  const upper = (x: number): number => top - bow(span, x);
-  const lower = (x: number): number => front - bow(span, x);
+  // Keep the deck level with its actual walkable footprint. Its shallow arc
+  // belongs to the rails, not to a warped plank edge you can walk past.
   g.fillStyle = '#8c724f';
   g.beginPath();
-  g.moveTo(left - 7, upper(left));
-  g.quadraticCurveTo((left + right) / 2, top - 5.7, right + 6, upper(right));
+  g.moveTo(left - 7, top);
+  g.quadraticCurveTo((left + right) / 2, top, right + 6, top);
   g.lineTo(right + 6, front + 3);
-  g.quadraticCurveTo((left + right) / 2, front - 0.8, left - 7, front + 3);
+  g.quadraticCurveTo((left + right) / 2, front + 3, left - 7, front + 3);
   g.fill();
 
   const tones = ['#c4a575', '#c9aa78', '#cfb180', '#bd9b6a'];
@@ -75,19 +75,31 @@ export function paintABridgeDeck(g: CanvasRenderingContext2D, span: BridgeArtSpa
     shape(
       g,
       tones[(i + Math.floor(i / 3)) % tones.length]!,
-      [a, upper(a) + 1],
-      [b, upper(b) + 1],
-      [b, lower(b) - 1],
-      [a, lower(a) - 1],
+      [a, top + 1],
+      [b, top + 1],
+      [b, front - 1],
+      [a, front - 1],
     );
     if (i % 3 === 1) {
       g.strokeStyle = '#e3c28a72';
       g.lineWidth = 0.8;
       g.beginPath();
-      g.moveTo(a + gap * 0.38, upper(a) + 7);
-      g.quadraticCurveTo(a + gap * 0.28, upper(a) + 14, a + gap * 0.39, upper(a) + 20);
+      g.moveTo(a + gap * 0.38, top + 7);
+      g.quadraticCurveTo(a + gap * 0.28, top + 14, a + gap * 0.39, top + 20);
       g.stroke();
     }
+  }
+  // Long edge timbers frame the wider wooden floor without cutting it into lanes.
+  for (const [y, dark, light] of [
+    [top + 4.5, '#9c835c', '#d7ba8b'],
+    [front - 4.5, '#9a7b52', '#d2b282'],
+  ] as const) {
+    const start = left - 6;
+    const length = right - left + 12;
+    g.fillStyle = dark;
+    g.fillRect(start, y - 2, length, 4);
+    g.fillStyle = light;
+    g.fillRect(start, y - 1.3, length, 1);
   }
   g.strokeStyle = '#a27e55';
   g.lineWidth = 2;

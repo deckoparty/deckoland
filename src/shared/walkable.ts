@@ -13,8 +13,16 @@ const homeFootprints = villageMap.homes.map((h) => houseFootprint(h.door));
 const allSlots = villageMap.homes.map((h) => h.slot);
 const shopFootprint = villageMap.blocks[3]!;
 const { width: WIDTH } = villageMap;
-// Reach the full padded east bank at the bridge's landing, rather than leave a narrow water gap.
-export const BRIDGE_LANDING = { ...villageMap.bridge, w: villageMap.bridge.w + 8 };
+// Widen around the existing centerline, inside the protected bridge site. Existing
+// paths, garden cells and terrain recipes keep their coordinates. The east lip
+// still reaches the full padded riverbank on the older layouts.
+const SHOULDER = 23;
+export const BRIDGE_LANDING = {
+  ...villageMap.bridge,
+  y: villageMap.bridge.y - SHOULDER,
+  w: villageMap.bridge.w + 8,
+  h: villageMap.bridge.h + SHOULDER * 2,
+};
 
 function insideFootprint(r: { x: number; y: number; w: number; h: number }, x: number, y: number): boolean {
   return (

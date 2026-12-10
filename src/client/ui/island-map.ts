@@ -1,4 +1,5 @@
 import { type Point, villageMap } from '../../shared/village';
+import { BRIDGE_LANDING } from '../../shared/walkable';
 import type { Game } from '../app';
 import { A_TERRAIN_INK as ink } from '../render/a-surfaces';
 
@@ -78,9 +79,11 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     c.fill();
   }
   c.restore();
-  const bridge = at({ x: villageMap.bridge.x, y: villageMap.bridge.y + villageMap.bridge.h / 2 });
+  const bridge = at(BRIDGE_LANDING);
+  const depth = BRIDGE_LANDING.h * view.scale;
+  const mark = Math.max(depth, full ? 4 : 2);
   c.fillStyle = '#766b53';
-  c.fillRect(bridge.x, bridge.y, villageMap.bridge.w * view.scale, full ? 4 : 2);
+  c.fillRect(bridge.x, bridge.y + (depth - mark) / 2, BRIDGE_LANDING.w * view.scale, mark);
   for (const slot of game.homeSlots) {
     const p = at(villageMap.homes[slot]!.door);
     const n = full ? 9 : 4;

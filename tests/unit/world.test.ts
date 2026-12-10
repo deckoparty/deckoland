@@ -4,7 +4,7 @@ import { clear, isWater, plan, riverBounds, visibleLine } from '../../src/client
 import { houseFootprint, onIsland } from '../../src/shared/island';
 import { brushesShrub, scenery } from '../../src/shared/scenery';
 import { villageMap } from '../../src/shared/village';
-import { arrival } from '../../src/shared/walkable';
+import { arrival, BRIDGE_LANDING } from '../../src/shared/walkable';
 import * as legacy from './legacy-reference';
 
 function seeded(seed: number): () => number {
@@ -36,7 +36,7 @@ describe('walking rules over the Tiled map', () => {
     }
   });
 
-  test('keeps the legacy water boundaries except the small connected bridge landing', () => {
+  test('keeps the legacy water boundaries except the wider connected bridge landing', () => {
     const random = seeded(7);
     const samples: [number, number][] = [];
     for (let x = xmin + 6; x < legacy.W; x += 6) for (let y = 6; y < legacy.H; y += 6) samples.push([x, y]);
@@ -44,7 +44,14 @@ describe('walking rules over the Tiled map', () => {
     let walkable = 0;
     for (const [x, y] of samples) {
       if (!onIsland(x, y)) expect(isWater(x, y)).toBe(true);
-      else if (x < 1051 || x > 1059 || y < 493 || y > 534) expect(isWater(x, y)).toBe(legacy.isWater(x, y));
+      else if (
+        x < BRIDGE_LANDING.x ||
+        x > BRIDGE_LANDING.x + BRIDGE_LANDING.w ||
+        y < BRIDGE_LANDING.y ||
+        y > BRIDGE_LANDING.y + BRIDGE_LANDING.h
+      )
+        expect(isWater(x, y)).toBe(legacy.isWater(x, y));
+      else expect(isWater(x, y)).toBe(false);
       if (clear(x, y)) walkable++;
     }
     expect(walkable).toBeGreaterThan(samples.length * 0.6);
@@ -60,7 +67,7 @@ describe('walking rules over the Tiled map', () => {
     expect(right).toBeLessThanOrEqual(bridge.x + bridge.w);
     expect(clear(bridge.x + bridge.w / 2, midY)).toBe(true);
     // Just upstream of the bridge the same river is water again.
-    const upstream = bridge.y - 12;
+    const upstream = BRIDGE_LANDING.y - 12;
     const [l2, r2] = riverBounds(upstream);
     expect(isWater(l2 + 3, upstream)).toBe(true);
     expect(clear(l2 + 3, upstream)).toBe(false);

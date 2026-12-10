@@ -91,6 +91,32 @@ describe('A grid terrain', () => {
     expect(grown.walking.clear(grown.terrain.places.south!.x, grown.terrain.places.south!.y)).toBe(true);
   });
 
+  test('two Deckos can cross abreast without opening the river or reserving saved cells', () => {
+    const seed = '3'.repeat(32);
+    const { x, y, w, h } = BRIDGE_LANDING;
+    for (const recipe of [
+      undefined,
+      { version: 1, seed },
+      { version: 2, seed },
+      { version: 2, seed, source: 'v1' },
+      { version: 2, seed, source: 'legacy' },
+    ] as const) {
+      const { walking, garden } = loadLayout(recipe);
+      for (const lane of [y + 13, y + h - 13]) {
+        expect(visibleLine({ x: x - 12, y: lane }, { x: x + w + 12, y: lane }, walking.clear)).toBe(true);
+      }
+      const mid = x + w / 2;
+      expect(walking.isWater(mid, y - 1)).toBe(true);
+      expect(walking.isWater(mid, y + h + 1)).toBe(true);
+      expect(garden.landAction({ cells: {}, objects: {} }, 'path', cellAt({ x: mid, y: y + 13 }), Date.now())).toBe(
+        null,
+      );
+      expect(garden.landAction({ cells: {}, objects: {} }, 'path', cellAt({ x: mid, y: y + h - 13 }), Date.now())).toBe(
+        null,
+      );
+    }
+  });
+
   test('launch anchors stay dry, bridge spans water, and a true walk routes over the crossing', () => {
     for (const prefix of ['0', '3', 'a', 'f']) {
       const seed = prefix.repeat(32);
