@@ -12,19 +12,21 @@ permissions:
 
 jobs:
   merge:
-    # The write token never runs PR code and never automatically merges public forks.
+    # Runs only the default-branch workflow; this write token never checks out PR code.
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      (github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'pull_request_review') &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      OWNER: ${{ github.repository_owner }}
+      OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+      CI_EVENT: ${{ github.event.workflow_run.event }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Merge the checked PR
         id: merge
@@ -37,15 +39,19 @@ jobs:
             printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
           }
 
+          [[ -n "$OWNER" && -n "$HEAD_REPO" && -n "$BRANCH" && "$RUN_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 0
           prs=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f base=main -f head="$OWNER:$BRANCH")
-          pr=$(jq -r --arg sha "$SHA" --arg repo "$GH_REPO" '
-            .[] | select(.head.sha == $sha and .head.repo.full_name == $repo and .draft == false) | .number
+          candidate=$(jq -r --arg sha "$RUN_SHA" --arg repo "$HEAD_REPO" --arg event "$CI_EVENT" '
+            .[] | select(.head.repo.full_name == $repo and .draft == false)
+            | select(.head.sha == $sha or ($event == "pull_request_review" and .merge_commit_sha == $sha))
+            | [.number, .head.sha] | @tsv
           ' <<< "$prs")
-          if [[ -z "$pr" ]]; then
+          if [[ -z "$candidate" ]]; then
             note 'No open, ready PR with the checked head.'
             exit 0
           fi
-          [[ "$pr" =~ ^[0-9]+$ ]]
+          read -r pr SHA <<< "$candidate"
+          [[ "$candidate" != *$'\n'* && "$pr" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
 
           read_pr() {
             live=$(gh api "repos/$GH_REPO/pulls/$pr")
@@ -53,7 +59,7 @@ jobs:
 
           # Return a blocker from live metadata, not from the old CI result.
           blocker() {
-            jq -r --arg sha "$SHA" --arg repo "$GH_REPO" '
+            jq -r --arg sha "$SHA" --arg repo "$HEAD_REPO" '
               if .state != "open" or .draft or .head.sha != $sha or
                  .head.repo.full_name != $repo or .base.ref != "main" then
                 "PR changed or closed; wait for CI on the current head."
@@ -81,6 +87,33 @@ jobs:
           if [[ $(jq -r '.mergeable' <<< "$live") != true ]]; then
             echo "::error::GitHub did not finish evaluating mergeability for PR #$pr."
             exit 1
+          fi
+
+          if [[ "$HEAD_REPO" != "$GH_REPO" ]]; then
+            # Only present repository maintainers can authorize this exact public-fork revision.
+            # Process each reviewer's latest decisive review, including a dismissed or negative review.
+            reviewers=$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$pr/reviews?per_page=100" | jq -r --arg sha "$SHA" '
+              flatten | map(select(.user.login != null and .state != "COMMENTED" and .state != "PENDING"))
+              | group_by(.user.login)[] | max_by(.id) | select(.commit_id == $sha)
+              | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED")
+              | [.user.login, .state] | @tsv
+            ')
+            approved=false
+            while IFS=$'\t' read -r reviewer decision; do
+              [[ -n "$reviewer" && "$reviewer" != "$(jq -r '.user.login' <<< "$live")" ]] || continue
+              [[ "$reviewer" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || continue
+              permission=$(gh api "repos/$GH_REPO/collaborators/$reviewer/permission" --jq .permission)
+              case "$permission" in admin|maintain|write) ;; *) continue ;; esac
+              if [[ "$decision" == CHANGES_REQUESTED ]]; then
+                note "PR #$pr: a maintainer requested changes to this revision."
+                exit 0
+              fi
+              approved=true
+            done <<< "$reviewers"
+            if [[ "$approved" != true ]]; then
+              note "PR #$pr: this fork revision needs a maintainer approval."
+              exit 0
+            fi
           fi
 
           # Enforced branch protection is the final authority; SHA forbids merging a new head.
