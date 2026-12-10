@@ -15,6 +15,7 @@ import {
   STARTING_COINS,
 } from '../shared/content';
 import { castLine, type Fishing, reelLine } from '../shared/fishing';
+import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { type Layout, loadLayout } from '../shared/layout';
 import type { MapRecipe } from '../shared/map-recipe';
@@ -335,7 +336,7 @@ export function applyAction(
           message = '가방에 필요한 물건이 없어.';
           break;
         }
-        if ((m.op === 'plant-tree' || m.op === 'place-bench') && typeof m.index === 'number') {
+        if (needsPlacementSpace(m.op) && typeof m.index === 'number') {
           const at = garden.actionSpot(m.index);
           if (at && occupants.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 29)) {
             message = '다른 덱코가 비켜나면 놓을 수 있어.';

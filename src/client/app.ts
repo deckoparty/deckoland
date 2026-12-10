@@ -11,6 +11,7 @@ import {
   STARTING_COINS,
 } from '../shared/content';
 import { CAST_RANGE, canCast, castLine, type Fishing, reelLine } from '../shared/fishing';
+import { needsPlacementSpace } from '../shared/furniture';
 import {
   cellAt,
   cellCenter,
@@ -565,7 +566,7 @@ export class Game {
     }
     const spot = actionSpot(action.index)!;
     const d = this.distanceTo(spot);
-    const needsSpace = (action.op === 'plant-tree' || action.op === 'place-bench') && d < 29;
+    const needsSpace = needsPlacementSpace(action.op) && d < 29;
     if (d <= REACH - 5 && !needsSpace) {
       this.route = [];
       this.target = null;

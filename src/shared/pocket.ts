@@ -1,35 +1,44 @@
 import { z } from 'zod';
+import { type Furniture, lifting, placing } from './furniture';
+
+const count = z.number().int().min(0).max(99);
 
 export const pocketSchema = z.object({
-  seeds: z.number().int().min(0).max(99),
-  saplings: z.number().int().min(0).max(99),
-  benches: z.number().int().min(0).max(99),
-  mats: z.number().int().min(0).max(99),
+  seeds: count,
+  saplings: count,
+  benches: count,
+  mats: count,
+  flowers: count.default(6),
+  fences: count.default(12),
+  lanterns: count.default(4),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
-export const starterPocket = (): Pocket => ({ seeds: 12, saplings: 6, benches: 3, mats: 3 });
-const COST: Partial<Record<string, keyof Pocket>> = {
-  sow: 'seeds',
-  'plant-tree': 'saplings',
-  'place-bench': 'benches',
-  'place-mat': 'mats',
-};
-const RETURN: Partial<Record<string, keyof Pocket>> = {
-  reap: 'seeds',
-  'pull-tree': 'saplings',
-  'lift-bench': 'benches',
-  'lift-mat': 'mats',
+export const starterPocket = (): Pocket => pocketSchema.parse({ seeds: 12, saplings: 6, benches: 3, mats: 3 });
+const ITEM_KEY: Record<Furniture, keyof Pocket> = {
+  bench: 'benches',
+  mat: 'mats',
+  flowers: 'flowers',
+  fence: 'fences',
+  lantern: 'lanterns',
 };
 
+function itemCost(op: string): keyof Pocket | undefined {
+  if (op === 'sow') return 'seeds';
+  if (op === 'plant-tree') return 'saplings';
+  const item = placing(op);
+  return item && ITEM_KEY[item];
+}
+
 export function canSpend(pocket: Pocket, op: string): boolean {
-  const key = COST[op];
+  const key = itemCost(op);
   return !key || pocket[key] > 0;
 }
 
 /** Apply to the actor only, and only after the cell edit has actually succeeded. */
 export function settlePocket(pocket: Pocket, op: string): void {
-  const spend = COST[op];
-  const gain = RETURN[op];
+  const spend = itemCost(op);
+  const item = lifting(op);
+  const gain = op === 'reap' ? 'seeds' : op === 'pull-tree' ? 'saplings' : item && ITEM_KEY[item];
   if (spend) pocket[spend] = Math.max(0, pocket[spend] - 1);
   if (gain) pocket[gain] = Math.min(99, pocket[gain] + (op === 'reap' ? 2 : 1));
 }

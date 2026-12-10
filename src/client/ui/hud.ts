@@ -29,6 +29,9 @@ const TOOL_LABEL: Record<Tool, string> = {
   bench: '벤치',
   mat: '돗자리',
   rod: '낚싯대',
+  flowers: '화단',
+  fence: '나무 울타리',
+  lantern: '정원등',
 };
 const WEATHER_LABEL: Record<string, string> = { clear: '맑음', rain: '비', snow: '눈' };
 const clockFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -66,6 +69,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       bagSaplings: pocket.saplings,
       bagBenches: pocket.benches,
       bagMats: pocket.mats,
+      bagFlowers: pocket.flowers,
+      bagFences: pocket.fences,
+      bagLanterns: pocket.lanterns,
       bagSeeds: pocket.seeds,
       bagCrops: harvest,
       bagFruit: fruit,

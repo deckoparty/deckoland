@@ -34,7 +34,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     c.closePath();
     c.fill();
   };
-  c.fillStyle = '#92b4b8';
+  c.fillStyle = '#83afb3';
   c.fillRect(0, 0, width, height);
   polygon(shore, '#b6c594');
   if (full) {
@@ -64,10 +64,11 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     c.font = '700 19px system-ui';
     c.textAlign = 'center';
     c.fillStyle = '#394e42';
-    for (const name of ['north', 'south', 'pond', 'trail', 'plaza']) {
+    for (const name of ['north', 'south', 'pond', 'trail', 'plaza', 'west']) {
       const spot = places[name]!;
       const p = at(spot);
-      c.fillText(name === 'trail' ? '과수원' : name === 'plaza' ? '광장' : spot.label, p.x, p.y - 6);
+      const x = name === 'west' ? p.x + 12 : p.x;
+      c.fillText(name === 'trail' ? '과수원' : name === 'plaza' ? '광장' : spot.label, x, p.y - 6);
     }
   }
   for (const peer of game.peers.values())

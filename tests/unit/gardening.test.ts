@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { GROW_MS } from '../../src/shared/content';
 import {
+  adjoining,
+  blockedByObject,
   cellAt,
   cellCenter,
   editableCell,
@@ -16,6 +18,7 @@ import {
   TREE_GROW_MS,
   tendGround,
 } from '../../src/shared/gardening';
+import { canSpend, pocketSchema, settlePocket } from '../../src/shared/pocket';
 
 const now = 1_000_000;
 const patch = { x: 528, y: 486 };
@@ -56,10 +59,60 @@ test('protects river, bridge, houses and scenery, but makes the old garden edita
     { x: 930, y: 511 },
     { x: 441, y: 362 },
     { x: 373, y: 571 },
-    { x: -1400, y: 500 },
+    { x: -1800, y: 920 },
+    { x: -1350, y: 350 },
   ]) {
     expect(editableCell(cellAt(p))).toBe(false);
     expect(tendGround(emptyGround(), p, 'till', cellAt(p), now)).toBeNull();
+  }
+});
+
+test('west coast edits use additive IDs and can join old paths across the grid seam', () => {
+  const coast = { x: -1276, y: 918 };
+  const old = { x: -1232, y: 918 };
+  const a = cellAt(coast);
+  const b = cellAt(old);
+  expect(a).toBe(6519);
+  expect(b).toBe(1675);
+  expect(cellCenter(a)).toEqual(coast);
+  expect(cellCenter(b)).toEqual(old);
+  expect(adjoining(a)[1]).toBe(b);
+  expect(adjoining(b)[3]).toBe(a);
+  const ground = emptyGround();
+  expect(tendGround(ground, coast, 'lay', a, now)).toBeTruthy();
+  expect(tendGround(ground, coast, 'lay', b, now)).toBeTruthy();
+  expect(groundSchema.parse(JSON.parse(JSON.stringify(ground))).cells).toEqual({ [a]: -2, [b]: -2 });
+});
+
+test('coastal furniture can be placed, saved, and lifted, keeping old pocket counts', () => {
+  const pocket = pocketSchema.parse({ seeds: 2, saplings: 0, benches: 1, mats: 0 });
+  expect(pocket).toEqual({ seeds: 2, saplings: 0, benches: 1, mats: 0, flowers: 6, fences: 12, lanterns: 4 });
+  const coast = { x: -1584, y: 918 };
+  const cell = cellAt(coast);
+  const near = { x: coast.x, y: coast.y - 36 };
+  let ground = emptyGround();
+  for (const [kind, key] of [
+    ['flowers', 'flowers'],
+    ['fence', 'fences'],
+    ['lantern', 'lanterns'],
+  ] as const) {
+    const count = pocket[key];
+    const put = `place-${kind}` as const;
+    expect(landAction(ground, kind, cell, now)?.op).toBe(put);
+    if (kind !== 'flowers') expect(tendGround(ground, coast, put, cell, now)).toBeNull();
+    expect(canSpend(pocket, put)).toBe(true);
+    expect(tendGround(ground, near, put, cell, now)).toBeTruthy();
+    settlePocket(pocket, put);
+    expect(pocket[key]).toBe(count - 1);
+    ground = groundSchema.parse(JSON.parse(JSON.stringify(ground)));
+    expect(objectAt(ground, cell)?.kind).toBe(kind);
+    expect(blockedByObject(ground, coast.x, coast.y)).toBe(kind !== 'flowers');
+    expect(landAction(ground, 'hand', cell, now)).toBeNull();
+    const take = `lift-${kind}` as const;
+    expect(landAction(ground, kind, cell, now)?.op).toBe(take);
+    expect(tendGround(ground, near, take, cell, now)).toBeTruthy();
+    settlePocket(pocket, take);
+    expect(pocket[key]).toBe(count);
   }
 });
 
