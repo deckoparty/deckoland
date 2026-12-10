@@ -24,13 +24,20 @@ bun run check               # Biome 린트·포맷 + 클라이언트/서버 tsc
 bun test                    # 단위 테스트 + 로컬 Wrangler 대상 Durable Object 통합 테스트
 bun run test:unit           # 단위 테스트만
 bunx playwright install chromium   # 브라우저 테스트 최초 1회
-bun run test:e2e            # 브라우저 회귀 테스트 (입력·렌더링·공유 공간·오프라인 파일)
+bun run test:e2e:smoke      # CI와 같은 핵심 브라우저 테스트
+bun run test:e2e            # 전체 브라우저 회귀 테스트 (입력·렌더링·공유 공간·오프라인 파일)
 bun run build               # dist/ (Worker 정적 에셋) + 덱코랜드 - 플레이.html (오프라인 단일 파일)
 bun run dev                 # 로컬 Wrangler dev + 클라이언트 자동 리빌드, 기본 http://127.0.0.1:8787 (`--port`로 변경)
 bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 확인 후)
 ```
 
 `bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`. 다른 작업 트리에서 브라우저 테스트를 동시에 돌릴 때는 각각 다른 `DECKO_E2E_PORT`(기본 `8799`)와 `DECKO_INSPECTOR_PORT`를 지정합니다.
+
+## CI 검증 범위
+
+PR과 `main`의 필수 `check`는 정적 검사, 단위·Worker 통합 테스트, 두 빌드 타깃, 핵심 브라우저 테스트만 실행합니다. 브라우저에서는 첫 입장과 두 번째 주민의 초대 참가, 이름 변경과 패스키 복귀, 오프라인 파일 실행을 확인합니다.
+
+HiDPI·긴 이동·낚시 등 전체 브라우저 회귀 테스트는 로컬에서 `bun run test:e2e`로 실행하거나, GitHub Actions의 `CI`에서 `Run the full browser suite without deploying`을 선택해 실행합니다. CLI에서는 `gh workflow run ci.yml --ref main -f full_browser=true`를 사용합니다. 전체 검수만 실행한 경우 운영에 배포하지 않습니다.
 
 ## 구조
 

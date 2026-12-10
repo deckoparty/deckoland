@@ -399,7 +399,7 @@ test('hands, hoe and path change the village beyond the old farm and survive a r
   await modeAt(528, 486).toBe('grass');
 });
 
-test('first arrivals choose a Decko, create a space and join from its invitation', async ({
+test('first arrivals choose a Decko, create a space and join from its invitation @smoke', async ({
   browser,
   baseURL,
 }, testInfo) => {
@@ -631,7 +631,7 @@ test('trees, seats and picnic mats are editable world objects', async ({ page },
   await item(bench.x, bench.y).toBeNull();
 });
 
-test('single-file build runs offline and refuses to join a space', async ({ page }, testInfo) => {
+test('single-file build runs offline and refuses to join a space @smoke', async ({ page }, testInfo) => {
   const file = pathToFileURL(path.resolve('덱코랜드 - 플레이.html')).href;
   await boot(page, `${file}?test`);
   expect(await page.evaluate(() => document.getElementById('netState')!.textContent)).toBe('혼자 플레이');
