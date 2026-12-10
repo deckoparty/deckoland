@@ -58,7 +58,15 @@ function tile(kind: 'grass' | 'sand' | 'water', size: number): HTMLCanvasElement
 
 export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: GridTerrain): void {
   const grass = g.createPattern(tile('grass', 480), 'repeat')!;
-  const sand = g.createPattern(tile('sand', 192), 'repeat')!;
+  const sandTile = tile('sand', 192);
+  const sand = g.createPattern(sandTile, 'repeat')!;
+  const seabed = document.createElement('canvas');
+  seabed.width = seabed.height = sandTile.width;
+  const seabedInk = seabed.getContext('2d')!;
+  seabedInk.drawImage(sandTile, 0, 0);
+  seabedInk.fillStyle = '#6caeaa9a';
+  seabedInk.fillRect(0, 0, seabed.width, seabed.height);
+  const underwaterSand = g.createPattern(seabed, 'repeat')!;
   const water = g.createPattern(tile('water', 256), 'repeat')!;
   g.save();
   g.translate(-box.x, -box.y);
@@ -76,8 +84,15 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
 
   g.lineJoin = 'round';
   traceGrid(g, grid.land);
-  // Fade the shallows in small steps. There is no hard contour on open water.
-  glaze(g, '#cde6b9', 114, 12, 5, 0.017);
+  // The beach continues as a shallow sand shelf under water. Fade the
+  // material out with depth; don't add it to the navigable land path.
+  g.strokeStyle = underwaterSand;
+  for (let width = 134; width >= 5; width -= 4.3) {
+    g.lineWidth = width;
+    g.globalAlpha = width > 70 ? 0.014 : 0.077;
+    g.stroke();
+  }
+  g.globalAlpha = 1;
   g.fillStyle = grass;
   g.fill('evenodd');
   g.save();

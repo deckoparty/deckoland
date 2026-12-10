@@ -245,6 +245,49 @@ function mailbox(g: CanvasRenderingContext2D): void {
   g.stroke();
 }
 
+/** A curbside red letter box on one slender wood post, with the old foot anchor. */
+function curbMailbox(g: CanvasRenderingContext2D): void {
+  ellipse(g, 66, 104, 16, 4, '#594d3437');
+  g.fillStyle = '#8e6c4a';
+  g.fillRect(62, 79, 6, 25);
+  g.fillStyle = '#bb9665';
+  g.fillRect(62, 80, 2, 23);
+  g.fillStyle = '#9f493d';
+  g.beginPath();
+  g.moveTo(45, 82);
+  g.lineTo(45, 68);
+  g.quadraticCurveTo(46, 61, 53, 60);
+  g.lineTo(80, 60);
+  g.quadraticCurveTo(87, 60, 88, 68);
+  g.lineTo(88, 79);
+  g.lineTo(74, 83);
+  g.lineTo(45, 83);
+  g.fill();
+  g.fillStyle = '#d26853';
+  g.beginPath();
+  g.moveTo(47, 80);
+  g.lineTo(47, 71);
+  g.quadraticCurveTo(47, 61, 56, 61);
+  g.lineTo(79, 61);
+  g.quadraticCurveTo(85, 61, 86, 67);
+  g.lineTo(64, 69);
+  g.lineTo(64, 80);
+  g.fill();
+  g.fillStyle = '#bd5548';
+  g.beginPath();
+  g.moveTo(49, 80);
+  g.lineTo(49, 72);
+  g.quadraticCurveTo(49, 65, 55.5, 65);
+  g.quadraticCurveTo(62, 65, 62, 72);
+  g.lineTo(62, 80);
+  g.fill();
+  g.fillStyle = '#f3d7a6';
+  g.fillRect(52, 72, 7, 1.6);
+  g.fillStyle = '#e58365';
+  g.fillRect(75, 57, 2, 18);
+  g.fillRect(76, 57, 8, 6);
+}
+
 export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
   for (const name of [
     'apple',
@@ -272,6 +315,11 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
     else tree(g, name.split('-')[0]!, !name.endsWith('-bare'));
     t.refresh();
   }
+  const post = textures.createCanvas('a-grid-mailbox', W * 2, W * 2)!;
+  const art = post.getContext();
+  art.scale(2, 2);
+  curbMailbox(art);
+  post.refresh();
 }
 
 export function buildATreeArt(textures: Phaser.Textures.TextureManager): void {

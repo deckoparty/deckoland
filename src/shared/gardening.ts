@@ -186,8 +186,8 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     for (const [index, obj] of gridObjects(state)) {
       const p = cellCenter(index);
       const tree = treeObject(obj) && treeMature(obj, now);
-      const w = tree ? 45 : 22;
-      const top = tree ? 90 : isFurniture(obj.kind) ? FURNITURE_SPEC[obj.kind].top : 30;
+      const w = tree ? (recipe?.version === 2 ? 49 : 45) : 22;
+      const top = tree ? (recipe?.version === 2 ? 106 : 90) : isFurniture(obj.kind) ? FURNITURE_SPEC[obj.kind].top : 30;
       if (p.y > front && Math.abs(p.x - point.x) < w && point.y >= p.y - top && point.y <= p.y + 17) {
         hit = index;
         front = p.y;

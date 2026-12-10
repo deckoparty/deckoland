@@ -54,10 +54,11 @@ export class VillageCamera {
     if (Math.abs(focus - this.focusMix) < 0.002) this.focusMix = focus;
   }
 
-  frame(vw: number, vh: number, room: Point): { cam: Point; scale: number } {
+  frame(vw: number, vh: number, room: Point, closeOutdoors = false): { cam: Point; scale: number } {
     const { x, y, w, h } = this.bounds;
-    const rest = Math.max(vh / h, vw / w, Math.min(1.22, Math.max(0.77, vw / 1410)));
-    const close = Math.min(3.1, Math.max(rest * 1.65, Math.min(vw / (214 * 1.45), vh / (228 * 1.53))));
+    const original = Math.max(vh / h, vw / w, Math.min(1.22, Math.max(0.77, vw / 1410)));
+    const rest = closeOutdoors ? Math.max(original, Math.min(1.43, Math.max(0.91, vw / 1040))) : original;
+    const close = Math.min(3.1, Math.max(original * 1.65, Math.min(vw / (214 * 1.45), vh / (228 * 1.53))));
     const mix = this.focusMix;
     const scale = rest + (Math.max(close, rest) - rest) * mix;
     const width = vw / scale;

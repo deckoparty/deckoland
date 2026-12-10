@@ -12,6 +12,9 @@ export const pocketSchema = z.object({
   fences: count.default(12),
   lanterns: count.default(4),
   mailboxes: count.default(1),
+  hoes: count.default(0),
+  rods: count.default(0),
+  pathKits: count.default(0),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
 export const starterPocket = (): Pocket => pocketSchema.parse({ seeds: 12, saplings: 6, benches: 3, mats: 3 });

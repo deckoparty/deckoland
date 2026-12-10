@@ -1,3 +1,4 @@
+import { ownsTool, ownsToolForAction } from '../shared/gear';
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
@@ -95,6 +96,7 @@ export interface Profile extends Identity {
   weather: 'auto' | 'clear' | 'rain' | 'snow';
   time: 'auto' | 'dawn' | 'morning' | 'day' | 'evening' | 'night';
   lowMotion: boolean;
+  cameraRange: 'near' | 'wide';
 }
 
 export interface StyleDraft {
@@ -147,14 +149,16 @@ export const defaultProfile = (): Profile => ({
   weather: 'auto',
   time: 'auto',
   lowMotion: false,
+  cameraRange: 'near',
 });
 
 function viewSettings(raw: Record<string, unknown>) {
-  const { time, weather, lowMotion } = raw;
+  const { time, weather, lowMotion, cameraRange } = raw;
   return {
     ...((time === 'auto' || time === 'day' || time === 'evening' || time === 'night') && { time }),
     ...((weather === 'auto' || weather === 'clear' || weather === 'rain' || weather === 'snow') && { weather }),
     ...(typeof lowMotion === 'boolean' && { lowMotion }),
+    ...((cameraRange === 'near' || cameraRange === 'wide') && { cameraRange }),
   } satisfies Partial<Profile>;
 }
 
@@ -275,6 +279,7 @@ export class Game {
     this.worldTitle = title;
     this.homeSlots = [0];
     this.useMap(this.state.map);
+    if (this.gearMode) this.tool = 'hand';
     this.setSlot(0);
     this.sync();
     const saved = this.save();
@@ -568,8 +573,17 @@ export class Game {
     return !!this.route.length;
   }
 
+  get gearMode(): boolean {
+    return this.layout.recipe?.version === 2;
+  }
+
+  canEquip(tool: Tool): boolean {
+    return !this.gearMode || ownsTool(this.state.pocket, tool);
+  }
+
   equip(tool: Tool): void {
     if (this.indoors || this.modal || this.tool === tool) return;
+    if (!this.canEquip(tool)) return void this.notice('먼저 상점에서 도구를 사야 해.');
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = tool;
     this.route = [];
@@ -669,7 +683,8 @@ export class Game {
       this.notice('여기서 잠깐 쉬어 가.');
       return;
     }
-    if (!canSpend(this.state.pocket, op)) return void this.notice('가방에 필요한 물건이 없어.');
+    if (!canSpend(this.state.pocket, op) || (this.gearMode && !ownsToolForAction(this.state.pocket, op)))
+      return void this.notice('가방에 필요한 물건이 없어.');
     if (this.netStatus !== 'solo') return void this.locationAction('tend', { op, index });
     const text = tendGround(this.state.ground, this.p, op, index, this.worldNow());
     if (!text) return void this.notice(op === 'fruit' ? '과일이 다시 자라는 중이야.' : '이 자리는 이미 달라졌어.');
@@ -698,7 +713,7 @@ export class Game {
   }
 
   castAt(spot: Point): void {
-    if (this.indoors || this.modal || this.state.fishing) return;
+    if (this.indoors || this.modal || this.state.fishing || !this.canEquip('rod')) return;
     const { walking } = this.layout;
     if (!canCast(this.p, spot, walking)) {
       let closest: Point | null = null;
@@ -824,11 +839,12 @@ export class Game {
 
   /** Buys one shelf of the shop; online the server decides, solo applies the same rule here. */
   buy(id: string): void {
+    if (this.gearMode && this.modal !== 'shop') return;
     if (this.owner) {
       this.locationAction('buy', { op: id });
       return;
     }
-    const sale = buyItem(this.state, id);
+    const sale = buyItem(this.state, id, this.gearMode);
     if (!sale.ok) return void this.notice(sale.message);
     this.sound.beep(660, 0.08);
     this.save();

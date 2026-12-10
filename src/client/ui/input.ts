@@ -6,6 +6,8 @@ import { buttonEl, el } from './dom';
 export interface InputActions {
   act(): void;
   equip(tool: Tool): void;
+  useSlot(index: number): void;
+  cycleSlot(direction: number): void;
   openPanel(name: 'style' | 'menu' | 'bag' | 'map'): void;
   closePanel(): void;
   toggleChat(): void;
@@ -107,7 +109,8 @@ export class Input {
         this.actions.act();
       } else if (!e.repeat && !game.indoors && /^[1-7]$/.test(k)) {
         e.preventDefault();
-        this.actions.equip(TOOLS[Number(k) - 1]!);
+        if (game.gearMode) this.actions.useSlot(Number(k) - 1);
+        else this.actions.equip(TOOLS[Number(k) - 1]!);
       } else if (!e.repeat && !game.indoors && k === 'q') {
         e.preventDefault();
         this.actions.openPanel('bag');
@@ -252,7 +255,10 @@ export class Input {
     } else if (!['INPUT', 'TEXTAREA'].includes(active?.tagName ?? '')) {
       if (pressed(0)) this.actions.act();
       const scroll = Number(pressed(5)) - Number(pressed(4));
-      if (scroll) this.actions.equip(TOOLS[(TOOLS.indexOf(game.tool) + TOOLS.length + scroll) % TOOLS.length]!);
+      if (scroll) {
+        if (game.gearMode) this.actions.cycleSlot(scroll);
+        else this.actions.equip(TOOLS[(TOOLS.indexOf(game.tool) + TOOLS.length + scroll) % TOOLS.length]!);
+      }
       if (pressed(2) && !buttonEl('wave').hidden) buttonEl('wave').click();
       if (pressed(3) && !game.indoors) this.actions.openPanel('style');
       const x = (buttons[15] ? 1 : 0) - (buttons[14] ? 1 : 0) + (gp.axes[0] ?? 0);

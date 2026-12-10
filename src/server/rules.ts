@@ -17,6 +17,7 @@ import {
 import { castLine, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
+import { ownsToolForAction } from '../shared/gear';
 import { type Layout, loadLayout } from '../shared/layout';
 import type { MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
@@ -301,6 +302,10 @@ export function applyAction(
         break;
       }
       case 'cast': {
+        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, 'cast')) {
+          message = '낚싯대가 필요해.';
+          break;
+        }
         const { x, y } = user.player;
         const line =
           x == null || y == null || typeof m.x !== 'number' || typeof m.y !== 'number'
@@ -319,6 +324,10 @@ export function applyAction(
         break;
       }
       case 'reel': {
+        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, 'reel')) {
+          message = '낚싯대가 필요해.';
+          break;
+        }
         const { x, y } = user.player;
         const line = profile.fishing;
         profile.fishing = null;
@@ -333,7 +342,11 @@ export function applyAction(
         mark('');
         break;
       case 'tend': {
-        if (typeof m.op !== 'string' || !canSpend(profile.pocket, m.op)) {
+        if (
+          typeof m.op !== 'string' ||
+          !canSpend(profile.pocket, m.op) ||
+          (space.map?.version === 2 && !ownsToolForAction(profile.pocket, m.op))
+        ) {
           message = '가방에 필요한 물건이 없어.';
           break;
         }
@@ -358,6 +371,10 @@ export function applyAction(
       }
       case 'plant':
       case 'harvest': {
+        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, m.action === 'plant' ? 'sow' : 'reap')) {
+          message = '괭이가 필요해.';
+          break;
+        }
         const i = m.index;
         if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= PLOT_COUNT) {
           message = '이 텃밭 칸은 사용할 수 없어.';
@@ -454,7 +471,7 @@ export function applyAction(
           message = '상점에서 살 수 있어.';
           break;
         }
-        const sale = buyItem(profile, m.op);
+        const sale = buyItem(profile, m.op, space.map?.version === 2);
         if (!sale.ok) {
           message = sale.message;
           break;

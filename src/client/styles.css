@@ -1418,3 +1418,157 @@ input[type="checkbox"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* A island gear tray: four interchangeable positions, one bag outside the slots. */
+[data-gear-slots] #toolBar {
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 19px;
+}
+.quick-slots {
+  display: flex;
+  gap: 5px;
+}
+[data-gear-slots] #toolBar .quick-item,
+[data-gear-slots] #bagButton {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  border: 1px solid #e0cba3;
+  background: #f8edcf;
+  box-shadow: inset 0 1px 2px #947b4338;
+}
+[data-gear-slots] #toolBar .quick-item[data-empty] {
+  background: #eadcb7;
+}
+[data-gear-slots] #toolBar .quick-item[data-unavailable] .quick-art {
+  opacity: 0.48;
+}
+[data-gear-slots] #toolBar .quick-item[aria-pressed="true"] {
+  border-color: #ae8b45;
+  background: #fae6a7;
+  transform: translateY(-2px);
+  box-shadow: 0 2px #b89a61;
+}
+[data-gear-slots] #bagButton {
+  box-shadow: none;
+  background: #f1e3be;
+}
+.quick-art {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #836f4c;
+  font-size: 19px;
+}
+#toolBar .quick-art svg {
+  width: 34px;
+  height: 34px;
+  stroke: none;
+}
+.quick-art canvas {
+  width: 34px;
+  height: 25px;
+}
+[data-gear-slots] #toolBar kbd {
+  right: 2px;
+  bottom: 2px;
+  color: #785c37;
+}
+.gear-section {
+  margin: 9px 0 17px;
+}
+.bag-slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px 9px;
+}
+.bag-slot-row > span {
+  font-size: 13px;
+  font-weight: 750;
+}
+#bagSlots {
+  display: flex;
+  gap: 3px;
+}
+#bagSlots button,
+#emptyGearSlot {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid #ddc59b;
+  color: var(--ink);
+  background: var(--paper-2);
+  font-weight: 730;
+}
+#bagSlots [aria-pressed="true"] {
+  background: #f6df9d;
+  border-color: #b89755;
+}
+#emptyGearSlot {
+  padding-inline: 9px;
+}
+#emptyGearSlot:disabled {
+  opacity: 0.5;
+}
+#bagGearHint {
+  margin: 9px 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.gear-items {
+  margin-bottom: 0;
+}
+.gear-items [data-gear-art],
+.shop-tool-art {
+  display: grid;
+  place-items: center;
+  width: 47px;
+  height: 40px;
+}
+.gear-items [data-gear-art] svg,
+.shop-tool-art svg {
+  width: 39px;
+  height: 39px;
+}
+.gear-items button:disabled {
+  opacity: 0.6;
+}
+[data-gear-slots] .shop-items {
+  gap: 9px;
+}
+[data-gear-slots] .shop-items li {
+  gap: 4px;
+  padding-block: 9px;
+}
+[data-gear-slots] .shop-items button {
+  min-height: 44px;
+}
+@media (max-width: 440px) {
+  [data-gear-slots] .world-readout {
+    padding-inline: 6px 8px;
+    column-gap: 5px;
+    min-height: 44px;
+  }
+  [data-gear-slots] .world-readout .wx {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+  }
+  [data-gear-slots] .world-readout b {
+    font-size: 13px;
+  }
+  [data-gear-slots] #toolBar {
+    gap: 7px;
+    padding: 5px;
+  }
+  [data-gear-slots] #toolBar .quick-item,
+  [data-gear-slots] #bagButton {
+    width: 44px;
+    height: 44px;
+  }
+}

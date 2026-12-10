@@ -68,6 +68,7 @@
             <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
             <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
             <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
+            <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
             <button id="bagButton" type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l2 11H4zM8 9V6a4 4 0 0 1 8 0v3m-8 6h8"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
         </div>
@@ -218,6 +219,19 @@
 
           <div data-panel="bag" hidden>
             <h2>가방</h2>
+            <section id="gearSection" class="gear-section" aria-label="도구와 슬롯" hidden>
+              <div class="bag-slot-row">
+                <span>넣을 슬롯</span>
+                <div id="bagSlots" role="group" aria-label="넣을 슬롯"></div>
+                <button type="button" id="emptyGearSlot">비우기</button>
+              </div>
+              <p id="bagGearHint">슬롯을 고르고 가진 도구를 골라 봐.</p>
+              <div class="bag-items gear-items" aria-label="도구">
+                <button data-tool="hoe" type="button"><span data-gear-art="hoe"></span><span>괭이</span><b id="bagHoes">0</b></button>
+                <button data-tool="rod" type="button"><span data-gear-art="rod"></span><span>낚싯대</span><b id="bagRods">0</b></button>
+                <button data-tool="path" type="button"><span data-gear-art="path"></span><span>흙길 키트</span><b id="bagPathKits">0</b></button>
+              </div>
+            </section>
             <div class="bag-items" aria-label="배치할 물건">
               <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
               <button data-tool="bench" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>벤치</span><b id="bagBenches">0</b></button>
@@ -303,6 +317,9 @@
             </div>
             <div class="stack">
               <button class="hudbtn" id="sound" aria-pressed="false">소리 끔</button>
+              <label id="cameraRangeRow" hidden>야외 시야
+                <select id="cameraRange"><option value="near">가까이</option><option value="wide">넓게</option></select>
+              </label>
               <label style="display:flex;align-items:center">
                 <input type="checkbox" id="lowMotion" />
                 카메라 움직임과 날씨 효과 줄이기

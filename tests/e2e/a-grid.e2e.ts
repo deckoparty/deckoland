@@ -24,6 +24,64 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.selectOption('#set-time', 'day');
   await page.click('#closeModal');
 
+  const nearScale = await page.evaluate(() => window.deckoTest.get().scale);
+  await page.click('#menuToggle');
+  await page.click('#settings');
+  await page.selectOption('#cameraRange', 'wide');
+  await page.click('#closeModal');
+  expect(await page.evaluate(() => window.deckoTest.get().scale)).toBeLessThan(nearScale * 0.85);
+  await page.click('#menuToggle');
+  await page.click('#settings');
+  await page.selectOption('#cameraRange', 'near');
+  await page.click('#closeModal');
+
+  await expect(page.locator('#quickSlots [data-empty]')).toHaveCount(4);
+  await page.keyboard.press('3');
+  await expect(page.locator('#gearSection [data-tool="path"]')).toBeDisabled();
+  await page.click('#closeModal');
+
+  const navigate = async (name: 'plaza' | 'home' | 'south') => {
+    await page.click('#mapButton');
+    await page.locator(`[data-panel="map"] [data-go="${name}"]`).click();
+    await page.waitForFunction(
+      (name) => {
+        const { p, route } = window.deckoTest.get();
+        const goal = window.deckoTest.places[name]!;
+        return route === 0 && Math.hypot(p.x - goal.x, p.y - goal.y) < 35;
+      },
+      name,
+      { timeout: 18000 },
+    );
+  };
+  const tap = async (p: { x: number; y: number }) => {
+    const pointer = await page.evaluate(({ x, y }) => {
+      const { cam, scale } = window.deckoTest.get();
+      return { x: (x - cam!.x) * scale, y: (y - cam!.y) * scale };
+    }, p);
+    await page.mouse.click(pointer.x, pointer.y);
+  };
+  await navigate('plaza');
+  const shop = await page.evaluate(() => window.deckoTest.places.shop!);
+  await tap(shop);
+  await page.waitForFunction(
+    ({ x, y }) => {
+      const { p, route } = window.deckoTest.get();
+      return route === 0 && Math.hypot(p.x - x, p.y - y) < 40;
+    },
+    shop,
+    { timeout: 12000 },
+  );
+  await page.keyboard.press('e');
+  await expect(page.locator('#shopItems')).toBeVisible();
+  await page.locator('[data-buy="path-kit"]').click();
+  await page.locator('[data-buy="rod"]').click();
+  await expect(page.locator('#shopCoins')).toHaveText('0');
+  await expect(page.locator('[data-buy="rod"]')).toBeDisabled();
+  await page.click('#closeModal');
+  await navigate('home');
+  await page.keyboard.press('3');
+  await page.locator('#gearSection [data-tool="path"]').click();
+  await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-pressed', 'true');
   const patches = await page.evaluate(() => {
     const candidates = [528, 572, 616, 660, 704, 484, 440].map((x) => [
       { x, y: 486 },
@@ -33,7 +91,6 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     return candidates.find((set) => set.every((p) => window.deckoTest.canLayPath(p)));
   });
   expect(patches).toBeDefined();
-  await page.keyboard.press('3');
   for (const p of patches!) {
     const pointer = await page.evaluate(({ x, y }) => {
       const { cam, scale } = window.deckoTest.get();
@@ -42,7 +99,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     await page.mouse.click(pointer.x, pointer.y);
     await expect.poll(() => page.evaluate((q) => window.deckoTest.groundAt(q), p)).toBe('path');
   }
-  await page.keyboard.press('1');
+  await page.keyboard.press('3');
   await page.screenshot({ path: info.outputPath('a-island-path-and-river.png'), animations: 'disabled' });
   await page.click('#mapButton');
   await expect(page.locator('#fullMap')).toBeVisible();
@@ -93,6 +150,12 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.getByRole('button', { name: '봄섬', exact: true }).click();
   await expect(page.locator('#arrival')).toBeHidden();
   expect(await page.evaluate(() => JSON.stringify(window.deckoTest.get().map))).toBe(original);
+  await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-label', '슬롯 3: 흙길');
+  expect(await page.evaluate(() => window.deckoTest.get().pocket.rods)).toBe(1);
+  await page.keyboard.press('2');
+  await page.locator('#gearSection [data-tool="rod"]').click();
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().tool)).toBe('rod');
+  await expect(page.locator('[data-quick-slot="1"]')).toHaveAttribute('aria-pressed', 'true');
   for (const p of patches!) expect(await page.evaluate((q) => window.deckoTest.groundAt(q), p)).toBe('path');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe('{"unchanged":true}');
   expect(errors).toEqual([]);

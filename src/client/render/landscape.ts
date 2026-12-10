@@ -645,8 +645,8 @@ export class Landscape {
     for (const [i, { x: tx, y: ty, r, kind }] of terrain.roots.entries()) {
       if (grid) {
         const portrait = kind === 'palm' ? 'palm' : ty < -85 && i % 3 !== 0 ? 'pine' : 'meadow';
-        const w = portrait === 'palm' ? Math.max(110, r * 3.9) : r * 4.05;
-        const h = portrait === 'palm' ? Math.max(142, r * 4.8) : r * (portrait === 'pine' ? 5.05 : 4.5);
+        const w = portrait === 'palm' ? Math.max(118, r * 4.22) : r * 4.45;
+        const h = portrait === 'palm' ? Math.max(160, r * 5.6) : r * (portrait === 'pine' ? 5.95 : 5.37);
         const foot = portrait === 'palm' ? 0.85 : 0.84;
         this.add(
           `a-${portrait}-${i}`,
@@ -688,7 +688,13 @@ export class Landscape {
     this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
       building(g, w, h, (villageMap.places.shop!.x - shop.x) / w, 'blue', true),
     );
-    const homeBox = houseBox(villageMap.homes[0]!.door);
+    const exteriorBox = (position: Point): Rect => {
+      const box = houseBox(position);
+      if (!grid) return box;
+      const h = Math.round(box.h * 1.09);
+      return { ...box, y: box.y + box.h - h, h };
+    };
+    const homeBox = exteriorBox(villageMap.homes[0]!.door);
     for (const roof of Object.keys(ROOFS) as Roof[]) {
       this.texture(roofKey(roof), homeBox, (g, w, h) =>
         grid ? paintAHouse(g, w, h, ROOFS[roof]) : building(g, w, h, 0.68, roof, false),

@@ -133,7 +133,7 @@ export class VillageScene extends Phaser.Scene {
     this.landscape = new Landscape(this, this.app.layout.terrain);
     this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
     this.client.painter.setGridArt((key) => {
-      const texture = `grid-${key}`;
+      const texture = `${key === 'mailbox' && this.app.gearMode ? 'a-' : ''}grid-${key}`;
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
     });
     this.garden = new GardenPainter(this);
@@ -328,7 +328,12 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private frameCamera(room: { cx: number; cy: number }): void {
-    const { cam, scale } = this.cameraMotion.frame(this.vw, this.vh, { x: room.cx, y: room.cy });
+    const { cam, scale } = this.cameraMotion.frame(
+      this.vw,
+      this.vh,
+      { x: room.cx, y: room.cy },
+      this.app.gearMode && this.app.state.cameraRange !== 'wide',
+    );
     this.cam = cam;
     this.zoom = scale;
     this.cameras.main
@@ -737,8 +742,11 @@ export class VillageScene extends Phaser.Scene {
       decor.setVisible(!!(planter || home?.decor === 'lamp')).setTexture(planter ? 'stamp-planter' : 'stamp-lamp');
     }
 
-    for (const [slot, box] of this.postboxes.entries())
+    const postboxTexture = game.gearMode ? 'a-grid-mailbox' : 'grid-mailbox';
+    for (const [slot, box] of this.postboxes.entries()) {
+      if (box.texture.key !== postboxTexture) box.setTexture(postboxTexture);
       box.setVisible(game.homeSlots.includes(slot)).setAlpha(slot === game.slot ? 1 - roomAlpha : 1);
+    }
     const ownBox = this.postboxes[game.slot];
     this.newLetter.setVisible(!!ownBox?.visible && !game.indoors && !game.arriving && game.unreadLetters > 0);
     if (ownBox) this.newLetter.setPosition(ownBox.x, ownBox.y - 55);

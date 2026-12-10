@@ -1,244 +1,161 @@
-// A plaster cottage. Artwork only: same 190×150 projection as the house lot
-// and the door still meets that lot at x=129, facing the front of the village.
-type Point = readonly [number, number];
+// Front-elevated cottage for the A island. One level facade, a narrow roof
+// plane, warm matte materials. Door and step anchor the unchanged home lot.
+type P = readonly [number, number];
 
-const FRONT_ORIGIN_X = 62;
-const FRONT_ORIGIN_Y = 84;
-const FRONT_TILT = -0.077;
-
-function path(g: CanvasRenderingContext2D, points: readonly Point[]): void {
+function poly(g: CanvasRenderingContext2D, paint: string, points: readonly P[]): void {
+  g.fillStyle = paint;
   g.beginPath();
   g.moveTo(...points[0]!);
-  for (const point of points.slice(1)) g.lineTo(...point);
+  for (const p of points.slice(1)) g.lineTo(...p);
   g.closePath();
-}
-
-function shape(g: CanvasRenderingContext2D, paint: string | CanvasGradient, points: readonly Point[]): void {
-  path(g, points);
-  g.fillStyle = paint;
   g.fill();
 }
 
-function line(g: CanvasRenderingContext2D, paint: string, w: number, ...points: Point[]): void {
-  g.beginPath();
-  g.moveTo(...points[0]!);
-  for (const point of points.slice(1)) g.lineTo(...point);
+function stroke(g: CanvasRenderingContext2D, paint: string, width: number, ...points: P[]): void {
   g.strokeStyle = paint;
-  g.lineWidth = w;
+  g.lineWidth = width;
   g.lineCap = 'round';
   g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(...points[0]!);
+  for (const p of points.slice(1)) g.lineTo(...p);
   g.stroke();
 }
 
-function panel(
+function rect(
   g: CanvasRenderingContext2D,
-  paint: string | CanvasGradient,
+  paint: string,
   x: number,
   y: number,
   w: number,
   h: number,
-  r = 1,
+  radius = 1,
 ): void {
-  g.beginPath();
-  g.roundRect(x, y, w, h, r);
   g.fillStyle = paint;
+  g.beginPath();
+  g.roundRect(x, y, w, h, radius);
   g.fill();
 }
 
 function contact(g: CanvasRenderingContext2D): void {
   g.save();
-  g.translate(99, 134.5);
-  g.rotate(-0.06);
-  g.scale(1, 0.154);
-  const shadow = g.createRadialGradient(-5, -6, 20, 0, 0, 89);
-  shadow.addColorStop(0, '#4f4c3a58');
-  shadow.addColorStop(0.66, '#584e3b25');
-  shadow.addColorStop(1, '#584e3b00');
-  g.fillStyle = shadow;
+  g.translate(96, 136);
+  g.scale(1, 0.15);
+  const shade = g.createRadialGradient(-4, -2, 16, 0, 0, 91);
+  shade.addColorStop(0, '#55493459');
+  shade.addColorStop(0.66, '#55493422');
+  shade.addColorStop(1, '#55493400');
+  g.fillStyle = shade;
   g.beginPath();
-  g.ellipse(0, 0, 89, 89, 0, 0, Math.PI * 2);
+  g.ellipse(0, 0, 91, 91, 0, 0, Math.PI * 2);
   g.fill();
   g.restore();
 }
 
-const frontBody: readonly Point[] = [
-  [62, 76],
-  [168, 68],
-  [168, 126],
-  [62, 135],
-];
-const sideBody: readonly Point[] = [
-  [18, 74],
-  [46, 51],
-  [62, 78],
-  [62, 135],
-  [18, 119],
-];
-
-function foundation(g: CanvasRenderingContext2D): void {
-  shape(g, '#9b8d76', [
-    [18, 113],
-    [62, 128],
-    [62, 137],
-    [18, 121],
-  ]);
-  shape(g, '#a99a80', [
-    [62, 128],
-    [168, 120],
-    [168, 128.5],
-    [62, 137],
-  ]);
-  line(g, '#60614a45', 1.15, [18, 120.7], [62, 136.6], [167, 128.3]);
-  line(g, '#eee2bb5c', 1.0, [18.4, 113.2], [62, 128.5], [167.6, 120.1]);
-  line(g, '#72634f48', 0.62, [21, 117.4], [61.6, 131.6], [166.5, 124.1]);
-  for (const [x, y] of [
-    [76, 127.5],
-    [93, 130],
-    [114, 124.6],
-    [136, 125.8],
-    [151, 121.7],
-    [35, 119.1],
-    [51, 126.8],
-  ] as const)
-    line(g, '#6c5b4a64', 0.55, [x, y], [x, y + 3]);
-}
-
-function roof(g: CanvasRenderingContext2D, light: string, shade: string): void {
-  const topL: Point = [45, 26];
-  const topR: Point = [146, 19];
-  const botR: Point = [179, 65];
-  const botL: Point = [78, 75];
-  const tileFace = [topL, topR, botR, botL];
-  shape(g, shade, [
-    [11, 71],
-    [72, 80],
-    [78, 75],
-    [179, 64],
-    [176, 75],
-    [79, 85],
-    [71, 89],
-    [12, 80],
-  ]);
-  shape(g, shade, [
-    [45, 26],
-    [78, 75],
-    [72, 80],
-    [11, 71],
-  ]);
-  shape(g, light, tileFace);
-
-  function roofPoint(u: number, v: number): Point {
-    const x = (1 - v) * (topL[0] + (topR[0] - topL[0]) * u) + v * (botL[0] + (botR[0] - botL[0]) * u);
-    const y = (1 - v) * (topL[1] + (topR[1] - topL[1]) * u) + v * (botL[1] + (botR[1] - botL[1]) * u);
-    return [x, y];
-  }
-
+function roof(g: CanvasRenderingContext2D, base: string, edge: string): void {
+  // The 26px covered top is the only projected roof surface. Its horizontal
+  // courses meet short hips at either end, rather than a visible side wall.
+  const roofPlane: readonly P[] = [
+    [15, 61],
+    [43, 33],
+    [149, 33],
+    [177, 61],
+  ];
+  poly(g, base, roofPlane);
   g.save();
-  path(g, tileFace);
+  g.beginPath();
+  g.moveTo(...roofPlane[0]!);
+  for (const p of roofPlane.slice(1)) g.lineTo(...p);
+  g.closePath();
   g.clip();
-  for (let row = 0; row < 6; row++) {
-    const v = (row + 0.5) / 6;
-    line(g, '#2636303b', 1.05, roofPoint(-0.14, v), roofPoint(0.51, v + 0.007), roofPoint(1.12, v - 0.005));
-    line(g, '#fff0c61c', 0.74, roofPoint(-0.07, v + 0.027), roofPoint(1.03, v + 0.028));
-    for (let k = 0; k <= 6; k++) {
-      const u = k / 6 + (row % 2) * 0.071 + (((row * 5 + k * 3) % 7) - 3) * 0.0053;
-      const end = Math.min(1.03, v + 0.16);
-      if (((row + 3) * (k + 4)) % 7 < 2)
-        shape(g, k % 2 === 1 ? '#292f300c' : '#fff0bf12', [
-          roofPoint(u, v + 0.016),
-          roofPoint(u + 0.15, v + 0.016),
-          roofPoint(u + 0.156, end),
-          roofPoint(u + 0.003, end),
+  for (const [row, y] of [36, 43, 50, 57].entries()) {
+    stroke(g, '#35413938', 0.95, [17, y], [78, y - 0.1], [112, y + 0.16], [176, y]);
+    if (row < 3) stroke(g, '#f9edc21f', 0.7, [18, y + 0.9], [177, y + 0.9]);
+    for (let k = 0; k < 9; k++) {
+      const x = 18 + k * 18.6 + (row % 2) * 7.8 + ((((row + 2) * (k + 1)) % 5) - 2) * 0.5;
+      if ((k * 3 + row * 2) % 7 < 2)
+        poly(g, k % 2 ? '#1d312810' : '#f6e8c413', [
+          [x, y + 0.8],
+          [x + 17.7, y + 0.8],
+          [x + 17.1, y + 6.7],
+          [x - 0.3, y + 6.7],
         ]);
-      line(g, '#1f2c2a37', 0.83, roofPoint(u, v + 0.018), roofPoint(u + 0.006, end));
+      stroke(g, '#293c3338', 0.7, [x, y + 0.6], [x - 0.35, y + 6.7]);
     }
   }
   g.restore();
-
-  // Gable joints and a rounded slim ridge cap make the roof read as material,
-  // rather than a colored trapezoid. Keep flat muted faces matching the world.
-  line(g, '#283b3459', 1.02, [12, 70.5], [44.8, 27.4], [77, 75.7]);
-  line(g, '#fff0cc49', 0.84, [14, 70.4], [44.7, 30.9], [74.9, 75.5]);
-  line(g, '#293c333b', 1.0, [26, 61.8], [61.8, 66.9]);
-  line(g, '#293c3332', 0.8, [35, 47.7], [53.5, 50.2]);
-  line(g, '#e5d4a853', 1.05, [13, 79.4], [71, 87.2], [79.4, 83.3], [175.5, 73.9]);
-  line(g, shade, 3.8, [45.9, 26.7], [146.4, 19.7]);
-  line(g, '#faebbe69', 1.4, [46.3, 25.7], [145.8, 18.7]);
+  stroke(g, edge, 3.8, [43.5, 32.4], [148.5, 32.4]);
+  stroke(g, '#f3e8c13f', 0.83, [45, 31.2], [147, 31.2]);
+  stroke(g, edge, 3.1, [16.4, 60.1], [44.4, 33.1]);
+  stroke(g, edge, 3.1, [147.6, 33.1], [174.9, 60.1]);
+  rect(g, edge, 14.5, 60, 163, 9.4, 2.4);
+  stroke(g, '#f7e9bd37', 0.82, [18, 61.2], [174, 61.2]);
+  stroke(g, '#24332c45', 1.1, [17.4, 67.9], [174.4, 67.9]);
 }
 
-function frontWindow(g: CanvasRenderingContext2D): void {
-  panel(g, '#675c485b', 14, 10, 31.3, 24.5, 3);
-  panel(g, '#ad8a64', 14, 8.7, 29.6, 24.4, 2.5);
-  panel(g, '#f5ddaf', 15.3, 9.2, 27.1, 22.8, 2.1);
-  panel(g, '#789187', 17.7, 11.7, 22.3, 18.8, 1.25);
-  shape(g, '#f2dd9e34', [
-    [18.5, 23.2],
-    [38.8, 27.3],
-    [38.8, 29.8],
-    [18.5, 29.8],
+function window(g: CanvasRenderingContext2D): void {
+  rect(g, '#a18b6a', 50.8, 88.8, 35.1, 27.9, 2.9);
+  rect(g, '#d7b988', 50.6, 87.4, 34.7, 27.4, 2.7);
+  rect(g, '#efdab0', 52.3, 88.9, 31.2, 24.2, 2.4);
+  rect(g, '#77928a', 54.5, 90.8, 27, 21.1, 1.25);
+  poly(g, '#d6e0c570', [
+    [55.1, 91.3],
+    [67.9, 91.3],
+    [58.3, 110.5],
+    [55.1, 110.5],
   ]);
-  shape(g, '#d7dfc766', [
-    [18.6, 12.5],
-    [31.4, 12.5],
-    [23.4, 26.9],
-    [18.6, 28.8],
+  poly(g, '#b5b799', [
+    [55.2, 108],
+    [65.1, 108.5],
+    [72.8, 105.7],
+    [80.8, 107.6],
+    [80.8, 111.3],
+    [55.2, 111.3],
   ]);
-  line(g, '#f4deb1', 1.7, [29, 11.4], [29, 31]);
-  line(g, '#ead2a1', 1.4, [18, 21], [39.6, 21]);
-  panel(g, '#8d6c4f', 13, 32.1, 32.8, 3.6, 1);
-  panel(g, '#dcc298', 13.4, 31.7, 31.9, 1.55, 0.45);
+  stroke(g, '#ebd8b0', 1.55, [68, 90.9], [68, 112.6]);
+  stroke(g, '#ebd8b0', 1.55, [54.2, 101.6], [81.9, 101.6]);
+  rect(g, '#a2815d', 48.5, 114.6, 39, 4.0, 1.05);
+  rect(g, '#dec39a', 49.4, 114, 37.2, 1.3, 0.53);
 }
 
-function sideWindow(g: CanvasRenderingContext2D): void {
-  g.save();
-  g.transform(1, 0.32, 0, 1, 26, 94);
-  panel(g, '#8b7359', 0, 0, 19.8, 16.8, 1.6);
-  panel(g, '#d8bd91', 0.8, 0.9, 18.1, 15.0, 1.25);
-  panel(g, '#788a7e', 2.6, 2.7, 14.8, 11.2, 0.85);
-  line(g, '#d8bd91', 1.05, [10.2, 3.1], [10.2, 13.5]);
-  panel(g, '#97795b', -0.8, 15.2, 21.5, 2.3, 0.7);
-  g.restore();
-}
-
-function doorway(g: CanvasRenderingContext2D): void {
-  panel(g, '#71583980', 52.5, 8.5, 31.4, 46.9, 3.8);
-  panel(g, '#a6815d', 52.4, 6.9, 30.1, 45.4, 3.6);
-  panel(g, '#e1c294', 53.6, 7.3, 27.4, 44, 2.8);
-  panel(g, '#685446', 56.4, 10.1, 22.8, 41.9, 2.15);
-  panel(g, '#aa815f', 57.6, 11.4, 19.8, 40.1, 1.7);
-  panel(g, '#78594083', 59.7, 16.0, 15.7, 22.3, 1.6);
-  panel(g, '#b48d69', 60.8, 17.2, 13.4, 20.1, 1.25);
-  line(g, '#d6ac8270', 0.65, [61.8, 36.4], [61.8, 18.9], [73, 18.9]);
-  line(g, '#d8a67785', 0.72, [60.8, 45.4], [73.9, 45.4]);
-  line(g, '#69503c3d', 0.56, [60.5, 47.8], [74.4, 47.8]);
-  panel(g, '#7b5d3e', 72.2, 35.3, 2.7, 5, 0.85);
-  g.fillStyle = '#ead098';
+function door(g: CanvasRenderingContext2D): void {
+  rect(g, '#9a7b5d70', 111.2, 80.4, 35.8, 57, 3.4);
+  rect(g, '#aa8764', 111.4, 79.6, 35.1, 56.6, 3.0);
+  rect(g, '#d9b98a', 113.2, 80.7, 31.8, 54.9, 2.9);
+  rect(g, '#725840', 116, 83.7, 26.1, 52.6, 2.2);
+  rect(g, '#ac815a', 117.4, 85.4, 23.2, 50.1, 1.9);
+  rect(g, '#956c4c', 120.6, 90.4, 16.8, 27.2, 1.9);
+  rect(g, '#b48e66', 121.8, 91.7, 14.4, 24.4, 1.2);
+  stroke(g, '#d7a77778', 0.68, [122.8, 114.7], [122.8, 92.9], [134.3, 92.9]);
+  stroke(g, '#d4ab7f', 0.86, [120.5, 124], [137.4, 124]);
+  stroke(g, '#7c573b70', 0.67, [120.8, 127.2], [137.1, 127.2]);
+  rect(g, '#79613e', 134.9, 113.7, 2.7, 5.15, 0.9);
+  g.fillStyle = '#ecce8f';
   g.beginPath();
-  g.ellipse(73.45, 37.3, 1.7, 1.45, 0, 0, Math.PI * 2);
+  g.ellipse(136.1, 116.25, 1.72, 1.55, 0, 0, Math.PI * 2);
   g.fill();
-  panel(g, '#e6c49d', 53, 5.4, 29.8, 2.65, 1.15);
+  rect(g, '#e6c398', 111.6, 79, 34.8, 2.5, 1.05);
+
+  // Slightly wider than the door, but always centred on x=129 and horizontal.
+  poly(g, '#a09581', [
+    [110, 134.3],
+    [148, 134.3],
+    [152, 142.1],
+    [152, 145],
+    [106, 145],
+    [106, 142.1],
+  ]);
+  poly(g, '#c9bba0', [
+    [110, 134.3],
+    [148, 134.3],
+    [152, 142],
+    [106, 142],
+  ]);
+  stroke(g, '#e8d7b1', 0.8, [107.5, 141.8], [150.5, 141.8]);
+  stroke(g, '#85796449', 0.63, [129, 135.3], [129, 141.1]);
 }
 
-function step(g: CanvasRenderingContext2D): void {
-  shape(g, '#9a8c76', [
-    [109, 132],
-    [149, 129],
-    [155, 138],
-    [155, 142],
-    [106, 146],
-    [104, 141],
-  ]);
-  shape(g, '#cbbba0', [
-    [109, 132],
-    [149, 129],
-    [155, 138.5],
-    [105, 142.3],
-  ]);
-  line(g, '#e7d3aa', 0.9, [106, 141.9], [154, 138.4]);
-  line(g, '#82755f5a', 0.7, [129, 131], [130.5, 140.3]);
-}
-
-/** A house sprite in the existing lot with a front door at 0.68 of its width. */
+/** Render the A-grid house in a 190×150 view projected onto the unchanged lot. */
 export function paintAHouse(
   g: CanvasRenderingContext2D,
   w: number,
@@ -248,42 +165,35 @@ export function paintAHouse(
   g.save();
   g.scale(w / 190, h / 150);
   contact(g);
-  shape(g, '#cbbb9f', sideBody);
-  shape(g, '#eee1c4', frontBody);
-  line(g, '#fff0cc86', 1.2, [62.7, 77.5], [62.7, 131.7]);
-  line(g, '#7e6b555a', 1.6, [61.1, 81.4], [61.1, 132.6]);
-  shape(g, '#79655046', [
-    [61.9, 78.5],
-    [168, 70],
-    [168, 80.5],
-    [62, 89.1],
-  ]);
-  shape(g, '#89715b26', [
-    [18, 76.4],
-    [61.8, 84],
-    [61.8, 92.1],
-    [18, 84.2],
-  ]);
-  for (const [x, y, len] of [
-    [20, 90.8, 3.8],
-    [43, 121.9, 5.2],
-    [46, 98.8, 5.0],
-    [68, 116.5, 3.7],
-    [98, 118.4, 5.0],
-    [108, 91.6, 7.0],
-    [156, 113.5, 7.1],
-    [154, 88.9, 4.2],
+  rect(g, '#eddfbf', 22, 61.5, 148, 72.6, 1.6);
+  rect(g, '#c3ad86', 22, 65.8, 148, 5.5, 0.5);
+  rect(g, '#fff0cc63', 23.4, 71.5, 1.65, 52.5, 0.43);
+  rect(g, '#997d5627', 167.9, 71.5, 2.15, 55, 0.45);
+  rect(g, '#b1a38b', 22, 125.8, 148, 9.45, 0.86);
+  stroke(g, '#d9c9a6', 1.0, [22.6, 126], [169.2, 126]);
+  stroke(g, '#786d5b56', 0.78, [22.8, 130.8], [169.3, 130.8]);
+  stroke(g, '#74695866', 0.85, [22.3, 135], [169.8, 135]);
+  for (const [x, y] of [
+    [34, 126.5],
+    [48, 130.9],
+    [67, 126.5],
+    [82, 130.9],
+    [100, 126.5],
+    [154, 130.9],
+    [162, 126.5],
   ] as const)
-    line(g, '#8a6c4b25', 0.75, [x, y], [x + len, y - 0.3]);
-
-  sideWindow(g);
-  foundation(g);
-  g.save();
-  g.transform(1, FRONT_TILT, 0, 1, FRONT_ORIGIN_X, FRONT_ORIGIN_Y);
-  frontWindow(g);
-  doorway(g);
-  g.restore();
-  step(g);
+    stroke(g, '#786b5469', 0.66, [x, y], [x, y + 3.75]);
+  for (const [x, y, length] of [
+    [29, 82.5, 8.4],
+    [37, 119.9, 7],
+    [92.3, 78.9, 4.1],
+    [95.4, 120.3, 7.4],
+    [153.9, 86.6, 8.5],
+    [157, 116.1, 4.8],
+  ] as const)
+    stroke(g, '#a3885a2f', 0.68, [x, y], [x + length, y]);
+  window(g);
+  door(g);
   roof(g, ...colors);
   g.restore();
 }

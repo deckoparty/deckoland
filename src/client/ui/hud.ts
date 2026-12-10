@@ -2,17 +2,22 @@
 import { avatarColor } from '../../shared/avatar';
 import { FOCUS_MS, MAX_PLAYERS } from '../../shared/content';
 import type { Tool } from '../../shared/gardening';
-import { SHOP_ITEMS } from '../../shared/shop';
+import { isGear } from '../../shared/gear';
+import { shopItems } from '../../shared/shop';
 import type { Game, ModalName, Profile } from '../app';
 import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
+import { previewPrefix } from '../preview-mode';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
+import { loadObject, storeObject } from '../world-library';
 import { arrival, inviteCode, inviteLink } from './arrival';
 import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
 import { Input } from './input';
 import { mapClick, paintMap } from './island-map';
 import { villageMail } from './mail';
+import { putGearInSlot, readGearSlots, SLOT_COUNT } from './quick-slots';
+import { toolArt } from './tool-art';
 
 /** Seeds and the doorstep pot have no bag stamp; a small drawn icon stands in. */
 function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
@@ -112,11 +117,145 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const chatToggle = buttonEl('chatToggle');
   const chatInput = inputEl('chatInput');
   let displayedUnread = 0;
+  const slotNav = el('quickSlots');
+  const gearSection = el('gearSection');
+  const slotsPicker = el('bagSlots');
+  const legacyBarButtons = toolButtons.filter((b) => b.closest('#toolBar'));
+  let slots = readGearSlots(undefined);
+  let slotsKey = '';
+  let selectedSlot = 0;
+  let activeSlot = -1;
+  function readSlots(): void {
+    if (!game.gearMode) return;
+    const key = `${previewPrefix}slots:${game.soloId ?? game.activeRoom}:${game.slot}`;
+    if ((!game.soloId && !game.activeRoom) || key === slotsKey) return;
+    slotsKey = key;
+    slots = readGearSlots(loadObject(key).items);
+    activeSlot = -1;
+    selectedSlot = Math.max(0, slots.indexOf(null));
+  }
+  function persistSlots(): void {
+    if (slotsKey) storeObject(slotsKey, { items: slots });
+  }
+  const hotbar = Array.from({ length: SLOT_COUNT }, (_, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quick-item';
+    button.dataset.quickSlot = String(i);
+    const art = document.createElement('span');
+    art.setAttribute('aria-hidden', 'true');
+    art.className = 'quick-art';
+    const key = document.createElement('kbd');
+    key.setAttribute('aria-hidden', 'true');
+    key.textContent = String(i + 1);
+    button.append(art, key);
+    button.onclick = () => useSlot(i);
+    slotNav.append(button);
+    return { button, art };
+  });
+  const slotTargets = Array.from({ length: SLOT_COUNT }, (_, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.slotTarget = String(i);
+    button.textContent = String(i + 1);
+    button.onclick = () => {
+      selectedSlot = i;
+      drawSlots();
+    };
+    slotsPicker.append(button);
+    return button;
+  });
+  for (const el of document.querySelectorAll<HTMLElement>('[data-gear-art]')) {
+    const tool = el.dataset.gearArt!;
+    if (isGear(tool)) el.innerHTML = toolArt(tool);
+  }
+
+  function drawSlots(): void {
+    const show = game.gearMode;
+    slotNav.hidden = gearSection.hidden = !show;
+    document.body.toggleAttribute('data-gear-slots', show);
+    for (const b of legacyBarButtons) b.hidden = show;
+    el('equipped').hidden = show && game.tool === 'hand';
+    if (!show) return;
+    readSlots();
+    for (const [i, { button, art }] of hotbar.entries()) {
+      const tool = slots[i];
+      const usable = tool && game.canEquip(tool);
+      const label = tool ? TOOL_LABEL[tool] : '비어 있음';
+      button.setAttribute('aria-label', `슬롯 ${i + 1}: ${label}`);
+      button.setAttribute('aria-pressed', String(i === activeSlot && tool === game.tool));
+      button.toggleAttribute('data-empty', !tool);
+      button.toggleAttribute('data-unavailable', !!tool && !usable);
+      if (art.dataset.item !== (tool ?? 'empty')) {
+        art.replaceChildren();
+        art.dataset.item = tool ?? 'empty';
+        if (tool && isGear(tool)) art.innerHTML = toolArt(tool);
+        else if (tool) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 128;
+          canvas.height = 84;
+          painter.itemPreview(canvas, tool);
+          art.append(canvas);
+        } else art.textContent = '+';
+      }
+      const target = slotTargets[i]!;
+      target.setAttribute('aria-label', `${i + 1}번에 넣기: ${label}`);
+      target.setAttribute('aria-pressed', String(i === selectedSlot));
+    }
+    buttonEl('emptyGearSlot').disabled = slots[selectedSlot] == null;
+  }
+
+  function useSlot(index: number): void {
+    if (game.indoors || index < 0 || index >= SLOT_COUNT) return;
+    readSlots();
+    selectedSlot = index;
+    const tool = slots[index];
+    if (!tool || !game.canEquip(tool)) {
+      activeSlot = -1;
+      game.equip('hand');
+      openPanel('bag');
+      return;
+    }
+    if (activeSlot === index && game.tool === tool) {
+      activeSlot = -1;
+      equip('hand');
+    } else {
+      activeSlot = index;
+      equip(tool);
+    }
+    drawSlots();
+  }
+  function cycleSlot(direction: number): void {
+    const from = activeSlot < 0 ? (direction > 0 ? -1 : 0) : activeSlot;
+    for (let offset = 1; offset <= SLOT_COUNT; offset++) {
+      const i = (from + direction * offset + SLOT_COUNT * 2) % SLOT_COUNT;
+      if (slots[i]) return void useSlot(i);
+    }
+  }
+  buttonEl('emptyGearSlot').onclick = () => {
+    readSlots();
+    if (activeSlot === selectedSlot) {
+      activeSlot = -1;
+      game.tool = 'hand';
+    }
+    slots = putGearInSlot(slots, selectedSlot, null);
+    persistSlots();
+    drawSlots();
+    slotTargets[selectedSlot]?.focus({ preventScroll: true });
+  };
   function equip(tool: Tool): void {
+    if (!game.canEquip(tool)) return void game.notice('상점에서 먼저 도구를 사야 해.');
+    if (game.modal === 'bag' && game.gearMode && tool !== 'hand') {
+      readSlots();
+      slots = putGearInSlot(slots, selectedSlot, tool);
+      activeSlot = selectedSlot;
+      persistSlots();
+    }
     if (game.modal === 'bag') closePanel();
     if (game.friendChat) toggleChat();
     game.equip(tool);
     focusCanvas();
+    drawSlots();
   }
 
   function drawBagArt(): void {
@@ -144,6 +283,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       bagLanterns: pocket.lanterns,
       bagMailboxes: pocket.mailboxes,
       bagSeeds: pocket.seeds,
+      bagHoes: pocket.hoes,
+      bagRods: pocket.rods,
+      bagPathKits: pocket.pathKits,
       bagCrops: harvest,
       bagFruit: fruit,
       bagFish: fish,
@@ -151,26 +293,41 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       const value = el(id);
       if (value.textContent !== String(count)) value.textContent = String(count);
     }
+    if (game.gearMode)
+      for (const tool of ['hoe', 'rod', 'path'] as const) {
+        const b = gearSection.querySelector<HTMLButtonElement>(`[data-tool="${tool}"]`)!;
+        b.disabled = !game.canEquip(tool);
+        b.title = b.disabled ? '상점에서 살 수 있어.' : '';
+      }
+    drawSlots();
   }
 
   // Shop shelves: rebuilt when coins or stock change, so a purchase updates prices and counts in place.
   let shopSignature = '';
   function drawShop(): void {
     const { coins, pocket, bought, potted } = game.state;
-    const signature = JSON.stringify([coins, pocket, bought, potted]);
+    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode]);
     el('shopCoins').textContent = String(coins);
     if (signature === shopSignature) return;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.buy;
     shopSignature = signature;
     el('shopItems').replaceChildren(
-      ...SHOP_ITEMS.map((item) => {
+      ...shopItems(game.gearMode).map((item) => {
         const li = document.createElement('li');
-        const art = document.createElement('canvas');
-        art.width = 128;
-        art.height = 84;
-        art.setAttribute('aria-hidden', 'true');
-        if (item.art) painter.itemPreview(art, item.art);
-        else drawShopIcon(art, item.id);
+        let art: HTMLElement;
+        if (item.tool) {
+          art = document.createElement('span');
+          art.className = 'shop-tool-art';
+          art.innerHTML = toolArt(item.tool);
+        } else {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 84;
+          c.setAttribute('aria-hidden', 'true');
+          if (item.art) painter.itemPreview(c, item.art);
+          else drawShopIcon(c, item.id);
+          art = c;
+        }
         const name = document.createElement('strong');
         name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
         const note = document.createElement('span');
@@ -182,7 +339,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         const buy = document.createElement('button');
         buy.type = 'button';
         buy.dataset.buy = item.id;
-        const soldOut = item.pocket === 'pot' && (bought || potted);
+        const soldOut = item.pocket === 'pot' ? bought || potted : !!item.tool && have > 0;
         buy.disabled = soldOut || coins < item.price;
         buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
         buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
@@ -389,6 +546,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (name === 'settings') {
       for (const k of ['weather', 'time'] as const) selectEl(`set-${k}`).value = game.state[k];
       inputEl('lowMotion').checked = game.state.lowMotion;
+      el('cameraRangeRow').hidden = !game.gearMode;
+      selectEl('cameraRange').value = game.state.cameraRange;
     }
     if (!drawer.open) drawer.showModal();
     buttonEl('closeModal').focus();
@@ -451,7 +610,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     else toggleChat(true);
   };
 
-  input = new Input(game, { act, equip, openPanel, closePanel, toggleChat, openChat });
+  input = new Input(game, { act, equip, useSlot, cycleSlot, openPanel, closePanel, toggleChat, openChat });
   window.visualViewport?.addEventListener('resize', fitChat);
   drawer.addEventListener('cancel', (e) => {
     e.preventDefault();
@@ -611,6 +770,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       game.saveView();
     };
   }
+  selectEl('cameraRange').onchange = () => {
+    game.state.cameraRange = selectEl('cameraRange').value === 'wide' ? 'wide' : 'near';
+    game.saveView();
+  };
   inputEl('lowMotion').onchange = () => {
     game.state.lowMotion = inputEl('lowMotion').checked;
     game.saveView();
@@ -724,6 +887,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     buttonEl('go').classList.toggle('bite', !!bite);
     buttonEl('go').hidden = !label || game.indoors || game.friendChat;
     el('equipped').textContent = TOOL_LABEL[game.tool];
+    drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
     paintMap(canvasEl('miniMap'), game, false);
     if (game.modal === 'map') paintMap(canvasEl('fullMap'), game, true);
