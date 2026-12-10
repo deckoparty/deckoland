@@ -8,7 +8,9 @@ import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintGridIsland } from './a-grid-art';
+import { paintAHouse } from './a-house';
 import { paintAPalm } from './a-palm';
+import { paintAShrub } from './a-surfaces';
 import { paintATree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
@@ -656,7 +658,7 @@ export class Landscape {
         shrub.name,
         { x: shrub.x - w / 2, y: shrub.y - h * anchor, w, h },
         shrub.y + shrub.ry * 0.62,
-        (g, sw, sh) => foliage(g, sw, sh, false, 73 + i * 2),
+        (g, sw, sh) => (grid ? paintAShrub(g, sw, sh, 73 + i * 2) : foliage(g, sw, sh, false, 73 + i * 2)),
       )
         .setOrigin(0.5, anchor)
         .setPosition(shrub.x, shrub.y);
@@ -670,7 +672,9 @@ export class Landscape {
     );
     const homeBox = houseBox(villageMap.homes[0]!.door);
     for (const roof of Object.keys(ROOFS) as Roof[]) {
-      this.texture(roofKey(roof), homeBox, (g, w, h) => building(g, w, h, 0.68, roof, false));
+      this.texture(roofKey(roof), homeBox, (g, w, h) =>
+        grid ? paintAHouse(g, w, h, ROOFS[roof]) : building(g, w, h, 0.68, roof, false),
+      );
     }
     for (const { slot, door } of villageMap.homes) {
       const box = houseBox(door);

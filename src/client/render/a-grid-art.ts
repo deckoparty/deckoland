@@ -13,6 +13,42 @@ export function traceGrid(g: CanvasRenderingContext2D, shape: GridShape): void {
   }
 }
 
+// Vary the grass/sand seam without moving the physics contour.
+function traceSand(g: CanvasRenderingContext2D, shape: GridShape): void {
+  g.beginPath();
+  for (const ring of shape.rings) {
+    const samples = ring.flatMap((a, i) => {
+      const b = ring[(i + 1) % ring.length]!;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 10));
+      return Array.from({ length: n }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }));
+    });
+    const soft = samples.map((_, i) => {
+      let x = 0,
+        y = 0;
+      for (let offset = -3; offset <= 3; offset++) {
+        const p = samples[(i + offset + samples.length) % samples.length]!;
+        const weight = 4 - Math.abs(offset);
+        x += (p.x * weight) / 16;
+        y += (p.y * weight) / 16;
+      }
+      return { x, y };
+    });
+    for (const [i, p] of soft.entries()) {
+      const prev = soft[(i + soft.length - 1) % soft.length]!;
+      const next = soft[(i + 1) % soft.length]!;
+      const dx = next.x - prev.x,
+        dy = next.y - prev.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const uneven = 2.2 * Math.sin(p.x * 0.049 + p.y * 0.021) + 1.3 * Math.sin(p.x * 0.121 - p.y * 0.055);
+      const x = p.x - (dy / d) * uneven,
+        y = p.y + (dx / d) * uneven;
+      if (!i) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.closePath();
+  }
+}
+
 function tile(kind: 'grass' | 'sand' | 'water', size: number): HTMLCanvasElement {
   const sheet = document.createElement('canvas');
   sheet.width = sheet.height = size;
@@ -21,7 +57,7 @@ function tile(kind: 'grass' | 'sand' | 'water', size: number): HTMLCanvasElement
 }
 
 export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: GridTerrain): void {
-  const grass = g.createPattern(tile('grass', 320), 'repeat')!;
+  const grass = g.createPattern(tile('grass', 480), 'repeat')!;
   const sand = g.createPattern(tile('sand', 192), 'repeat')!;
   const water = g.createPattern(tile('water', 256), 'repeat')!;
   g.save();
@@ -48,9 +84,9 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   g.clip('evenodd');
   // Let the grass fade into dry sand without outlining the vegetation edge.
   g.strokeStyle = sand;
-  for (let width = 96; width > 63; width -= 3) {
+  for (let width = 80; width > 63; width -= 2) {
     g.lineWidth = width;
-    g.globalAlpha = 0.071;
+    g.globalAlpha = 0.078;
     g.stroke();
   }
   g.lineWidth = 64;
@@ -58,9 +94,9 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   g.stroke();
   // An inland material boundary follows the wider sandy cells, not the coast
   // outline. The width now grows into a place to walk instead of one ring.
-  traceGrid(g, grid.beach);
+  traceSand(g, grid.beach);
   g.strokeStyle = sand;
-  for (let width = 34; width > 4; width -= 3) {
+  for (let width = 16; width > 2; width -= 2) {
     g.lineWidth = width;
     g.globalAlpha = 0.09;
     g.stroke();
@@ -71,7 +107,7 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
 
   // Wet sand follows the actual waterline only.
   traceGrid(g, grid.land);
-  glaze(g, '#ae8e65', 52, 2, 3, 0.021);
+  glaze(g, '#ad8f65', 53, 2, 2.8, 0.024);
   g.restore();
 
   // Feather the shallows away at the mouth on the ocean side only.
@@ -107,12 +143,11 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
     glaze(g, '#c4d9aa', 37, 3, 3.2, 0.019);
     // The screen-facing wall has a little depth. The opposite bank stays flush
     // and fades into water, so the channel is not outlined evenly on both sides.
-    ribbon(g, shape, 0, 24, '#295f5c16');
-    ribbon(g, shape, 0, 19, '#315f5940');
-    ribbon(g, shape, 0, 13, '#987b53');
-    ribbon(g, shape, 0, 10, '#ba9564');
-    ribbon(g, shape, 0, 4.5, '#cba875');
-    ribbon(g, shape, 0, 2, '#77895049');
+    ribbon(g, shape, 0, 18, '#2d646122');
+    ribbon(g, shape, 0, 13, '#37676242');
+    ribbon(g, shape, 0, 9, '#a58861');
+    ribbon(g, shape, 0, 6, '#b69a70');
+    ribbon(g, shape, 0, 1.5, '#70865355');
     g.restore();
   }
   g.restore();
@@ -145,10 +180,13 @@ function ribbon(g: CanvasRenderingContext2D, shape: GridShape, top: number, bott
     for (const [i, a] of ring.entries()) {
       const b = ring[(i + 1) % ring.length]!;
       if (b.x - a.x < 0.05) continue;
-      g.moveTo(a.x, a.y + top);
-      g.lineTo(b.x, b.y + top);
-      g.lineTo(b.x, b.y + bottom);
-      g.lineTo(a.x, a.y + bottom);
+      const scale = (p: { x: number; y: number }) => 0.85 + 0.15 * Math.sin(p.x * 0.053 + p.y * 0.062);
+      const sa = scale(a),
+        sb = scale(b);
+      g.moveTo(a.x, a.y + top * sa);
+      g.lineTo(b.x, b.y + top * sb);
+      g.lineTo(b.x, b.y + bottom * sb);
+      g.lineTo(a.x, a.y + bottom * sa);
       g.closePath();
     }
   }
@@ -163,24 +201,41 @@ export function paintDirtTile(g: CanvasRenderingContext2D, mask: number): void {
   const x = CELL_W / 2;
   const y = CELL_H / 2;
   for (const [dx, dy, color] of [
-    [20, 16, '#bfa36b'],
-    [18.7, 14.5, '#dec38e'],
-    [17.8, 13.5, '#e5cd9b'],
+    [18.8, 14.6, '#bb9d6c'],
+    [17.7, 13.5, '#d9bc85'],
   ] as const) {
     g.fillStyle = color;
     g.beginPath();
-    g.roundRect(x - dx, y - dy, 2 * dx, 2 * dy, 8);
+    g.roundRect(x - dx, y - dy, 2 * dx, 2 * dy, 7.5);
+    if (mask & 1) g.rect(x - dx, 0, 2 * dx, y);
+    if (mask & 2) g.rect(x, y - dy, x, 2 * dy);
+    if (mask & 4) g.rect(x - dx, y, 2 * dx, y);
+    if (mask & 8) g.rect(0, y - dy, x, 2 * dy);
     g.fill();
-    if (mask & 1) g.fillRect(x - dx, 0, 2 * dx, y);
-    if (mask & 2) g.fillRect(x, y - dy, x, 2 * dy);
-    if (mask & 4) g.fillRect(x - dx, y, 2 * dx, y);
-    if (mask & 8) g.fillRect(0, y - dy, x, 2 * dy);
+    // Fill the little grass notch where perpendicular arms join.
+    for (const [sx, sy, bits] of [
+      [1, -1, 3],
+      [1, 1, 6],
+      [-1, 1, 12],
+      [-1, -1, 9],
+    ] as const) {
+      if ((mask & bits) !== bits) continue;
+      const px = x + sx * dx,
+        py = y + sy * dy,
+        r = 2.7;
+      g.beginPath();
+      g.moveTo(px, py);
+      g.lineTo(px + sx * r, py);
+      g.quadraticCurveTo(px, py, px, py + sy * r);
+      g.closePath();
+      g.fill();
+    }
   }
   for (const [dx, dy, w, h, shade] of [
     [-10, -2, 4, 1.9, '#b6905434'],
-    [9, 5, 4, 2.1, '#f9e9be9c'],
+    [9, 5, 4, 2.1, '#e9d6a050'],
     [2, -7, 2.2, 1.3, '#bc9a644d'],
-    [-6, 7, 2.2, 1.2, '#f9e9be88'],
+    [-6, 7, 2.2, 1.2, '#e9d6a04f'],
   ] as const) {
     g.fillStyle = shade;
     g.beginPath();

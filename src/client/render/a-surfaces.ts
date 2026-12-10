@@ -1,7 +1,7 @@
 // A: quiet meadow, dry shore and calm water. Texture ink only; each repeat is
 // periodic in both axes. Plants, furniture, shore foam and shadows stay separate.
 export const A_TERRAIN_INK = {
-  grass: '#a7bc79',
+  grass: '#a3b778',
   grassEdge: '#90ab68',
   bank: '#ad966f',
   bankShade: '#8c7e61',
@@ -39,7 +39,7 @@ function tileNoise(x: number, y: number, columns: number, rows: number, seed: nu
 }
 
 const pigments = {
-  grass: { color: [167, 188, 121], strength: [0.96, 0.86, 0.75], grid: [4, 3], seed: 163 },
+  grass: { color: [163, 183, 120], strength: [0.96, 0.86, 0.75], grid: [5, 4], seed: 163 },
   sand: { color: [232, 215, 174], strength: [0.71, 0.79, 0.88], grid: [4, 4], seed: 463 },
   water: { color: [126, 183, 185], strength: [0.64, 0.83, 0.92], grid: [3, 4], seed: 867 },
 } as const;
@@ -98,40 +98,39 @@ function scatter(
   }
 }
 
+/** One flat, softly tapered blade; art only, no collision or baked shadow. */
+function blade(g: CanvasRenderingContext2D, x: number, y: number, tipX: number, tipY: number, size: number): void {
+  g.beginPath();
+  g.moveTo(x - size * 0.8, y);
+  g.quadraticCurveTo(tipX - size, tipY + size, tipX, tipY);
+  g.quadraticCurveTo(tipX + size * 0.6, tipY + size * 2, x + size, y);
+  g.fill();
+}
+
 function turf(g: CanvasRenderingContext2D, width: number, height: number, scale: number): void {
-  // A few low meadow blades are accents, not a repeating carpet of identical grass stars.
-  scatter(5, width, height, 25, (x, y, size) => {
-    const s = scale * (0.7 + size * 0.39);
-    wrapped(x, y, 13 * s, width, height, (px, py) => {
-      g.save();
-      g.translate(px, py);
-      g.scale(s, s);
-      g.rotate((size - 0.5) * 0.25);
-      g.fillStyle = 'rgba(110, 138, 77, 0.12)';
-      g.beginPath();
-      g.ellipse(0, 0.6, 4.6, 1.55, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(115, 144, 79, 0.30)';
-      g.beginPath();
-      g.moveTo(-0.1, 1.2);
-      g.quadraticCurveTo(-1.2, -5.7, -5.3, -5.0);
-      g.quadraticCurveTo(-4.0, -1.1, -0.1, 1.2);
-      g.moveTo(0.2, 1.3);
-      g.quadraticCurveTo(-1.1, -8.1, 2.2, -7.3);
-      g.quadraticCurveTo(3.0, -3.8, 0.2, 1.3);
-      g.moveTo(0.5, 1.3);
-      g.quadraticCurveTo(3.0, -4.7, 5.7, -3.6);
-      g.quadraticCurveTo(4.3, 0.1, 0.5, 1.3);
-      g.fill();
-      g.strokeStyle = 'rgba(228, 231, 172, 0.20)';
-      g.lineWidth = 0.7;
-      g.beginPath();
-      g.moveTo(0.8, -1.8);
-      g.quadraticCurveTo(1.1, -4.3, 1.7, -5.5);
-      g.stroke();
-      g.restore();
+  scatter(Math.round((width * height) / 13950), width, height, 53, (x, y, amount) => {
+    const s = Math.min(scale, 1.45) * (0.62 + amount * 0.46);
+    wrapped(x, y, 12 * s, width, height, (px, py) => {
+      g.fillStyle = amount < 0.56 ? '#859f6b6b' : '#b9ca856e';
+      blade(g, px, py, px - 4.5 * s, py - 4.3 * s, s);
+      blade(g, px + s, py, px + 3.7 * s, py - 6.1 * s, 0.86 * s);
+      if (amount > 0.65) blade(g, px + s * 2, py + s, px + 7 * s, py - 2 * s, 0.72 * s);
     });
   });
+}
+
+/** The pickable weed is readable at actual game size without vivid green or gloss. */
+export function paintAWeed(g: CanvasRenderingContext2D): void {
+  g.fillStyle = '#788e5355';
+  g.beginPath();
+  g.ellipse(64, 95, 22, 6, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#789353';
+  blade(g, 62, 96, 44, 72, 4.8);
+  blade(g, 66, 95, 78, 70, 3.9);
+  g.fillStyle = '#91a763';
+  blade(g, 64, 95, 60, 63, 4.8);
+  blade(g, 69, 95, 86, 81, 3.8);
 }
 
 function sand(g: CanvasRenderingContext2D, width: number, height: number, scale: number): void {
@@ -185,5 +184,38 @@ export function paintASurface(g: CanvasRenderingContext2D, kind: Surface, width:
   if (kind === 'grass') turf(g, width, height, scale);
   else if (kind === 'sand') sand(g, width, height, scale);
   else water(g, width, height, scale);
+  g.restore();
+}
+
+/** A broad field-edge shrub that stays quieter than trees or avatars. */
+export function paintAShrub(g: CanvasRenderingContext2D, w: number, h: number, seed: number): void {
+  g.save();
+  g.scale(w / 92, h / 58);
+  g.fillStyle = '#58693922';
+  g.beginPath();
+  g.ellipse(48, 48, 33, 6, 0, 0, Math.PI * 2);
+  g.fill();
+  const lift = (seed % 4) * 1.5;
+  const body = new Path2D();
+  body.moveTo(12, 44);
+  body.bezierCurveTo(4, 36, 17, 23, 28, 24);
+  body.bezierCurveTo(37, 11 - lift, 54, 15 - lift, 62, 23);
+  body.bezierCurveTo(78, 18 + lift, 87, 30, 84, 40);
+  body.bezierCurveTo(79, 49, 69, 47, 61, 49);
+  body.bezierCurveTo(50, 53, 34, 48, 27, 49);
+  body.quadraticCurveTo(15, 50, 12, 44);
+  body.closePath();
+  g.fillStyle = '#759459';
+  g.fill(body);
+  g.clip(body);
+  g.fillStyle = '#8ea768';
+  g.beginPath();
+  g.moveTo(9, 35);
+  g.bezierCurveTo(11, 15, 56, 7, 67, 19);
+  g.bezierCurveTo(81, 17, 89, 24, 84, 32);
+  g.bezierCurveTo(75, 37, 70, 33, 60, 38);
+  g.bezierCurveTo(53, 42, 43, 36, 38, 38);
+  g.bezierCurveTo(26, 43, 15, 40, 9, 35);
+  g.fill();
   g.restore();
 }

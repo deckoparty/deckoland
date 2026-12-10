@@ -1,281 +1,123 @@
 type Tree = 'meadow' | 'pine' | 'apple' | 'orange';
-type P = readonly [number, number];
-type Palette = readonly [string, string, string, string];
-const greens: Record<Tree, Palette> = {
-  meadow: ['#a7be70', '#7fa261', '#5e834d', '#416747'],
-  pine: ['#8eb083', '#639371', '#456f59', '#36584a'],
-  apple: ['#b1bd69', '#8aaa62', '#65874f', '#476848'],
-  orange: ['#95b16f', '#779d59', '#527f51', '#3b6849'],
+
+const tones: Record<Tree, readonly [string, string, string]> = {
+  meadow: ['#658d55', '#7b9e60', '#9aaf70'],
+  pine: ['#557c64', '#648b6e', '#81a184'],
+  apple: ['#698854', '#84a065', '#a0b675'],
+  orange: ['#618551', '#76965d', '#91aa6d'],
 };
 
-function rand(seed: number): number {
-  let n = Math.imul(seed ^ (seed >>> 12), 0x46ef5ed3);
-  n = Math.imul(n ^ (n >>> 15), 0x6ba74bf5);
-  return ((n ^ (n >>> 15)) >>> 0) / 2 ** 32;
-}
-
-function ellipse(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  fill: string | CanvasGradient,
-): void {
+function oval(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
   g.fillStyle = fill;
   g.beginPath();
   g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
   g.fill();
 }
 
-function petal(g: CanvasRenderingContext2D, x: number, y: number, length: number, turn: number, color: string): void {
-  g.save();
-  g.translate(x, y);
-  g.rotate(turn);
-  g.fillStyle = color;
+function wood(g: CanvasRenderingContext2D, bend: number): void {
+  oval(g, 67, 105, 28, 5, '#52613725');
+  g.fillStyle = '#927352';
   g.beginPath();
-  g.moveTo(0, 0);
-  g.quadraticCurveTo(length * 0.16, -length * 0.46, length, -length * 0.18);
-  g.quadraticCurveTo(length * 0.6, length * 0.28, 0, 0);
+  g.moveTo(49, 104);
+  g.quadraticCurveTo(58, 102, 59, 94);
+  g.quadraticCurveTo(60, 84, 57 + bend, 76);
+  g.lineTo(54 + bend, 68);
+  g.lineTo(70 + bend, 71);
+  g.quadraticCurveTo(67, 91, 70, 99);
+  g.quadraticCurveTo(73, 102, 79, 104);
+  g.quadraticCurveTo(70, 106, 64, 104);
+  g.quadraticCurveTo(57, 106, 49, 104);
   g.fill();
-  g.restore();
+  g.strokeStyle = '#b49870';
+  g.lineCap = 'round';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(60, 100);
+  g.quadraticCurveTo(63, 92, 62, 86);
+  g.stroke();
 }
 
-function crownPath(nodes: readonly P[]): Path2D {
+function broadleaf(g: CanvasRenderingContext2D, kind: Tree, shift: number): void {
+  const [dark, mid, light] = tones[kind];
+  const high = kind === 'meadow' ? 0 : kind === 'apple' ? 5 : 2.8;
+  g.translate(shift, 0);
   const path = new Path2D();
-  for (const [i, [x, y]] of nodes.entries()) {
-    const prev = nodes[(i + nodes.length - 1) % nodes.length]!;
-    const next = nodes[(i + 1) % nodes.length]!;
-    if (!i) path.moveTo((prev[0] + x) / 2, (prev[1] + y) / 2);
-    path.quadraticCurveTo(x, y, (next[0] + x) / 2, (next[1] + y) / 2);
-  }
+  path.moveTo(26, 73);
+  path.bezierCurveTo(10, 69, 13, 47, 24, 40);
+  path.bezierCurveTo(23, 25, 37, 16 + high, 48, 20 + high);
+  path.bezierCurveTo(59, 9 + high, 78, 13 + high, 84, 23 + high);
+  path.bezierCurveTo(99, 19, 109, 33, 108, 46);
+  path.bezierCurveTo(120, 52, 117, 69, 108, 75);
+  path.bezierCurveTo(101, 84, 86, 79, 81, 82);
+  path.bezierCurveTo(74, 89, 54, 88, 48, 81);
+  path.bezierCurveTo(37, 84, 29, 80, 26, 73);
   path.closePath();
-  return path;
-}
-
-function shade(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): CanvasGradient {
-  const brush = g.createRadialGradient(x, y, 0, x, y, r);
-  brush.addColorStop(0, color);
-  brush.addColorStop(1, '#00000000');
-  return brush;
-}
-
-function trunk(g: CanvasRenderingContext2D, lean: number): void {
+  g.fillStyle = dark;
+  g.fill(path);
   g.save();
-  g.translate(68, 104);
-  g.scale(1, 0.29);
-  ellipse(g, 0, 0, 39, 39, shade(g, -3, 0, 39, '#394b3377'));
-  g.restore();
-  const wood = g.createLinearGradient(52, 82, 77, 90);
-  wood.addColorStop(0, '#a47950');
-  wood.addColorStop(0.35, '#b99165');
-  wood.addColorStop(0.7, '#896344');
-  wood.addColorStop(1, '#694d3b');
-  g.fillStyle = wood;
+  g.clip(path);
+  g.fillStyle = mid;
   g.beginPath();
-  g.moveTo(47, 104);
-  g.bezierCurveTo(61, 96, 58, 88, 57 + lean, 78);
-  g.lineTo(45 + lean, 65);
-  g.lineTo(53 + lean, 62);
-  g.lineTo(63 + lean, 75);
-  g.lineTo(76 + lean, 59);
-  g.lineTo(83 + lean, 66);
-  g.quadraticCurveTo(67 + lean, 84, 69, 94);
-  g.quadraticCurveTo(69, 101, 81, 104);
-  g.quadraticCurveTo(73, 107, 64, 103);
-  g.quadraticCurveTo(55, 108, 47, 104);
+  g.moveTo(13, 53);
+  g.bezierCurveTo(16, 27, 48, 0, 79, 13);
+  g.bezierCurveTo(102, 18, 114, 29, 112, 54);
+  g.bezierCurveTo(105, 62, 96, 60, 89, 66);
+  g.bezierCurveTo(79, 72, 68, 65, 60, 72);
+  g.bezierCurveTo(45, 79, 37, 69, 30, 66);
+  g.quadraticCurveTo(19, 66, 13, 53);
   g.fill();
+  g.fillStyle = light;
   g.beginPath();
-  g.moveTo(61, 101);
-  g.quadraticCurveTo(63, 88, 58 + lean, 78);
-  g.strokeStyle = '#f0c48f70';
-  g.lineWidth = 1.2;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(68, 100);
-  g.quadraticCurveTo(66, 94, 67, 88);
-  g.strokeStyle = '#543c3b88';
-  g.stroke();
-}
-
-function deciduous(g: CanvasRenderingContext2D, kind: Tree, seed: number): void {
-  const [light, middle, dark, base] = greens[kind];
-  const apple = kind === 'apple';
-  const orange = kind === 'orange';
-  const nodes: readonly P[] = apple
-    ? [
-        [16, 52],
-        [19, 39],
-        [28, 32],
-        [35, 20],
-        [51, 13],
-        [68, 15],
-        [79, 21],
-        [91, 20],
-        [105, 28],
-        [110, 39],
-        [117, 51],
-        [111, 67],
-        [97, 75],
-        [85, 76],
-        [78, 82],
-        [57, 85],
-        [43, 81],
-        [27, 76],
-        [17, 66],
-      ]
-    : orange
-      ? [
-          [22, 42],
-          [28, 29],
-          [39, 23],
-          [47, 12],
-          [63, 10],
-          [76, 16],
-          [91, 17],
-          [105, 30],
-          [112, 40],
-          [110, 55],
-          [117, 63],
-          [105, 75],
-          [92, 79],
-          [77, 82],
-          [62, 80],
-          [48, 84],
-          [30, 75],
-          [18, 66],
-          [16, 51],
-        ]
-      : [
-          [14, 54],
-          [22, 44],
-          [26, 29],
-          [41, 24],
-          [48, 13],
-          [66, 10],
-          [78, 17],
-          [95, 19],
-          [101, 32],
-          [111, 40],
-          [113, 54],
-          [107, 65],
-          [100, 77],
-          [82, 80],
-          [70, 85],
-          [55, 79],
-          [37, 79],
-          [28, 71],
-          [18, 67],
-        ];
-  const crown = crownPath(
-    nodes.map(([x, y], i) => [x + (rand(seed + i * 17) - 0.5) * 6, y + (rand(seed + i * 73) - 0.5) * 5]),
-  );
-  const mass = g.createLinearGradient(38, 13, 95, 88);
-  mass.addColorStop(0, light);
-  mass.addColorStop(0.37, middle);
-  mass.addColorStop(0.72, dark);
-  mass.addColorStop(1, base);
-  g.fillStyle = mass;
-  g.fill(crown);
-  g.save();
-  g.clip(crown);
-  for (const [x, y, r, tint] of [
-    [40, 33, 31, '#e4df8c4a'],
-    [63, 23, 28, '#d1d98768'],
-    [90, 36, 29, '#bbd08a65'],
-    [37, 66, 30, '#59864791'],
-    [91, 70, 36, '#3d624893'],
-    [67, 61, 30, '#a5bd6a67'],
-  ] as const)
-    ellipse(g, x, y, r, r, shade(g, x, y, r, tint));
-  for (const [cx, cy, rotation] of [
-    [39, 32, -0.35],
-    [58, 24, -0.55],
-    [79, 31, 0.2],
-    [96, 42, 0.28],
-    [34, 53, -0.35],
-    [53, 50, -0.1],
-    [70, 44, 0.22],
-    [91, 61, 0.57],
-    [60, 64, 0.5],
-    [44, 67, 0.28],
-    [76, 71, 0.05],
-  ] as const) {
-    for (let k = 0; k < 5; k++) {
-      const n = seed + cx * 13 + cy * 41 + k * 103;
-      const x = cx + (rand(n) - 0.5) * 19,
-        y = cy + (rand(n + 27) - 0.5) * 14;
-      const bright = rand(n + 61) > 0.4;
-      petal(g, x, y, 4 + rand(n + 13) * 7, rotation + (rand(n + 88) - 0.5) * 1.35, bright ? '#e2e6a251' : '#456c5049');
-      if (bright && k % 2 === 0) petal(g, x + 1, y + 1, 2.7, rotation + 0.83, '#a9c77e68');
-    }
-  }
+  g.moveTo(22, 39);
+  g.bezierCurveTo(25, 17, 46, 11 + high, 64, 18 + high);
+  g.quadraticCurveTo(82, 13 + high, 89, 23 + high);
+  g.bezierCurveTo(89, 31, 78, 34, 72, 33 + high);
+  g.bezierCurveTo(60, 40, 53, 30, 45, 42);
+  g.bezierCurveTo(37, 49, 29, 47, 22, 39);
+  g.fill();
   g.restore();
+  g.translate(-shift, 0);
 }
 
-function conifer(g: CanvasRenderingContext2D): void {
-  const [light, mid, dark, base] = greens.pine;
-  for (const [top, width, bottom] of [
-    [12, 37, 48],
-    [28, 47, 65],
-    [44, 61, 85],
+function pine(g: CanvasRenderingContext2D): void {
+  for (const [x, top, w, bottom, color] of [
+    [61, 42, 99, 88, '#557c64'],
+    [61, 28, 82, 69, '#638c70'],
+    [61, 12, 62, 53, '#7e9e7b'],
   ] as const) {
-    const l = 62 - width * 0.84,
-      r = 64 + width * 0.77;
-    const path = new Path2D();
-    path.moveTo(60, top);
-    path.bezierCurveTo(59, top + 9, 48, bottom - 11, l, bottom - 3);
-    path.quadraticCurveTo(l + 7, bottom + 4, l + 23, bottom - 1);
-    path.quadraticCurveTo(53, bottom + 6, 61, bottom + 1);
-    path.quadraticCurveTo(76, bottom + 7, 86, bottom);
-    path.quadraticCurveTo(r - 3, bottom + 3, r, bottom - 4);
-    path.quadraticCurveTo(77, bottom - 16, 60, top);
-    const tone = g.createLinearGradient(39, top + 1, 85, bottom);
-    tone.addColorStop(0, light);
-    tone.addColorStop(0.29, mid);
-    tone.addColorStop(0.76, dark);
-    tone.addColorStop(1, base);
-    g.fillStyle = tone;
-    g.fill(path);
-    g.save();
-    g.clip(path);
-    for (let i = 0; i < 8; i++) {
-      const n = top * 9 + i * 13;
-      petal(
-        g,
-        45 + rand(n) * 31,
-        top + 4 + rand(n + 7) * (bottom - top - 6),
-        4 + rand(n + 11) * 9,
-        i % 2 ? 2.31 : 0.54,
-        '#dbecab42',
-      );
-    }
-    g.restore();
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(x, top);
+    g.quadraticCurveTo(x - 10, bottom - 20, x - w / 2, bottom - 4);
+    g.quadraticCurveTo(x - w / 2 + 12, bottom + 3, x - 11, bottom);
+    g.quadraticCurveTo(x + 1, bottom + 5, x + 13, bottom - 1);
+    g.quadraticCurveTo(x + w / 2 - 10, bottom + 2, x + w / 2, bottom - 4);
+    g.quadraticCurveTo(x + 11, bottom - 23, x, top);
+    g.fill();
   }
 }
 
-function fruit(g: CanvasRenderingContext2D, type: Tree): void {
-  for (const [x, y, r] of [
-    [38, 47, 6.8],
-    [68, 34, 6.6],
-    [88, 60, 7.4],
-  ] as const) {
-    const red = type === 'apple';
-    ellipse(g, x + 1.2, y + 2.1, r + 1, r, '#30482b55');
-    const skin = g.createRadialGradient(x - r * 0.27, y - r * 0.35, 0, x, y, r * 1.2);
-    skin.addColorStop(0, red ? '#f49774' : '#ffcf70');
-    skin.addColorStop(0.52, red ? '#dd6551' : '#f3a34b');
-    skin.addColorStop(1, red ? '#a54438' : '#cc6e35');
-    ellipse(g, x, y, r, red ? r * 0.87 : r * 0.97, skin);
-    if (red) ellipse(g, x - r * 0.22, y - r * 0.54, r * 0.44, r * 0.34, skin);
-    ellipse(g, x - r * 0.28, y - r * 0.25, r * 0.22, r * 0.14, '#ffe8b69e');
+function fruits(g: CanvasRenderingContext2D, red: boolean): void {
+  const positions: readonly (readonly [number, number, number])[] = red
+    ? [
+        [38, 46, 6],
+        [66, 39, 6],
+        [89, 61, 7],
+      ]
+    : [
+        [41, 58, 7],
+        [70, 32, 6],
+        [91, 55, 6.5],
+      ];
+  for (const [x, y, r] of positions) {
+    oval(g, x + 0.6, y + 1.4, r, r * 0.9, red ? '#b14d41' : '#cb793e');
+    oval(g, x - 0.6, y - 0.6, r * 0.91, r * 0.82, red ? '#dc6958' : '#e7a24f');
+    g.fillStyle = '#466f4d';
     g.beginPath();
-    g.moveTo(x, y - r * 0.7);
-    g.quadraticCurveTo(x + 0.1, y - r * 1.08, x + 2, y - r * 1.24);
-    g.strokeStyle = '#65462e';
-    g.lineWidth = 1.05;
-    g.stroke();
-    petal(g, x + 1, y - r * 0.87, r * 1.3, -0.61, '#67954a');
+    g.moveTo(x, y - r + 1.2);
+    g.quadraticCurveTo(x + 3, y - r - 4, x + 6, y - r - 2);
+    g.quadraticCurveTo(x + 4, y - r + 1, x, y - r + 1.2);
+    g.fill();
   }
 }
 
@@ -291,9 +133,10 @@ export function paintATree(
   g.save();
   g.scale(w / 128, h / 128);
   g.translate(0, (foot - 104 / 128) * 128);
-  trunk(g, (rand(seed) - 0.5) * 7);
-  if (kind === 'pine') conifer(g);
-  else deciduous(g, kind, seed);
-  if (ready) fruit(g, kind);
+  const bend = ((seed % 7) - 3) * 0.7;
+  wood(g, bend);
+  if (kind === 'pine') pine(g);
+  else broadleaf(g, kind, bend);
+  if (ready && (kind === 'apple' || kind === 'orange')) fruits(g, kind === 'apple');
   g.restore();
 }

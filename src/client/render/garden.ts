@@ -16,6 +16,7 @@ import {
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
+import { paintAWeed } from './a-surfaces';
 import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 
 /** The paths and beds are ground; foliage itself is sorted along the same foot-Y axis as Decko. */
@@ -73,7 +74,14 @@ export class GardenPainter {
     this.previous = state;
     this.nextAt = Infinity;
     this.ground.clear();
-    if (newTiles) buildATreeArt(this.scene.textures);
+    if (newTiles) {
+      buildATreeArt(this.scene.textures);
+      if (!this.scene.textures.exists('a-stamp-weed')) {
+        const texture = this.scene.textures.createCanvas('a-stamp-weed', 128, 128)!;
+        paintAWeed(texture.getContext());
+        texture.refresh();
+      }
+    }
     for (const p of this.plants) p.destroy();
     this.plants = [];
     const ids = new Set([...WEEDS, ...Object.keys(state.cells).map(Number)]);
@@ -90,7 +98,7 @@ export class GardenPainter {
         if (tone && !objectAt(state, id) && (kind === 'seed' || kind === 'ready' || kind === 'weed')) {
           const sprite = kind === 'ready' ? 'ripe' : kind;
           const s = this.scene.add
-            .image(x, y + 4, `stamp-${sprite}`)
+            .image(x, y + 4, `${newTiles && kind === 'weed' ? 'a-' : ''}stamp-${sprite}`)
             .setOrigin(0.5, 0.75)
             .setDisplaySize(kind === 'weed' ? 62 : 47, kind === 'weed' ? 62 : 47)
             .setDepth(y + 4);
