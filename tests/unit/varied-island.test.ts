@@ -5,17 +5,17 @@ import { castLine, FISH } from '../../src/shared/fishing';
 import { HARBOR } from '../../src/shared/island';
 import { loadLayout } from '../../src/shared/layout';
 import type { Point } from '../../src/shared/map';
-import { CURRENT_ISLAND_VERSION, type MapRecipe, newMapRecipe, upgradeMap } from '../../src/shared/map-recipe';
+import { CURRENT_ISLAND_VERSION, newMapRecipe, upgradeMap } from '../../src/shared/map-recipe';
 import { villageMap } from '../../src/shared/village';
 import { BRIDGE_LANDING, type Walkable } from '../../src/shared/walkable';
 
 const seedAt = (i: number) => createHash('sha256').update(`seed-suite:${i}`).digest('hex').slice(0, 32);
-const recipeAt = (i: number): MapRecipe => ({ version: 3, seed: seedAt(i) });
+const recipeAt = (i: number) => ({ version: 3, seed: seedAt(i) }) as const;
 
 test('only new islands get v3; all finished and migrated recipes keep their identities', () => {
   expect(newMapRecipe(CURRENT_ISLAND_VERSION)).toMatchObject({ version: 3 });
   const v1 = newMapRecipe(1);
-  const v2 = newMapRecipe(2);
+  const v2 = { version: 2, seed: seedAt(2), grove: 'coastal-palms' } as const;
   const v3 = recipeAt(0);
   expect(upgradeMap()).toMatchObject({ version: 2, source: 'legacy' });
   expect(upgradeMap(v1)).toMatchObject({ version: 2, seed: v1.seed, source: 'v1' });
