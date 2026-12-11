@@ -15,6 +15,7 @@ import {
 } from '../shared/content';
 import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
+import type { OutdoorConnector } from '../shared/gardening';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
 import { award, beginWalk, endWalk, type Growth, newGrowth, viewGrowth } from '../shared/growth';
@@ -94,6 +95,7 @@ export interface ActionInput {
   id: string;
   action: string;
   index?: unknown;
+  rotation?: unknown;
   op?: unknown;
   x?: unknown;
   y?: unknown;
@@ -289,6 +291,7 @@ export function applyAction(
   now: number,
   occupants: Point[] = [],
   { walking, garden }: Layout = loadLayout(space.map),
+  outdoorConnector?: OutdoorConnector,
 ): ActionOutcome {
   const { profile } = user;
   const expired = profile.busyUntil > 0 && now >= profile.busyUntil;
@@ -373,6 +376,25 @@ export function applyAction(
         break;
       case 'tend': {
         if (typeof m.op !== 'string') break;
+        if (m.op === 'place-outdoor' || m.op === 'lift-outdoor') {
+          const { x, y } = user.player;
+          if (x == null || y == null) break;
+          const result = garden.tendOutdoor(
+            space.ground,
+            profile.pocket,
+            { x, y },
+            String(profile.slot),
+            m.op,
+            m.index,
+            m.kind,
+            m.rotation,
+            occupants,
+            outdoorConnector,
+          );
+          if (result.ok) mark(result.message, true);
+          else message = result.message;
+          break;
+        }
         const resource = gatherKind(m.op);
         if (!canSpend(profile.pocket, m.op)) {
           message = resource ? '가방이 꽉 찼어요.' : '가방에 필요한 물건이 없어요.';

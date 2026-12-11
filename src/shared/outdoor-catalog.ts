@@ -45,7 +45,7 @@ const entries = [
   ['rain-barrel', 'garden', '빗물통', 31, 1, 1, 'solid', 'decor'],
   ['bird-feeder', 'garden', '새 모이통', 27, 1, 1, 'solid', 'decor'],
   ['folding-chair', 'camp', '접이식 의자', 26, 1, 1, 'solid', 'seat'],
-  ['picnic-basket', 'camp', '피크닉 바구니', 19, 1, 1, 'clear', 'decor'],
+  ['picnic-basket', 'camp', '피크닉 바구니', 8, 1, 1, 'clear', 'decor'],
   ['grill', 'camp', '야외 그릴', 59, 1, 1, 'solid', 'decor'],
   ['lantern', 'camp', '캠핑 랜턴', 25, 1, 1, 'clear', 'light'],
   ['small-campfire', 'camp', '작은 모닥불', 46, 1, 1, 'solid', 'light'],

@@ -42,6 +42,7 @@ export const actionSchema = z.object({
   id: z.string().regex(ACTION_ID_PATTERN),
   action: z.string(),
   index: z.unknown().optional(),
+  rotation: z.unknown().optional(),
   op: z.unknown().optional(),
   x: z.unknown().optional(),
   y: z.unknown().optional(),

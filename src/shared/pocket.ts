@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Furniture, lifting, placing } from './furniture';
+import { loadOutdoorStock } from './outdoor-catalog';
 import { gatherKind, RESOURCE_GAIN } from './resources';
 
 const count = z.number().int().min(0).max(99);
@@ -21,6 +22,7 @@ export const pocketSchema = z.object({
   carts: count.default(0),
   stone: count.default(0),
   wood: count.default(0),
+  outdoor: z.unknown().transform(loadOutdoorStock).optional(),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
 export function starterPocket(purchaseOnly = false): Pocket {
@@ -47,7 +49,8 @@ export function keepExistingTools(pocket: Pocket): Pocket {
   };
 }
 
-const ITEM_KEY: Record<Furniture, keyof Pocket> = {
+type PocketCountKey = Exclude<keyof Pocket, 'outdoor'>;
+const ITEM_KEY: Record<Furniture, PocketCountKey> = {
   bench: 'benches',
   mat: 'mats',
   flowers: 'flowers',
@@ -56,7 +59,7 @@ const ITEM_KEY: Record<Furniture, keyof Pocket> = {
   mailbox: 'mailboxes',
 };
 
-function itemCost(op: string): keyof Pocket | undefined {
+function itemCost(op: string): PocketCountKey | undefined {
   if (op === 'sow') return 'seeds';
   if (op === 'plant-tree') return 'saplings';
   const item = placing(op);
