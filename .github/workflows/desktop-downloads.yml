@@ -119,7 +119,7 @@ jobs:
           fi
 
   windows:
-    if: needs.plan.outputs.version != ''
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.version != '' }}
     needs: plan
     runs-on: windows-2025
     timeout-minutes: 35
