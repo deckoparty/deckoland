@@ -220,7 +220,6 @@ export class Input {
   /** Reads the gamepad once per frame: B closes, A acts, X waves, Y opens the wardrobe, stick/d-pad move. */
   poll(): void {
     const game = this.game;
-    if (game.arriving) return;
     let gp: Gamepad | undefined;
     try {
       gp = [...(navigator.getGamepads?.() ?? [])].find((p): p is Gamepad => !!p?.connected && p.mapping === 'standard');
@@ -234,6 +233,30 @@ export class Input {
     }
     const buttons = gp.buttons.map((b) => b.pressed);
     const pressed = (i: number) => !!buttons[i] && !this.gamePadPrev[i];
+    if (game.arriving) {
+      const setup = document.querySelector<HTMLDialogElement>('#arrival.setup[open]');
+      this.gamePad = null;
+      if (setup) {
+        const controls = Array.from(setup.querySelectorAll<HTMLElement>('button, input, summary')).filter(
+          (el) => el.getClientRects().length > 0 && !el.matches(':disabled'),
+        );
+        const active = document.activeElement;
+        if (pressed(1)) setup.dispatchEvent(new Event('cancel', { cancelable: true }));
+        else if (pressed(0) && active instanceof HTMLElement && controls.includes(active)) {
+          if (active.matches('input:not([type="radio"], [type="color"])')) active.focus();
+          else active.click();
+        } else if (controls.length && (pressed(12) || pressed(13) || pressed(14) || pressed(15))) {
+          const i = controls.indexOf(active as HTMLElement);
+          const forward = pressed(13) || pressed(15);
+          const next =
+            i < 0 ? (forward ? 0 : controls.length - 1) : (i + (forward ? 1 : -1) + controls.length) % controls.length;
+          controls[next]?.focus();
+        }
+      }
+      this.gamePadPrev = buttons;
+      return;
+    }
+
     if (buttons.some((_, i) => pressed(i))) game.recordActivity();
     if (game.hut) {
       if (pressed(1) || pressed(9)) this.actions.leaveHut();
