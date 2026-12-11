@@ -17,7 +17,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.fill('#arrival-name', '덱코');
   await page.click('#world-submit');
   await expect(page.locator('#arrival')).toBeHidden();
-  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 2, grove: 'coastal-palms' });
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
   await page.click('#menuToggle');
   await page.click('#settings');
   await page.selectOption('#set-weather', 'clear');
@@ -160,8 +160,9 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     { timeout: 20_000 },
   );
   const beach = await page.evaluate(() => {
-    for (const y of [1265, 1240]) {
-      for (const x of [570, 510, 650, 475]) {
+    const south = window.deckoTest.places.south!;
+    for (const y of [south.y + 60, south.y + 34, south.y + 6]) {
+      for (const x of [south.x + 60, south.x - 44, south.x + 120, south.x]) {
         const { cam, scale } = window.deckoTest.get();
         if (window.deckoTest.clear(x, y)) return { x, y, screenX: (x - cam!.x) * scale, screenY: (y - cam!.y) * scale };
       }

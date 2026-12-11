@@ -33,7 +33,7 @@ test('V1 keeps the same geometry and starter cell IDs across loads', () => {
   expect([...c.garden.WILD_TREES.keys()]).not.toEqual([...a.garden.WILD_TREES.keys()]);
   expect(c.garden.WEEDS).not.toEqual(a.garden.WEEDS);
   expect(loadLayout(undefined, a)).toBe(legacyLayout);
-  expect(() => mapRecipeSchema.parse({ ...recipe, version: 3 })).toThrow();
+  expect(() => mapRecipeSchema.parse({ ...recipe, version: 4 })).toThrow();
 });
 
 test('generated terrain leaves home doors, both river banks and the key destinations accessible', () => {

@@ -561,7 +561,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await host.fill('#world-name', '강 너머');
     await enterShared(host, '새싹', 'yellow');
     expect(await host.evaluate(() => window.deckoTest.get().kind)).toBe('yellow');
-    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 2, grove: 'coastal-palms' });
+    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
     await expect(host.locator('#quickSlots [data-empty]')).toHaveCount(5);
     expect(await host.evaluate(() => window.deckoTest.get().pocket.benches)).toBe(0);
     await openMenuItem(host, '#residents');
@@ -1105,7 +1105,7 @@ test('single-file build runs offline and refuses to join a space @smoke', async 
   await createSolo(page, '바닷가', '덱코');
   await expect(page.locator('#netState')).toHaveText('혼자 월드');
   expect(await page.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
-  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 2, grove: 'coastal-palms' });
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
   expect(await page.evaluate(() => window.deckoTest.go(window.deckoTest.places.harbor!))).toBe(true);
   await expect(page.locator('#actionLabel')).toHaveText('다른 마을 가기', { timeout: 35_000 });
   await page.keyboard.press('e');
