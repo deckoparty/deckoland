@@ -62,7 +62,8 @@ jobs:
       - run: bun scripts/build-desktop.ts
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: Build installer
-        run: bunx --package @tauri-apps/cli@2.12.2 tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
+        shell: bash
+        run: bunx --package '@tauri-apps/cli@2.12.2' tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
       - name: Upload test installer (not published)
         uses: actions/upload-artifact@v4
         with:
