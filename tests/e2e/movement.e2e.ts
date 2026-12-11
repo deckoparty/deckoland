@@ -3,16 +3,28 @@ import { expect, type Page, test } from '@playwright/test';
 async function approachHouse(page: Page): Promise<{ wall: number; approach: { x: number; y: number } }> {
   await page.goto('/?test');
   await expect(page.locator('#loading')).toBeHidden();
+  // The first rendered frame can precede solo arrival and its house collision.
+  await page.waitForFunction(() => window.deckoTest.get().visibleHomes.includes(0));
   const geometry = await page.evaluate(() => {
     const test = window.deckoTest;
     const home = test.places.home!;
     const y = home.y - 40;
-    let wall = home.x;
-    while (wall < home.x + 130 && !test.clear(wall, y)) wall++;
-    const approach = { x: wall + 52, y };
-    if (wall === home.x || !test.clear(approach.x, approach.y) || !test.go(approach))
-      throw new Error('No walkable house approach');
-    return { wall, approach };
+    let outer = home.x;
+    while (outer < home.x + 130 && !test.clear(outer, y)) outer++;
+    const approach = { x: outer + 52, y };
+    if (outer === home.x || !test.clear(outer, y) || !test.clear(approach.x, approach.y))
+      throw new Error('No walkable house edge or approach');
+    if (!test.go(approach)) throw new Error('No route to the house approach');
+
+    // An integer sample can overstate the collision edge by nearly a pixel.
+    // Locate the boundary more precisely than the assertions' 0.1px tolerance.
+    let inner = outer - 1;
+    while (outer - inner > 0.01) {
+      const mid = (inner + outer) / 2;
+      if (test.clear(mid, y)) outer = mid;
+      else inner = mid;
+    }
+    return { wall: outer, approach };
   });
   await page.waitForFunction(
     (p) => {
