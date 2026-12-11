@@ -8,7 +8,7 @@ Tauri 2와 운영체제의 WebView를 사용합니다. 앱을 열면 Phaser 혼�
 
 ## 로컬 빌드
 
-Bun, Node, Rust, 각 OS의 Tauri 시스템 의존성이 필요합니다. macOS에서 유니버설 빌드를 하려면 Xcode 도구와 Apple Silicon·Intel Rust 타깃을 설치합니다. Windows에서는 Visual Studio C++ 빌드 도구와 WebView2가 필요합니다. [Tauri 플랫폼 요구사항](https://v2.tauri.app/start/prerequisites/)
+Bun, Node, Rust, 각 OS의 Tauri 시스템 의존성이 필요합니다. macOS에서 유니버설 빌드를 하려면 Xcode 도구와 Apple Silicon·Intel Rust 타깃을 설치합니다. Windows에서는 Visual Studio C++ 빌드 도구와 WebView2가 필요합니다. 설치 파일은 현재 사용자만 설치하고, WebView2가 없는 PC에서는 설치 단계에서만 인터넷이 필요합니다. [Tauri 플랫폼 요구사항](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 bun install --frozen-lockfile

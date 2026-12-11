@@ -1,0 +1,58 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const prefix = '/desktop-smoke/';
+const dist = path.join(root, 'dist-desktop');
+
+test('the bundled desktop game loads its art and resumes an offline save under the desktop CSP @smoke', async ({
+  page,
+  baseURL,
+}) => {
+  const config = JSON.parse(await readFile(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
+  execFileSync('bun', ['scripts/build-desktop.ts'], { cwd: root, stdio: 'inherit' });
+  await page.route(`${baseURL}${prefix}**`, async (route) => {
+    const resource = new URL(route.request().url()).pathname.slice(prefix.length) || 'index.html';
+    if (!/^(?:assets\/)?[\w.-]+$/.test(resource)) return route.abort();
+    await route.fulfill({
+      path: path.join(dist, resource),
+      headers: { 'Content-Security-Policy': config.app.security.csp },
+    });
+  });
+  const blocked: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text());
+  });
+  const network: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(`${baseURL}${prefix}`) && !request.url().startsWith(`blob:${baseURL}/`))
+      network.push(request.url());
+  });
+
+  await page.goto(`${prefix}?test&intro`);
+  await expect(page.getByRole('link', { name: '온라인 마을 · 브라우저에서 열기' })).toHaveAttribute(
+    'href',
+    'https://land.decko.party/',
+  );
+  await page.locator('#arrival-solo').click();
+  await page.locator('#world-name').fill('데스크톱 검수');
+  await page.locator('#arrival-name').fill('작은 덱코');
+  await page.locator('#world-submit').click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  expect(await page.evaluate(() => window.deckoTest.imageSizes().red)).toEqual({ w: 1312, h: 1199 });
+  await page.reload();
+  await page.getByRole('button', { name: '데스크톱 검수', exact: true }).click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  await expect(page.locator('#coinCount')).toHaveText('8');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${prefix}roam.html`);
+  await expect(page.locator('.roaming-sprite')).toBeVisible();
+  await expect(page.locator('.roaming-sprite')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(blocked).toEqual([]);
+  expect(network).toEqual([]);
+});
