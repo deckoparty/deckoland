@@ -89,6 +89,7 @@ for (const [id, width, height, touch] of sizes) {
       await village.locator('#world-name').fill('모래별 마을');
       await expect(village.locator('#setup-caption')).toHaveText('폭포가 흐르는 섬');
       await assertFits(page, false);
+      await expect(village.getByText('곶이 뻗은 섬', { exact: true })).toBeInViewport({ ratio: 1 });
       if (process.env.DECKO_ARRIVAL_CAPTURES)
         await page.screenshot({ path: `${process.env.DECKO_ARRIVAL_CAPTURES}/${id}-village.png` });
       await village.locator('#arrival-avatar-back').click();

@@ -3234,6 +3234,9 @@ html.dark #arrival.setup[open] {
     width: min(100%, 410px);
     justify-self: end;
   }
+  #arrival.setup[data-setup-step="village"] .terrain-options canvas {
+    max-height: min(13vh, 60px);
+  }
   #arrival.setup[data-setup-step="village"] .arrival-actions {
     left: auto;
     width: min(calc(100% - 40px), 410px);

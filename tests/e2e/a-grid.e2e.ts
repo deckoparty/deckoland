@@ -128,7 +128,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     const candidates: { x: number; y: number }[][] = [];
     // The map family now has actual cliffs and dry terrain varies. Search a visible,
     // valid L along the same save grid rather than assuming the old flat plot.
-    for (let y = Math.ceil((cam.y + 64) / 36) * 36; y + 72 < cam.y + h; y += 36) {
+    for (let y = Math.ceil((cam.y + 64 - 18) / 36) * 36 + 18; y + 114 < cam.y + h; y += 36) {
       for (let x = Math.ceil((cam.x + 80) / 44) * 44; x + 86 < cam.x + w; x += 44) {
         candidates.push([
           { x, y },
@@ -138,7 +138,12 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
       }
     }
     candidates.sort((a, b) => Math.hypot(a[0]!.x - p.x, a[0]!.y - p.y) - Math.hypot(b[0]!.x - p.x, b[0]!.y - p.y));
-    return candidates.find((set) => set.every((q) => window.deckoTest.canLayPath(q)));
+    return candidates.find((set) =>
+      set.every(
+        (q) =>
+          Math.hypot(q.x - p.x, q.y - p.y) > 60 && window.deckoTest.clear(q.x, q.y) && window.deckoTest.canLayPath(q),
+      ),
+    );
   });
   expect(patches).toBeDefined();
   for (const p of patches!) {
