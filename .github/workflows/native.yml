@@ -15,38 +15,33 @@ on:
       - "package.json"
       - "capacitor.config.ts"
       - ".bun-version"
-      - ".github/workflows/**"
-  workflow_run:
-    workflows: [CI]
-    branches: [main]
-    types: [completed]
+      - ".github/workflows/native.yml"
+      - ".github/workflows/desktop.yml"
+      - ".github/workflows/ios.yml"
   workflow_dispatch:
+    inputs:
+      deployed_sha:
+        type: string
+        description: Exact revision deployed by CI (empty for a manual build)
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-${{ github.event.workflow_run.head_sha || github.ref }}
+  group: native-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   iphone:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.event != 'pull_request')
+    # A fresh main can land between the web deployment and dispatch. Let its
+    # own deploy queue native checks, rather than labeling the new head as deployed.
+    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha))
     uses: ./.github/workflows/ios.yml
     with:
-      source_ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      source_ref: ${{ github.sha }}
   desktop:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.event != 'pull_request')
+    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha))
     uses: ./.github/workflows/desktop.yml
     with:
-      source_ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      source_ref: ${{ github.sha }}

@@ -91,6 +91,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.full_browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     environment:
       name: production
       url: https://land.decko.party
@@ -108,6 +110,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - name: Deploy Deckoland
+        id: publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -125,3 +128,20 @@ jobs:
             exit 1
           fi
           bunx wrangler deploy
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  native-builds:
+    name: Queue native build checks
+    needs: deploy
+    if: needs.deploy.outputs.published == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch native checks for the deployed main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # Explicit dispatch also works after automerge deployed with GITHUB_TOKEN.
+        run: gh workflow run native.yml --ref main -f deployed_sha="$GITHUB_SHA"

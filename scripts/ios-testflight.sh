@@ -39,6 +39,7 @@ cat > "$work/ExportOptions.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
 <key>destination</key><string>upload</string>
+<key>testFlightInternalTestingOnly</key><true/>
 <key>signingStyle</key><string>automatic</string>
 <key>teamID</key><string>$APPLE_TEAM_ID</string>
 <key>manageAppVersionAndBuildNumber</key><false/>

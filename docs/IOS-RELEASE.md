@@ -28,6 +28,6 @@ Xcode에서 iPhone 시뮬레이터를 선택해서 실행한다. `DECKO_IOS_TEST
 
 ## GitHub Actions
 
-Native app builds가 PR과 main 웹 CI 성공 후 iPhone 시뮬레이터 앱을 별도 잡으로 빌드한다. 웹 배포에는 이 잡의 성공을 요구하지 않는다. Deckoland-iPhone-simulator-not-installable-on-device 아티팩트는 시뮬레이터에서만 실행된다. 웹 배포와 모바일 아카이브는 별개다.
+Native app builds가 관련 파일을 변경한 PR과 main 웹 배포 성공 후 iPhone 시뮬레이터 앱을 별도 잡으로 빌드한다. 웹 배포에는 이 잡의 성공을 요구하지 않는다. Deckoland-iPhone-simulator-not-installable-on-device 아티팩트는 시뮬레이터에서만 실행된다. 웹 배포와 모바일 아카이브는 별개다.
 
-서명된 TestFlight 업로드는 main에서 iPhone app 워크플로우를 수동 실행할 때만 요청할 수 있다. app-store-production 환경에 필수 검토자 또는 조직의 적절한 승인 정책을 지정하고, 위 출시 전 검증을 마친 뒤 환경 변수 IOS_TESTFLIGHT_ENABLED=true를 설정한다. 환경 시크릿 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64는 해당 배포 팀이 관리한다. 키는 일회용 러너의 임시 경로에서만 사용한다. 필요한 인증서·권한, App Store Connect 앱 레코드 및 최신 계약 동의가 없으면 이 잡은 성공할 수 없다. TestFlight 업로드 자체는 심사 제출이나 App Store 공개를 하지 않는다.
+서명된 TestFlight 업로드는 main에서 iPhone app 워크플로우를 수동 실행할 때만 요청할 수 있다. app-store-production 환경에 필수 검토자 또는 조직의 적절한 승인 정책을 지정하고, 위 출시 전 검증을 마친 뒤 환경 변수 IOS_TESTFLIGHT_ENABLED=true를 설정한다. 환경 시크릿 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64는 해당 배포 팀이 관리한다. 키는 일회용 러너의 임시 경로에서만 사용한다. 필요한 인증서·권한, App Store Connect 앱 레코드 및 최신 계약 동의가 없으면 이 잡은 성공할 수 없다. 이 빌드는 TestFlight 내부 테스트 전용이며, 외부 테스터나 App Store에 배포할 수 없다.

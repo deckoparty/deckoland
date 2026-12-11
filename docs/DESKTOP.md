@@ -24,6 +24,6 @@ bunx --package @tauri-apps/cli@2.12.2 tauri build --target x86_64-pc-windows-msv
 
 ## GitHub Actions
 
-[Native app builds](../.github/workflows/native.yml)는 PR과 main 웹 CI 성공 후 [Desktop installers](../.github/workflows/desktop.yml)를 호출합니다. 웹 배포를 기다리게 하지 않고 앱을 대상별로 빌드해 macOS Universal DMG와 Windows x64 NSIS 설치 파일을 GitHub Actions 산출물로만 보관합니다. 실행 기록에서 각 산출물을 내려받을 수 있습니다. 업로드가 성공해야 설치 파일이 생성된 것으로 봅니다.
+[Native app builds](../.github/workflows/native.yml)는 관련 파일을 변경한 PR과 main 웹 배포 성공 후 [Desktop installers](../.github/workflows/desktop.yml)를 호출합니다. 웹 배포를 기다리게 하지 않고 앱을 대상별로 빌드해 macOS Universal DMG와 Windows x64 NSIS 설치 파일을 GitHub Actions 산출물로만 보관합니다. 실행 기록에서 각 산출물을 내려받을 수 있습니다. 업로드가 성공해야 설치 파일이 생성된 것으로 봅니다.
 
 자동 빌드는 테스트 설치 파일만 보관합니다. Mac 정식 배포 준비는 Stage signed Mac release를 승인된 desktop-release 환경에서 수동 실행합니다. main의 정확한 커밋에 패키지 버전과 같은 desktop-vX.Y.Z 태그가 있어야 하고, MAC_DESKTOP_RELEASE_ENABLED와 이 저장소의 배포 팀이 관리하는 Developer ID·공증 시크릿이 필요합니다. 서명, 공증 및 체크섬 검증이 모두 끝난 DMG만 GitHub 릴리즈 초안으로 올라가며 자동 공개하지 않습니다. Windows 설치 파일은 별도의 Windows 코드 서명을 연결하기 전까지 테스트용입니다. 사용자 자격증명이나 서명키는 파일이나 채팅에 넣지 않습니다.
