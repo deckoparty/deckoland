@@ -25,17 +25,17 @@ export class VillagePost {
     });
     const target = request.type === 'mail-open' ? user.profile : space.profiles.find((p) => p.slot === request.slot);
     const door = target && villageMap.homes[target.slot]?.door;
-    if (!target || !door) return result(false, '아직 주민이 살지 않는 집이야.');
+    if (!target || !door) return result(false, '아직 주민이 살지 않는 집이에요.');
     if (request.type === 'mail-send' && target.hash === user.profile.hash)
-      return result(false, '내 우체통에는 편지를 남길 수 없어.');
+      return result(false, '내 우체통에는 편지를 남길 수 없어요.');
     const { x, y } = user.player;
     let box = houseMailbox(door);
     if (request.type === 'mail-send' && request.dropbox !== undefined) {
-      if (space.ground.objects[request.dropbox]?.kind !== 'mailbox') return result(false, '그 우체통은 옮겨졌어.');
+      if (space.ground.objects[request.dropbox]?.kind !== 'mailbox') return result(false, '그 우체통은 옮겨졌어요.');
       box = cellCenter(request.dropbox);
     }
     if (isIndoors(user, now) || x == null || y == null || Math.hypot(x - box.x, y - box.y) > MAIL_REACH)
-      return result(false, '집 앞 우체통에 가까이 가 봐.');
+      return result(false, '집 앞 우체통에 가까이 가 보세요.');
 
     if (request.type === 'mail-open') {
       const letters = this.sql
@@ -51,7 +51,7 @@ export class VillagePost {
     }
 
     const text = cleanText(request.text, LETTER_LENGTH);
-    if (!text) return result(false, '내용을 한 줄 이상 적어 줘.');
+    if (!text) return result(false, '내용을 한 줄 이상 적어 주세요.');
     const existing = this.sql
       .exec<{ recipient: string }>(
         'SELECT recipient FROM village_letters WHERE author = ? AND request_id = ?',
@@ -60,7 +60,9 @@ export class VillagePost {
       )
       .toArray()[0];
     if (existing)
-      return existing.recipient === target.hash ? result(true, '편지를 남겼어.') : result(false, '편지를 다시 써 줘.');
+      return existing.recipient === target.hash
+        ? result(true, '편지를 남겼어요.')
+        : result(false, '편지를 다시 써 주세요.');
 
     const sent = this.sql
       .exec<{ sent_at: number }>(
@@ -68,7 +70,7 @@ export class VillagePost {
         user.profile.hash,
       )
       .toArray()[0];
-    if (sent && now - sent.sent_at < 1800) return result(false, '잠깐 뒤에 다시 보내 줘.');
+    if (sent && now - sent.sent_at < 1800) return result(false, '잠깐 뒤에 다시 보내 주세요.');
     // Keep the most recent letters. Bodies, tokens, and unread state never enter shared world snapshots.
     this.sql.exec(
       'INSERT INTO village_letters (recipient, author, request_id, sender, body, sent_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -85,6 +87,6 @@ export class VillagePost {
       target.hash,
       INBOX_LIMIT,
     );
-    return { ...result(true, '편지를 남겼어.'), recipient: target.hash };
+    return { ...result(true, '편지를 남겼어요.'), recipient: target.hash };
   }
 }

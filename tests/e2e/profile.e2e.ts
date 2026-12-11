@@ -52,12 +52,12 @@ test('renames an existing resident and resumes the same house with a passkey on 
     await expect(first.locator('#profileName')).toHaveValue('민트');
     await first.locator('#profileName').fill('민트잎');
     await first.getByRole('button', { name: '이름 저장' }).click();
-    await expect(first.locator('#rename-status')).toHaveText('이름을 바꿨어.');
+    await expect(first.locator('#rename-status')).toHaveText('이름을 바꿨어요.');
     await first.getByRole('button', { name: '패스키 등록' }).click();
     await expect(first.getByRole('button', { name: '패스키 바꾸기' })).toBeEnabled({ timeout: 10_000 });
     await first.screenshot({ path: testInfo.outputPath('profile-desktop.png'), animations: 'disabled' });
     await first.getByRole('button', { name: '초대 링크 복사' }).click();
-    await expect(first.locator('#passkeyStatus')).toHaveText('초대 링크를 복사했어.');
+    await expect(first.locator('#passkeyStatus')).toHaveText('초대 링크를 복사했어요.');
     const invite = new URL(await first.evaluate(() => navigator.clipboard.readText()));
     expect(invite.hash).toMatch(/^#space=[a-f0-9]{32}$/);
     invite.search = 'test&intro';
@@ -122,7 +122,7 @@ test('renaming a solo resident survives reload without offering passkey registra
   await expect(page.getByRole('button', { name: '패스키 등록' })).toBeHidden();
   await page.locator('#profileName').fill('새싹');
   await page.getByRole('button', { name: '이름 저장' }).click();
-  await expect(page.locator('#rename-status')).toHaveText('이름을 바꿨어.');
+  await expect(page.locator('#rename-status')).toHaveText('이름을 바꿨어요.');
   await page.reload();
   await page.getByRole('button', { name: '숲의 섬', exact: true }).click();
   await menu(page, '내 덱코');

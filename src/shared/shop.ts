@@ -67,13 +67,13 @@ export function buyItem(
   gearMode = false,
 ): { ok: true; item: ShopItem } | { ok: false; message: string } {
   const item = shopItems(gearMode).find((x) => x.id === id);
-  if (!item) return { ok: false, message: '상점에 없는 물건이야.' };
+  if (!item) return { ok: false, message: '상점에 없는 물건이에요.' };
   if (item.tool && item.pocket !== 'pot' && who.pocket[item.pocket] > 0)
-    return { ok: false, message: '이미 가방에 있어.' };
-  if (item.pocket === 'pot' && (who.bought || who.potted)) return { ok: false, message: '이미 화분을 갖고 있어.' };
+    return { ok: false, message: '이미 가방에 있어요.' };
+  if (item.pocket === 'pot' && (who.bought || who.potted)) return { ok: false, message: '이미 화분을 갖고 있어요.' };
   if (item.pocket !== 'pot' && who.pocket[item.pocket] + item.qty > POCKET_MAX)
-    return { ok: false, message: '가방에 더 넣을 자리가 없어.' };
-  if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어.` };
+    return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
+  if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
   who.coins -= item.price;
   if (item.pocket === 'pot') who.bought = true;
   else who.pocket[item.pocket] += item.qty;

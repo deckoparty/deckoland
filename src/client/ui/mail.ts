@@ -18,7 +18,7 @@ export function villageMail(game: Game, show: () => void) {
   let draft: { id: string; text: string; slot: number } | null = null;
 
   body.maxLength = LETTER_LENGTH;
-  el('mailLimit').textContent = `최근 편지 ${INBOX_LIMIT}통을 보관해.`;
+  el('mailLimit').textContent = `최근 편지 ${INBOX_LIMIT}통을 보관해요.`;
   body.addEventListener('compositionstart', () => (game.composing = true));
   body.addEventListener('compositionend', () => (game.composing = false));
 
@@ -50,7 +50,7 @@ export function villageMail(game: Game, show: () => void) {
       send.disabled = false;
       recipient.disabled = false;
       body.readOnly = false;
-      status.textContent = '응답이 늦어. 연결을 확인하고 다시 시도해 줘.';
+      status.textContent = '마을의 응답이 늦어지고 있어요. 연결을 확인하고 다시 시도해 주세요.';
     }, 6000);
   }
 
@@ -68,7 +68,7 @@ export function villageMail(game: Game, show: () => void) {
     el('letterRecipientRow').hidden = slot !== null;
     recipient.required = slot === null;
     if (slot === null) {
-      recipient.append(new Option('받는 주민을 골라 줘', '', true, true));
+      recipient.append(new Option('받는 주민을 골라 주세요', '', true, true));
       for (const home of game.worldState?.homes ?? []) {
         if (home.slot !== game.slot) recipient.append(new Option(home.name, String(home.slot)));
       }
@@ -79,7 +79,9 @@ export function villageMail(game: Game, show: () => void) {
     show();
     panel.scrollTop = 0;
     if (!connected()) {
-      status.textContent = game.owner ? '마을에 다시 연결되면 열어 줘.' : '편지는 공유 마을에서 주고받을 수 있어.';
+      status.textContent = game.owner
+        ? '마을에 다시 연결되면 열어 주세요.'
+        : '편지는 공유 마을에서 주고받을 수 있어요.';
       return;
     }
     if (own) {
@@ -91,7 +93,7 @@ export function villageMail(game: Game, show: () => void) {
       if (recipient.options.length > 1) recipient.focus();
       else {
         form.hidden = true;
-        status.textContent = '아직 편지를 보낼 다른 주민이 없어.';
+        status.textContent = '아직 편지를 보낼 다른 주민이 없어요.';
       }
     } else body.focus();
   }
@@ -102,12 +104,12 @@ export function villageMail(game: Game, show: () => void) {
     const slot = destination ?? (recipient.value ? Number(recipient.value) : null);
     if (slot === null) return;
     if (!connected()) {
-      status.textContent = '연결이 돌아오면 다시 보내 줘.';
+      status.textContent = '연결이 돌아오면 다시 보내 주세요.';
       return;
     }
     const text = body.value.trim();
     if (!text) {
-      status.textContent = '편지 내용을 적어 줘.';
+      status.textContent = '편지 내용을 적어 주세요.';
       body.focus();
       return;
     }
@@ -144,7 +146,7 @@ export function villageMail(game: Game, show: () => void) {
       } else if (!form.hidden) body.focus();
       return;
     }
-    status.textContent = reply.letters.length ? '' : '아직 도착한 편지가 없어.';
+    status.textContent = reply.letters.length ? '' : '아직 도착한 편지가 없어요.';
     for (const letter of reply.letters) {
       const row = document.createElement('li');
       const heading = document.createElement('header');

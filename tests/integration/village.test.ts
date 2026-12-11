@@ -221,7 +221,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect((await fetch(`${origin}/village?room=${code}`)).status).toBe(426);
 
   const notCreated = connect(code, '첫 주민', null);
-  expect((await notCreated.get<{ message: string }>('error')).message).toContain('아직 열린 마을이 아니야');
+  expect((await notCreated.get<{ message: string }>('error')).message).toContain('아직 열리지 않은 마을이에요');
   const a = connect(code, '덱코', null, undefined, true, '봄 강변');
   const A: Welcome = await a.get('welcome');
   expect(A.slot).toBe(0);

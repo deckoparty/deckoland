@@ -32,7 +32,7 @@ describe('village rules', () => {
     const far = playerAt(0, 0);
     expect(act(far.user, far.space, 'plant', 1000, { index: 3 }).result).toMatchObject({
       ok: false,
-      message: '텃밭에 가까이 가야 해.',
+      message: '텃밭에 가까이 가야 해요.',
     });
 
     const { user, space } = playerAt(ACTION_PLACES.farm.x, ACTION_PLACES.farm.y);
@@ -41,27 +41,27 @@ describe('village rules', () => {
     expect(planted).toMatchObject({ publicChanged: true, effect: true });
     expect(space.plots[3]).toBe(1000);
     expect(space.rev).toBe(1);
-    expect(act(user, space, 'plant', 1100, { index: 3 }).result.message).toBe('이미 씨앗이 심겨 있어.');
-    expect(act(user, space, 'harvest', 1000 + GROW_MS - 1, { index: 3 }).result.message).toBe('아직 수확할 수 없어.');
+    expect(act(user, space, 'plant', 1100, { index: 3 }).result.message).toBe('이미 씨앗이 심겨 있어요.');
+    expect(act(user, space, 'harvest', 1000 + GROW_MS - 1, { index: 3 }).result.message).toBe('아직 수확할 수 없어요.');
     const harvested = act(user, space, 'harvest', 1000 + GROW_MS, { index: 3 });
     expect(harvested.result.ok).toBe(true);
     expect(user.profile.harvest).toBe(1);
     expect(space.plots[3]).toBe(0);
-    expect(act(user, space, 'plant', 1200, { index: 6 }).result.message).toBe('이 텃밭 칸은 사용할 수 없어.');
-    expect(act(user, space, 'plant', 1200, { index: '3' }).result.message).toBe('이 텃밭 칸은 사용할 수 없어.');
+    expect(act(user, space, 'plant', 1200, { index: 6 }).result.message).toBe('이 텃밭 칸은 사용할 수 없어요.');
+    expect(act(user, space, 'plant', 1200, { index: '3' }).result.message).toBe('이 텃밭 칸은 사용할 수 없어요.');
     expect(user.profile.receipts.at(-1)?.id).toBe('id-plant-1200');
   });
 
   test('home pays by the minute until the resident leaves, without exposing coordinates', () => {
     const away = playerAt(0, 0);
-    expect(act(away.user, away.space, 'home-enter', 1).result.message).toBe('내 집 앞에서 들어갈 수 있어.');
+    expect(act(away.user, away.space, 'home-enter', 1).result.message).toBe('집 앞에 서면 들어갈 수 있어요.');
 
     const { user, space } = playerAt(HOME_SPOTS[0]!.x, HOME_SPOTS[0]!.y);
     const startAt = 10_000;
     expect(act(user, space, 'home-enter', startAt).result.ok).toBe(true);
     expect(presence(user, startAt)).toMatchObject({ busy: true, autoWorking: true });
     expect(presence(user, startAt)).not.toHaveProperty('x');
-    expect(act(user, space, 'wave', startAt + 500).result.message).toBe('밖으로 나간 뒤 할 수 있어.');
+    expect(act(user, space, 'wave', startAt + 500).result.message).toBe('밖으로 나간 뒤 할 수 있어요.');
     expect(settleHome(user.profile, startAt + INCOME_MINUTE_MS - 1)).toBe(false);
     expect(user.profile.coins).toBe(8);
     const firstPay = startAt + INCOME_MINUTE_MS;
@@ -102,18 +102,18 @@ describe('village rules', () => {
 
   test('buying and placing the planter pot', () => {
     const poor = playerAt(ACTION_PLACES.shop.x, ACTION_PLACES.shop.y);
-    expect(act(poor.user, poor.space, 'buy-pot', 0).result.message).toBe('화분을 사려면 15코인이 필요해.');
+    expect(act(poor.user, poor.space, 'buy-pot', 0).result.message).toBe('화분을 사려면 15코인이 필요해요.');
 
     const { user, space } = playerAt(ACTION_PLACES.shop.x, ACTION_PLACES.shop.y, 20);
-    expect(act(user, space, 'place-pot', 0).result.message).toBe('내 집 화분 자리로 가야 해.');
+    expect(act(user, space, 'place-pot', 0).result.message).toBe('내 집 화분 자리로 가야 해요.');
     user.player.x = POT_SPOTS[0]!.x;
     user.player.y = POT_SPOTS[0]!.y;
-    expect(act(user, space, 'place-pot', 1).result.message).toBe('놓을 화분이 없어.');
+    expect(act(user, space, 'place-pot', 1).result.message).toBe('놓을 화분이 없어요.');
     user.player.x = ACTION_PLACES.shop.x;
     user.player.y = ACTION_PLACES.shop.y;
     expect(act(user, space, 'buy-pot', 2).result.ok).toBe(true);
     expect(user.profile).toMatchObject({ coins: 5, bought: true, potted: false });
-    expect(act(user, space, 'buy-pot', 3).result.message).toBe('이미 화분을 갖고 있어.');
+    expect(act(user, space, 'buy-pot', 3).result.message).toBe('이미 화분을 갖고 있어요.');
 
     user.player.x = POT_SPOTS[0]!.x;
     user.player.y = POT_SPOTS[0]!.y;

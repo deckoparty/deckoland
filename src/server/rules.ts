@@ -289,7 +289,7 @@ export function applyAction(
 
   const busy = isBusy(profile, now);
   let ok = false;
-  let message = '할 수 없는 행동이야.';
+  let message = '지금은 할 수 없는 행동이에요.';
   let publicChanged = expired;
   let refreshPresence = expired;
   let effect = false;
@@ -302,25 +302,25 @@ export function applyAction(
   };
 
   if (user.player.autoWorking && !['auto-work-stop', 'focus-stop', 'career-upgrade'].includes(m.action)) {
-    message = '밖으로 나간 뒤 할 수 있어.';
+    message = '밖으로 나간 뒤 할 수 있어요.';
   } else if (busy && m.action !== 'focus-stop') {
-    message = '밖으로 나간 뒤 할 수 있어.';
+    message = '밖으로 나간 뒤 할 수 있어요.';
   } else {
     switch (m.action) {
       case 'rename': {
         const name = cleanText(m.name, NAME_MAX_LENGTH);
         if (!name) {
-          message = `이름은 1~${NAME_MAX_LENGTH}자로 적어 줘.`;
+          message = `이름을 1~${NAME_MAX_LENGTH}자로 적어 주세요.`;
           break;
         }
         const changed = profile.name !== name;
         profile.name = name;
-        mark('이름을 바꿨어.', changed, changed);
+        mark('이름을 바꿨어요.', changed, changed);
         break;
       }
       case 'cast': {
         if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'cast')) {
-          message = '낚싯대가 필요해.';
+          message = '낚싯대가 필요해요.';
           break;
         }
         const { x, y } = user.player;
@@ -329,11 +329,11 @@ export function applyAction(
             ? null
             : castLine({ x, y }, { x: m.x, y: m.y }, now, walking);
         if (!line) {
-          message = '물가에서 낚싯대를 던져야 해.';
+          message = '물가에서 낚싯대를 던져야 해요.';
           break;
         }
         if (profile.fishing && now <= profile.fishing.until) {
-          message = '이미 낚싯줄을 던졌어.';
+          message = '이미 낚싯줄을 던졌어요.';
           break;
         }
         profile.fishing = line;
@@ -342,7 +342,7 @@ export function applyAction(
       }
       case 'reel': {
         if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'reel')) {
-          message = '낚싯대가 필요해.';
+          message = '낚싯대가 필요해요.';
           break;
         }
         const { x, y } = user.player;
@@ -350,7 +350,7 @@ export function applyAction(
         profile.fishing = null;
         if (x != null && y != null && line && reelLine({ x, y }, line, now, walking)) {
           mark(collectFish(profile, line));
-        } else message = '물고기를 놓쳤어.';
+        } else message = '물고기를 놓쳤어요.';
         break;
       }
       case 'cancel-fishing':
@@ -363,20 +363,20 @@ export function applyAction(
           !canSpend(profile.pocket, m.op) ||
           (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, m.op))
         ) {
-          message = '가방에 필요한 물건이 없어.';
+          message = '가방에 필요한 물건이 없어요.';
           break;
         }
         if (needsPlacementSpace(m.op) && typeof m.index === 'number') {
           const at = garden.actionSpot(m.index);
           if (at && occupants.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 29)) {
-            message = '다른 덱코가 비켜나면 놓을 수 있어.';
+            message = '다른 덱코가 비켜나면 놓을 수 있어요.';
             break;
           }
         }
         const { x, y } = user.player;
         const text = x == null || y == null ? null : garden.tendGround(space.ground, { x, y }, m.op, m.index, now);
         if (!text) {
-          message = '그 자리는 가꿀 수 없거나, 이미 달라졌어.';
+          message = '그 자리는 가꿀 수 없거나, 이미 달라졌어요.';
           break;
         }
         settlePocket(profile.pocket, m.op);
@@ -388,34 +388,34 @@ export function applyAction(
       case 'plant':
       case 'harvest': {
         if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, m.action === 'plant' ? 'sow' : 'reap')) {
-          message = '괭이가 필요해.';
+          message = '괭이가 필요해요.';
           break;
         }
         const i = m.index;
         if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= PLOT_COUNT) {
-          message = '이 텃밭 칸은 사용할 수 없어.';
+          message = '이 텃밭 칸은 사용할 수 없어요.';
           break;
         }
         if (!inRange(user, ACTION_PLACES.farm, 185)) {
-          message = '텃밭에 가까이 가야 해.';
+          message = '텃밭에 가까이 가야 해요.';
           break;
         }
         const stamp = space.plots[i];
         if (m.action === 'plant') {
           if (stamp) {
-            message = '이미 씨앗이 심겨 있어.';
+            message = '이미 씨앗이 심겨 있어요.';
             break;
           }
           space.plots[i] = now;
-          mark('공동 텃밭에 씨앗을 심었어.', true, false, true);
+          mark('공동 텃밭에 씨앗을 심었어요.', true, false, true);
         } else {
           if (!stamp || now - stamp < GROW_MS) {
-            message = '아직 수확할 수 없어.';
+            message = '아직 수확할 수 없어요.';
             break;
           }
           space.plots[i] = 0;
           profile.harvest++;
-          mark('공동 텃밭에서 수확했어!', true, false, true);
+          mark('공동 텃밭에서 수확했어요!', true, false, true);
         }
         break;
       }
@@ -425,7 +425,7 @@ export function applyAction(
         const door = walking.arrival(HOME_SPOTS[profile.slot] ?? HOME_SPOTS[0]!);
         const reach = m.action === 'auto-work-start' ? 24 : 65;
         if (!inRange(user, door, reach)) {
-          message = '내 집 앞에서 들어갈 수 있어.';
+          message = '집 앞에 서면 들어갈 수 있어요.';
           break;
         }
         profile.fishing = null;
@@ -440,7 +440,7 @@ export function applyAction(
       case 'auto-work-stop':
       case 'focus-stop':
         if (!user.player.autoWorking && !busy && !expired) {
-          message = '지금은 집에 있지 않아.';
+          message = '지금은 집에 있지 않아요.';
           break;
         }
         closeFocus(profile, now, true);
@@ -451,7 +451,7 @@ export function applyAction(
         break;
       case 'career-upgrade': {
         if (!user.player.autoWorking || !profile.homePaidAt) {
-          message = '내 집에서 할 수 있어.';
+          message = '집에 들어가면 할 수 있어요.';
           break;
         }
         const upgraded = improveCareer(profile);
@@ -465,25 +465,25 @@ export function applyAction(
       }
       case 'buy-pot': {
         if (!inRange(user, ACTION_PLACES.shop, 95)) {
-          message = '상점에서 살 수 있어.';
+          message = '상점에서 살 수 있어요.';
           break;
         }
         if (profile.bought || profile.potted) {
-          message = '이미 화분을 갖고 있어.';
+          message = '이미 화분을 갖고 있어요.';
           break;
         }
         if (profile.coins < POT_PRICE) {
-          message = `화분을 사려면 ${POT_PRICE}코인이 필요해.`;
+          message = `화분을 사려면 ${POT_PRICE}코인이 필요해요.`;
           break;
         }
         profile.coins -= POT_PRICE;
         profile.bought = true;
-        mark('화분을 샀어. 집 앞에 놓을 수 있어.');
+        mark('화분을 샀어요. 집 앞에 놓을 수 있어요.');
         break;
       }
       case 'buy': {
         if (!inRange(user, ACTION_PLACES.shop, 95)) {
-          message = '상점에서 살 수 있어.';
+          message = '상점에서 살 수 있어요.';
           break;
         }
         const sale = buyItem(profile, m.op, hasIslandFinish(space.map));
@@ -492,23 +492,23 @@ export function applyAction(
           break;
         }
         mark(
-          `${withObject(sale.item.name)} 샀어.${sale.item.pocket === 'pot' ? ' 집 앞에 놓을 수 있어.' : ' 가방에 넣었어.'}`,
+          `${withObject(sale.item.name)} 샀어요.${sale.item.pocket === 'pot' ? ' 집 앞에 놓을 수 있어요.' : ' 가방에 넣었어요.'}`,
         );
         break;
       }
       case 'place-pot': {
         const spot = POT_SPOTS[profile.slot] ?? POT_SPOTS[0]!;
         if (!inRange(user, spot, 95)) {
-          message = '내 집 화분 자리로 가야 해.';
+          message = '내 집 화분 자리로 가야 해요.';
           break;
         }
         if (!profile.bought || profile.potted) {
-          message = '놓을 화분이 없어.';
+          message = '놓을 화분이 없어요.';
           break;
         }
         profile.bought = false;
         profile.potted = true;
-        mark('내 집 앞에 화분을 놓았어.', true);
+        mark('내 집 앞에 화분을 놓았어요.', true);
         break;
       }
       case 'style': {
@@ -531,12 +531,12 @@ export function applyAction(
         profile.decor = homeOption(m.decor, profile.decor);
         const after = [profile.kind, profile.color, profile.accessory, profile.roof, profile.decor];
         const changed = after.some((v, i) => v !== before[i]);
-        mark('꾸미기를 저장했어.', changed, changed);
+        mark('꾸미기를 저장했어요.', changed, changed);
         break;
       }
       case 'wave':
         if (user.player.x == null || !Number.isFinite(user.player.x)) break;
-        mark('손을 흔들었어.', false, false, true);
+        mark('손을 흔들었어요.', false, false, true);
         break;
     }
   }

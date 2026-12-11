@@ -493,7 +493,7 @@ export class Game {
   /** Sends an action to the server, at most once per key until the result arrives. */
   locationAction(action: ActionKey, fields: Record<string, unknown> = {}): boolean {
     if (!this.owner || this.socket?.readyState !== 1 || !this.worldReady) {
-      this.notice('마을에 연결된 뒤 다시 시도해 줘.');
+      this.notice('마을에 연결된 뒤 다시 시도해 주세요.');
       return false;
     }
     const key = `${action}:${fields.op ?? ''}:${fields.index ?? ''}`;
@@ -506,7 +506,7 @@ export class Game {
       if (this.actionPending.get(key) !== id) return;
       this.actionPending.delete(key);
       this.send({ type: 'sync' });
-      this.notice('연결이 느려. 마을 상태를 확인하는 중이야.');
+      this.notice('연결이 느려요. 마을 상태를 확인하고 있어요.');
     }, 5500);
     return true;
   }
@@ -629,12 +629,12 @@ export class Game {
   go(goal: Point, action: (() => void) | null = null): boolean {
     this.cancelFishing();
     if (this.indoors) {
-      this.notice('먼저 집에서 나와 줘.');
+      this.notice('먼저 집에서 나와 주세요.');
       return false;
     }
     this.route = plan(this.p, goal, (x, y) => this.isClear(x, y));
     this.target = this.route.length ? { goal, action } : null;
-    if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어.');
+    if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어요.');
     return !!this.route.length;
   }
 
@@ -648,7 +648,7 @@ export class Game {
 
   equip(tool: Tool): void {
     if (this.indoors || this.modal || this.tool === tool) return;
-    if (!this.canEquip(tool)) return void this.notice('먼저 상점에서 도구를 사야 해.');
+    if (!this.canEquip(tool)) return void this.notice('상점에서 도구를 먼저 사 주세요.');
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = tool;
     this.route = [];
@@ -703,12 +703,12 @@ export class Game {
     if (!action) {
       const obj = objectAt(ground, index);
       if (obj && treeObject(obj) && this.tool === 'hand') {
-        this.notice('열매가 자라는 중이야.');
+        this.notice('열매가 자라고 있어요.');
         return true;
       }
       if (this.tool === 'hand') return false;
       this.notice(
-        groundKind(ground, index, now) === 'seed' ? '새싹이 크는 중이야.' : '이 자리는 이 도구로 가꿀 수 없어.',
+        groundKind(ground, index, now) === 'seed' ? '새싹이 자라고 있어요.' : '이 자리는 이 도구로 가꿀 수 없어요.',
       );
       return true;
     }
@@ -736,7 +736,7 @@ export class Game {
     if (this.indoors || this.modal) return;
     const { actionSpot, tendGround } = this.layout.garden;
     const spot = actionSpot(index);
-    if (!spot || this.distanceTo(spot) > REACH) return void this.notice('조금 더 가까이 가 봐.');
+    if (!spot || this.distanceTo(spot) > REACH) return void this.notice('조금만 더 가까이 가 보세요.');
     if (op === 'check-mail') {
       if (this.layout.garden.objectAt(this.state.ground, index)?.kind === 'mailbox') {
         this.sound.beep(390, 0.08);
@@ -746,14 +746,14 @@ export class Game {
     }
     if (op === 'rest') {
       this.restAt = this.t;
-      this.notice('여기서 잠깐 쉬어 가.');
+      this.notice('여기서 잠깐 쉬어 가요.');
       return;
     }
     if (!canSpend(this.state.pocket, op) || (this.gearMode && !ownsToolForAction(this.state.pocket, op)))
-      return void this.notice('가방에 필요한 물건이 없어.');
+      return void this.notice('가방에 필요한 물건이 없어요.');
     if (this.netStatus !== 'solo') return void this.locationAction('tend', { op, index });
     const text = tendGround(this.state.ground, this.p, op, index, this.worldNow());
-    if (!text) return void this.notice(op === 'fruit' ? '과일이 다시 자라는 중이야.' : '이 자리는 이미 달라졌어.');
+    if (!text) return void this.notice(op === 'fruit' ? '과일이 다시 자라고 있어요.' : '이 자리는 이미 달라졌어요.');
     this.state.ground = { ...this.state.ground };
     settlePocket(this.state.pocket, op);
     if (op === 'fruit') this.state.fruit++;
@@ -821,7 +821,7 @@ export class Game {
         this.go(closest, () => {
           if (canCast(this.p, spot, walking)) this.castAt(spot);
         });
-      else this.notice('해안 가까운 물에 던져 봐.');
+      else this.notice('해안 가까운 물에 던져 보세요.');
       return;
     }
     this.route = [];
@@ -841,7 +841,7 @@ export class Game {
     if (caught) {
       this.notice(collectFish(this.state, line));
       this.save();
-    } else this.notice('물고기를 놓쳤어.');
+    } else this.notice('물고기를 놓쳤어요.');
   }
 
   cancelFishing(): void {
@@ -868,7 +868,7 @@ export class Game {
         else {
           const target = this.fishTarget();
           if (target) this.castAt(target);
-          else this.notice('물을 바라보고 던져 봐.');
+          else this.notice('물을 바라보고 던져 보세요.');
         }
         return;
       }
@@ -879,8 +879,8 @@ export class Game {
       if (this.tool !== 'hand') {
         this.notice(
           this.layout.garden.groundKind(this.state.ground, this.aimCell(), this.worldNow()) === 'seed'
-            ? '새싹이 크는 중이야.'
-            : '앞에 가꿀 수 있는 땅을 바라봐.',
+            ? '새싹이 자라고 있어요.'
+            : '가꾸고 싶은 땅을 바라봐 주세요.',
         );
         return;
       }
@@ -896,21 +896,23 @@ export class Game {
     if (key === 'home') {
       this.enterSoloHome();
     } else if (key === 'shop') {
-      if (this.state.bought || this.state.potted) return void this.notice('이 시연의 화분은 한 개야.');
-      if (this.state.coins < POT_PRICE) return void this.notice(`화분은 ${POT_PRICE}코인. 집에서 조금 일해 볼까?`);
+      if (this.state.bought || this.state.potted)
+        return void this.notice('이 마을에서는 화분을 하나만 놓을 수 있어요.');
+      if (this.state.coins < POT_PRICE)
+        return void this.notice(`화분은 ${POT_PRICE}코인. 집에서 잠깐 일하면 코인을 모을 수 있어요.`);
       this.state.coins -= POT_PRICE;
       this.state.bought = true;
       this.save();
-      this.notice('화분을 샀어. 내 집 앞에서 내려놓자!');
+      this.notice('화분을 샀어요. 집 앞에 놓을 수 있어요!');
     } else if (key === 'pot') {
       this.state.potted = true;
       this.state.bought = false;
       this.burst(this.places.pot!.x, this.places.pot!.y, 'bloom');
       this.sound.beep(588, 0.09);
       this.save();
-      this.notice('집 앞에 화분을 놓았어!');
+      this.notice('집 앞에 화분을 놓았어요!');
     } else if (key === 'plaza') this.toggleChat();
-    else this.notice('근처에 할 수 있는 일이 없어.');
+    else this.notice('근처에 할 수 있는 일이 없어요.');
   }
 
   /** Buys one shelf of the shop; online the server decides, solo applies the same rule here. */
@@ -925,7 +927,7 @@ export class Game {
     this.sound.beep(660, 0.08);
     this.save();
     this.notice(
-      `${withObject(sale.item.name)} 샀어.${sale.item.pocket === 'pot' ? ' 내 집 앞에서 내려놓자!' : ' 가방에 넣었어.'}`,
+      `${withObject(sale.item.name)} 샀어요.${sale.item.pocket === 'pot' ? ' 집 앞에 놓을 수 있어요!' : ' 가방에 넣었어요.'}`,
     );
   }
 

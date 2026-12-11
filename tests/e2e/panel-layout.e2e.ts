@@ -51,7 +51,7 @@ test('village panels fit portrait and landscape and the unified Decko panel pres
     if (height > width) {
       await page.locator('#profileName').fill('새 물결');
       await page.getByRole('button', { name: '이름 저장' }).tap();
-      await expect(page.locator('#rename-status')).toHaveText('이름을 바꿨어.');
+      await expect(page.locator('#rename-status')).toHaveText('이름을 바꿨어요.');
     }
     await page.locator('#deckoStyleTab').tap();
     await expect(page.locator('#deckoStyleTab')).toBeFocused();

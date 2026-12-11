@@ -73,13 +73,13 @@ export function connect(
   } = {},
 ): void {
   if (__BUILD_TARGET__ === 'solo') {
-    const text = '이 파일에서는 혼자 월드만 열 수 있어.';
+    const text = '이 파일에서는 혼자 월드만 열 수 있어요.';
     game.notice(text);
     hooks.connectFailed?.(text);
     return;
   }
   if (location.hostname === 'land.decko.party' && !INVITE_PATTERN.test(room)) {
-    const text = '마을 초대 링크나 32자리 코드를 확인해 줘.';
+    const text = '마을 초대 링크나 32자리 코드를 확인해 주세요.';
     game.notice(text);
     hooks.connectFailed?.(text);
     return;
@@ -108,7 +108,7 @@ export function connect(
   let failure = '';
   const expire = () => {
     if (game.socket !== ws) return;
-    failure = '마을 응답을 기다리다 끊겼어. 다시 시도해 줘.';
+    failure = '마을과의 연결이 끊겼어요. 다시 시도해 주세요.';
     ws.close();
   };
   let deadline = window.setTimeout(expire, 9_000);
@@ -142,16 +142,16 @@ export function connect(
     } else {
       window.clearTimeout(registrationTimer);
       registrationTimer = window.setTimeout(() => {
-        if (game.socket === ws) hooks.passkeyStatus?.('등록 결과를 확인하지 못했어. 다시 시도해 줘.', false);
+        if (game.socket === ws) hooks.passkeyStatus?.('등록 결과를 확인하지 못했어요. 다시 시도해 주세요.', false);
       }, 125_000);
-      hooks.passkeyStatus?.('기기에서 패스키를 만들어 줘.', true);
+      hooks.passkeyStatus?.('기기에서 패스키를 만들어 주세요.', true);
     }
     try {
       const response = await passkeyProof(mode, options);
       if (game.socket === ws && ws.readyState === WebSocket.OPEN) game.send({ type: 'passkey-finish', response });
     } catch {
       if (game.socket !== ws || ws.readyState !== WebSocket.OPEN) return;
-      const message = '패스키 인증이 완료되지 않았어. 다시 시도해 줘.';
+      const message = '패스키 인증이 완료되지 않았어요. 다시 시도해 주세요.';
       if (mode === 'sign-in') {
         failure = message;
         ws.close();
@@ -178,14 +178,14 @@ export function connect(
       game.accountLinked = m.linked === true;
       if (announced || typeof m.error === 'string')
         hooks.accountStatus?.(
-          typeof m.error === 'string' ? m.error : game.accountLinked ? 'Google 계정에 연결됐어.' : '',
+          typeof m.error === 'string' ? m.error : game.accountLinked ? 'Google 계정에 연결됐어요.' : '',
         );
     } else if (type === 'passkey-saved' && game.onlineSelf) {
       clearTimeout(registrationTimer);
       game.onlineSelf.hasPasskey = true;
       // Replacement invalidates the previous reconnection credential.
       if (!game.guestToken && typeof m.session === 'string') game.passkeySession = m.session;
-      hooks.passkeyStatus?.('패스키를 저장했어.', false);
+      hooks.passkeyStatus?.('패스키를 저장했어요.', false);
     } else if (type === 'passkey-error') {
       const message = String(m.message);
       if (game.owner) {
@@ -199,7 +199,7 @@ export function connect(
       window.clearTimeout(deadline);
       const recipe = mapRecipeSchema.optional().safeParse(m.map);
       if (!recipe.success) {
-        failure = '이 마을의 지도를 열 수 없어. 게임을 새로고침해 줘.';
+        failure = '이 마을의 지도를 열 수 없어요. 게임을 새로고침해 주세요.';
         ws.close();
         return;
       }
@@ -245,7 +245,7 @@ export function connect(
       game.publish(true);
       hooks.closePanel();
       if (!resuming)
-        game.notice(persisted ? `${game.worldTitle}에 들어왔어.` : '이 브라우저에 주민 정보를 저장하지 못했어.');
+        game.notice(persisted ? `${game.worldTitle}에 들어왔어요.` : '이 브라우저에 주민 정보를 저장하지 못했어요.');
     } else if (type === 'mail-unread' || type === 'mail-inbox' || type === 'mail-result') {
       hooks.mail?.(m as unknown as MailResponse);
     } else if (type === 'world') game.world((m.world ?? m) as never);
@@ -274,7 +274,7 @@ export function connect(
       if (game.friendChat && !game.indoors) hooks.drawLog();
       else if (entry.id !== game.owner) game.queued++;
     } else if (type === 'error') {
-      failure = (m.message as string) || '마을에 들어오지 못했어.';
+      failure = (m.message as string) || '마을에 들어오지 못했어요.';
       game.notice(failure);
       if (!game.owner) hooks.connectFailed?.(failure);
     }
@@ -282,7 +282,7 @@ export function connect(
 
   ws.onerror = () => {
     if (game.socket !== ws) return;
-    if (!game.owner && !resuming) failure = '서버에 연결하지 못했어. 마을 주소와 연결을 확인해 줘.';
+    if (!game.owner && !resuming) failure = '서버에 연결하지 못했어요. 마을 주소와 연결을 확인해 주세요.';
   };
 
   ws.onclose = () => {
@@ -309,13 +309,13 @@ export function connect(
         );
       } else {
         el('netState').textContent = '재연결 필요';
-        game.notice('연결이 돌아오면 내 월드에서 다시 들어와 줘.');
+        game.notice('연결이 돌아오면 내 월드에서 다시 들어와 주세요.');
       }
     } else {
       game.netStatus = 'solo';
       el('netState').textContent = '혼자 월드';
-      game.notice(failure || '마을에 들어가지 못했어.');
-      hooks.connectFailed?.(failure || '마을에 들어가지 못했어.');
+      game.notice(failure || '마을에 들어가지 못했어요.');
+      hooks.connectFailed?.(failure || '마을에 들어가지 못했어요.');
       hooks.drawLog();
     }
   };
@@ -394,7 +394,7 @@ function onEffect(game: Game, m: EffectMessage): void {
     game.burst(m.x!, m.y! - 40, 'bloom');
     const peer = game.peers.get(sender);
     if (peer) peer.spoke = { text: '안녕!', until: game.t + 2 };
-    if (distance(game.p, { x: m.x!, y: m.y! }) < 250) game.noteEvent(`${who}님이 인사했어.`);
+    if (distance(game.p, { x: m.x!, y: m.y! }) < 250) game.noteEvent(`${who}님이 인사했어요.`);
   }
-  if (action === 'place-pot') game.noteEvent(`${who}님이 집 앞에 화분을 놓았어.`);
+  if (action === 'place-pot') game.noteEvent(`${who}님이 집 앞에 화분을 놓았어요.`);
 }

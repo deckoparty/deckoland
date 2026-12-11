@@ -325,23 +325,23 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     if (editableCell(index) && (!obj || isFurniture(obj.kind))) {
       if (op === 'lay' && kind === 'grass') {
         state.cells[index] = PATH;
-        return '길을 놓았어.';
+        return '길을 놓았어요.';
       }
       if (op === 'lift' && kind === 'path') {
         if (weeds.has(index)) state.cells[index] = CLEARED;
         else delete state.cells[index];
-        return '길을 걷어 냈어.';
+        return '길을 걷어 냈어요.';
       }
     }
     if (obj) {
       if (op === 'fruit' && fruitReady(state, index, now)) {
         state.objects[index] = { ...obj, picked: now };
-        return obj.kind === 'orange' ? '귤을 땄어.' : '사과를 땄어.';
+        return obj.kind === 'orange' ? '귤을 땄어요.' : '사과를 땄어요.';
       }
       if (op === 'pull-tree' && treeObject(obj)) {
         if (WILD_TREES.has(index)) state.objects[index] = null;
         else delete state.objects[index];
-        return '나무를 뽑았어.';
+        return '나무를 뽑았어요.';
       }
       const item = lifting(op);
       if (item === obj.kind) {
@@ -357,28 +357,28 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     if ((kind === 'grass' && op === 'plant-tree') || (item && (kind === 'grass' || kind === 'path'))) {
       if (needsPlacementSpace(op) && Math.hypot(actor.x - spot.x, actor.y - spot.y) < 29) return null;
       state.objects[index] = { kind: item ?? 'apple', made: now, picked: 0 };
-      return item ? FURNITURE_SPEC[item].placed : '사과 묘목을 심었어.';
+      return item ? FURNITURE_SPEC[item].placed : '사과 묘목을 심었어요.';
     }
     if (op === 'weed' && kind === 'weed') {
       state.cells[index] = CLEARED;
-      return '풀을 뽑았어.';
+      return '풀을 뽑았어요.';
     }
     if (op === 'level' && kind === 'soil') {
       if (weeds.has(index)) state.cells[index] = CLEARED;
       else delete state.cells[index];
-      return '흙을 골라서 풀밭으로 되돌렸어.';
+      return '흙을 고르고 풀밭으로 되돌렸어요.';
     }
     if (op === 'till' && kind === 'grass') {
       state.cells[index] = TILLED;
-      return '땅을 일궜어. 씨앗을 심을 수 있어.';
+      return '땅을 일궜어요. 씨앗을 심을 수 있어요.';
     }
     if (op === 'sow' && kind === 'soil') {
       state.cells[index] = now;
-      return '씨앗을 심었어.';
+      return '씨앗을 심었어요.';
     }
     if (op === 'reap' && kind === 'ready') {
       state.cells[index] = TILLED;
-      return '작물을 거뒀어.';
+      return '작물을 거뒀어요.';
     }
     return null;
   }

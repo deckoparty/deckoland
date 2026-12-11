@@ -148,7 +148,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
           button.onclick = () => {
             const saved = game.openSolo(entry.id, entry.title);
             finish();
-            if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어.');
+            if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
           };
         }
         li.append(button);
@@ -163,9 +163,9 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     buttonEl('account-sign-in').hidden = account.signedIn;
     buttonEl('account-sign-out').hidden = !account.signedIn;
     el('account-help').textContent = !account.signedIn
-      ? '다른 기기에서도 같은 마을을 이어갈 수 있어.'
+      ? '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
       : !account.worlds.length
-        ? '새 마을을 만들거나, 기존 마을에서 내 덱코를 Google 계정에 연결해 봐.'
+        ? '새 마을을 만들거나, 기존 마을의 ‘내 덱코’에서 Google 계정을 연결해 보세요.'
         : '';
     const list = el('worlds-account');
     list.hidden = !account.worlds.length;
@@ -214,7 +214,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       drawAccount();
       buttonEl('account-sign-in').focus();
     } catch {
-      setBusy(false, '로그아웃하지 못했어. 다시 시도해 줘.');
+      setBusy(false, '로그아웃하지 못했어요. 다시 시도해 주세요.');
     }
   };
 
@@ -266,7 +266,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   let passkeyReturn: HTMLElement | undefined;
   function showPasskey(room = '', trigger?: HTMLElement): void {
     if (!canUsePasskeys()) {
-      status.textContent = '패스키를 지원하는 브라우저에서 이 월드를 열어 줘.';
+      status.textContent = '패스키를 지원하는 브라우저에서 이 월드를 열어 주세요.';
       return;
     }
     passkeyReturn = trigger;
@@ -287,12 +287,12 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     if (busy) return;
     const room = inviteCode(passkeyCode.value);
     if (!room) {
-      el('arrival-resume-status').textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      el('arrival-resume-status').textContent = '초대 링크나 마을 코드를 확인해 주세요.';
       passkeyCode.focus();
       return;
     }
     retryFocus = buttonEl('arrival-sign-in');
-    setBusy(true, '기기에서 패스키를 선택해 줘.');
+    setBusy(true, '기기에서 패스키를 선택해 주세요.');
     connect(game, room, '', networkHooks, { usePasskey: true, arriveByBoat });
   });
 
@@ -313,11 +313,11 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     const player = name.value.trim();
     const worldName = title.value.trim();
     if (!player) {
-      name.setCustomValidity('이름을 입력해 줘.');
+      name.setCustomValidity('이름을 입력해 주세요.');
       return name.reportValidity();
     }
     if (task.mode !== 'join' && !worldName) {
-      title.setCustomValidity('마을 이름을 입력해 줘.');
+      title.setCustomValidity('마을 이름을 입력해 주세요.');
       return title.reportValidity();
     }
     const kind = ticket.querySelector<HTMLInputElement>('input[name="arrival-kind"]:checked')?.value ?? 'red';
@@ -326,7 +326,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     if (task.mode === 'solo') {
       const saved = game.openSolo(newWorldId(), worldName, identity);
       finish();
-      if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어.');
+      if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
     } else if (task.mode === 'shared') join(newWorldId(), identity, worldName, account.signedIn);
     else if (task.mode === 'join') join(task.room, identity, undefined, account.signedIn);
   });
@@ -338,7 +338,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     const room = inviteCode(code.value);
     if (!room) {
       code.setAttribute('aria-invalid', 'true');
-      status.textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      status.textContent = '초대 링크나 마을 코드를 확인해 주세요.';
       code.focus();
       return;
     }
@@ -396,7 +396,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (invited) code.value = invited;
       showLibrary(invited ? buttonEl('arrival-join') : undefined);
       if (params.has('login')) {
-        status.textContent = 'Google 로그인에 실패했어. 다시 시도해 줘.';
+        status.textContent = 'Google 로그인에 실패했어요. 다시 시도해 주세요.';
         history.replaceState(null, '', location.pathname + location.hash);
       }
     },

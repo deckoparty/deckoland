@@ -291,17 +291,17 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await expect(b.locator('#wave')).toBeVisible({ timeout: 30_000 });
   await b.waitForFunction(() => window.deckoTest.get().route === 0);
   await b.click('#wave');
-  await expect(a.locator('#spaceEvent')).toContainText('민트님이 인사했어.');
+  await expect(a.locator('#spaceEvent')).toContainText('민트님이 인사했어요.');
   await a.screenshot({ path: testInfo.outputPath('shared-meet.png') });
 
   // A new room is empty until the first message. Chat from the second player shows as a badge on the first.
   await b.keyboard.press('/');
   await expect(b.locator('#chatInput')).toBeFocused();
-  await expect(b.getByRole('log', { name: '채팅 기록' })).toHaveText('아직 나눈 대화가 없어.');
+  await expect(b.getByRole('log', { name: '채팅 기록' })).toHaveText('아직 나눈 대화가 없어요.');
   await b.keyboard.insertText('같은 마을에서 안녕');
   await b.keyboard.press('Enter');
   await expect(b.locator('#log')).toContainText('같은 마을에서 안녕');
-  await expect(b.locator('#log')).not.toContainText('아직 나눈 대화가 없어.');
+  await expect(b.locator('#log')).not.toContainText('아직 나눈 대화가 없어요.');
   const unreadChat = a.getByRole('button', { name: '채팅, 읽지 않은 메시지 1개' });
   await expect(unreadChat.locator('#unread')).toBeVisible();
   await expect(a.locator('#menuToggle #unread')).toHaveCount(0);
@@ -566,7 +566,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     expect(await host.evaluate(() => window.deckoTest.get().pocket.benches)).toBe(0);
     await openMenuItem(host, '#residents');
     await host.click('#copyInvite');
-    await expect(host.locator('#inviteStatus')).toHaveText('초대 링크를 복사했어.');
+    await expect(host.locator('#inviteStatus')).toHaveText('초대 링크를 복사했어요.');
     const link = new URL(await host.evaluate(() => navigator.clipboard.readText()));
     expect(link.hash).toMatch(/^#space=[0-9a-f]{32}$/);
     link.search = '?test&intro';
@@ -629,7 +629,7 @@ test('one owned village leaves invited villages available', async ({ browser, ba
     await expect(guest.getByRole('dialog', { name: '다른 마을로 가기' })).toBeVisible();
     await guest.fill('#harborCode', '잘못된 링크');
     await guest.locator('#harborInvite button').click();
-    await expect(guest.locator('#harborStatus')).toContainText('초대 링크나 마을 코드를 확인해 줘.');
+    await expect(guest.locator('#harborStatus')).toContainText('초대 링크나 마을 코드를 확인해 주세요.');
     expect(await guest.evaluate(() => window.deckoTest.get().netStatus)).toBe('online');
     await guest.locator('#harborVisits').getByRole('button', { name: '내 마을' }).click();
     await expect(guest.locator('#arrival')).toBeHidden();
@@ -833,7 +833,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await page.keyboard.press('Enter');
   await expect(code).toBeFocused();
   await expect(code).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('#arrival-status')).toHaveText('초대 링크나 마을 코드를 확인해 줘.');
+  await expect(page.locator('#arrival-status')).toHaveText('초대 링크나 마을 코드를 확인해 주세요.');
   await code.fill('다른 링크');
   await expect(code).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#arrival-status')).toBeEmpty();
@@ -844,7 +844,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await title.fill('숲 끝');
   await name.fill('   ');
   await page.keyboard.press('Enter');
-  expect(await name.evaluate((e: HTMLInputElement) => e.validationMessage)).toBe('이름을 입력해 줘.');
+  expect(await name.evaluate((e: HTMLInputElement) => e.validationMessage)).toBe('이름을 입력해 주세요.');
   await page.keyboard.press('Escape');
   await expect(page.locator('#arrival-new')).toBeFocused();
   await createSolo(page, '숲 끝', '풀잎');
@@ -862,7 +862,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   const close = page.locator('#chatClose');
   const log = page.getByRole('log', { name: '채팅 기록' });
   await expect(close).toBeFocused();
-  await expect(log).toHaveText('아직 나눈 대화가 없어.');
+  await expect(log).toHaveText('아직 나눈 대화가 없어요.');
   await page.keyboard.press('Tab');
   await expect(log).toBeFocused();
   await page.keyboard.press('Tab');
@@ -1035,7 +1035,7 @@ test('a mailbox placed from the bag stays on its path across reloads @smoke', as
   await page.keyboard.press('1');
   await tapWorld(page, patch.x, patch.y - 17);
   await expect(page.getByRole('dialog', { name: '우체통' })).toBeVisible();
-  await expect(page.locator('#letterStatus')).toContainText('편지는 공유 마을에서 주고받을 수 있어.');
+  await expect(page.locator('#letterStatus')).toContainText('편지는 공유 마을에서 주고받을 수 있어요.');
   await page.keyboard.press('Escape');
   await page.screenshot({ path: info.outputPath('mailbox-on-path.png'), animations: 'disabled' });
 
@@ -1075,7 +1075,7 @@ test('leave an offline neighbor a private letter at their house @smoke', async (
     await expect(sender.getByRole('dialog', { name: '민트의 우체통' })).toBeVisible();
     await sender.locator('#letterBody').fill('내일 다리 앞에서 만나!');
     await sender.locator('#letterSend').click();
-    await expect(sender.locator('#letterStatus')).toHaveText('편지를 남겼어.');
+    await expect(sender.locator('#letterStatus')).toHaveText('편지를 남겼어요.');
     await sender.screenshot({ path: info.outputPath('letter-sent.png'), animations: 'disabled' });
     await sender.keyboard.press('Escape');
 
@@ -1108,7 +1108,7 @@ test('single-file build runs offline and refuses to join a space @smoke', async 
   expect(await page.evaluate(() => window.deckoTest.go(window.deckoTest.places.harbor!))).toBe(true);
   await expect(page.locator('#actionLabel')).toHaveText('다른 마을 가기', { timeout: 35_000 });
   await page.keyboard.press('e');
-  await expect(page.locator('#note')).toContainText('이 파일에서는 다른 마을에 갈 수 없어.');
+  await expect(page.locator('#note')).toContainText('이 파일에서는 다른 마을에 갈 수 없어요.');
   await page.screenshot({ path: testInfo.outputPath('offline-file.png') });
 });
 

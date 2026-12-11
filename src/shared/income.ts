@@ -31,9 +31,9 @@ export function settleIncome(wallet: IncomeWallet, since: number, now: number): 
 
 export function improveCareer(wallet: IncomeWallet) {
   const next = nextCareer(wallet.career);
-  if (!next) return { ok: false, message: '지금 받을 수 있는 가장 높은 수입이야.' };
-  if (wallet.coins < next.price) return { ok: false, message: `${next.price}코인이 필요해.` };
+  if (!next) return { ok: false, message: '이미 가장 높은 수입을 받고 있어요.' };
+  if (wallet.coins < next.price) return { ok: false, message: `${next.price}코인이 필요해요.` };
   wallet.coins -= next.price;
   wallet.career = careerLevel(wallet.career) + 1;
-  return { ok: true, message: `이제 1분마다 ${next.rate}코인을 벌어.` };
+  return { ok: true, message: `이제 1분마다 ${next.rate}코인을 벌어요.` };
 }

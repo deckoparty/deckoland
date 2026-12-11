@@ -86,7 +86,7 @@ export function reelLine(from: Point, line: Fishing, now: number, walking?: Walk
 
 export function collectFish(profile: { fish: number; catches: Catches }, line: Fishing): string {
   profile.fish++;
-  if (!line.species) return '물고기를 잡았어.';
+  if (!line.species) return '물고기를 잡았어요.';
   profile.catches[line.species] = (profile.catches[line.species] ?? 0) + 1;
-  return `${FISH[line.species].name} 한 마리를 잡았어!`;
+  return `${FISH[line.species].name} 한 마리를 잡았어요!`;
 }

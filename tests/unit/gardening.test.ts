@@ -133,7 +133,7 @@ test('wild fruit regrows; trees can be pulled and replanted on a free tile', () 
   const index = cellAt({ x: 484, y: 90 });
   const near = { x: 484, y: 124 };
   expect(hitObject(state, { x: 484, y: 39 }, now)).toBe(index);
-  expect(tendGround(state, near, 'fruit', index, now)).toBe('사과를 땄어.');
+  expect(tendGround(state, near, 'fruit', index, now)).toBe('사과를 땄어요.');
   expect(tendGround(state, near, 'fruit', index, now)).toBeNull();
   expect(fruitReady(state, index, now + FRUIT_GROW_MS - 1)).toBe(false);
   expect(fruitReady(state, index, now + FRUIT_GROW_MS)).toBe(true);
@@ -169,7 +169,7 @@ test('a new mailbox starts in the bag; the path and postbox are independent save
   expect(bag.mailboxes).toBe(1);
   expect(tendGround(state, near, 'lay', index, now)).toBeTruthy();
   expect(landAction(state, 'mailbox', index, now)?.op).toBe('place-mailbox');
-  expect(tendGround(state, near, 'place-mailbox', index, now)).toBe('우체통을 놓았어.');
+  expect(tendGround(state, near, 'place-mailbox', index, now)).toBe('우체통을 놓았어요.');
   settlePocket(bag, 'place-mailbox');
   expect(canSpend(bag, 'place-mailbox')).toBe(false);
   expect(tendGround(state, near, 'place-mailbox', index, now)).toBeNull();
@@ -180,7 +180,7 @@ test('a new mailbox starts in the bag; the path and postbox are independent save
   expect(objectAt(saved, index)?.kind).toBe('mailbox');
   expect(landAction(saved, 'path', index, now)?.op).toBe('lay');
   expect(tendGround(saved, near, 'lay', index, now)).toBeTruthy();
-  expect(tendGround(saved, near, 'lift-mailbox', index, now)).toBe('우체통을 거뒀어.');
+  expect(tendGround(saved, near, 'lift-mailbox', index, now)).toBe('우체통을 거뒀어요.');
   settlePocket(bag, 'lift-mailbox');
   expect(groundKind(saved, index, now)).toBe('path');
   expect(bag.mailboxes).toBe(1);

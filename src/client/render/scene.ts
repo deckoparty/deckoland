@@ -160,7 +160,7 @@ export class VillageScene extends Phaser.Scene {
     this.newLetter.setVisible(false);
     this.bindAvatarTouch();
     this.game.canvas.tabIndex = 0;
-    this.game.canvas.setAttribute('aria-label', '덱코랜드. 방향키로 걷고 E 키로 행동합니다. / 키로 채팅합니다.');
+    this.game.canvas.setAttribute('aria-label', '덱코랜드. 방향키로 걸어요. E 키로 행동하고 / 키로 채팅을 열어요.');
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.grab || this.app.friendChat) return;
       if ((pointer.event && (pointer.event as MouseEvent).button > 0) || pointer.rightButtonDown()) return;
@@ -267,7 +267,7 @@ export class VillageScene extends Phaser.Scene {
     if (game.tapMailbox(g) || game.tapLand(g)) return;
     for (const [i, h] of villageMap.homes.entries()) {
       if (i !== game.slot && Math.hypot(h.door.x - g.x, h.door.y - g.y) < 27) {
-        game.notice('다른 덱코의 집에는 들어갈 수 없어.');
+        game.notice('다른 덱코의 집에는 들어갈 수 없어요.');
         return;
       }
     }
@@ -275,7 +275,7 @@ export class VillageScene extends Phaser.Scene {
       .filter((k) => k !== 'pot' || (game.state.bought && !game.state.potted))
       .find((k) => Math.hypot(game.places[k]!.x - g.x, game.places[k]!.y - g.y) < 26);
     if (!spot && game.layout.walking.isWater(g.x, g.y)) {
-      game.notice('물 위로는 걸을 수 없어.');
+      game.notice('물 위로는 걸을 수 없어요.');
       return;
     }
     game.go(spot ? game.places[spot]! : g);

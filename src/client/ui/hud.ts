@@ -363,7 +363,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
   }
   function equip(tool: Tool): void {
-    if (!game.canEquip(tool)) return void game.notice('상점에서 먼저 도구를 사야 해.');
+    if (!game.canEquip(tool)) return void game.notice('상점에서 도구를 먼저 사 주세요.');
     if (game.modal === 'bag') closePanel();
     if (game.friendChat) toggleChat();
     game.equip(tool);
@@ -532,7 +532,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (!lines.length) {
       const empty = document.createElement('p');
       empty.className = 'chat-empty';
-      empty.textContent = '아직 나눈 대화가 없어.';
+      empty.textContent = '아직 나눈 대화가 없어요.';
       log.append(empty);
     }
     for (const m of lines) {
@@ -574,16 +574,16 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     button.disabled = passkeyPending || game.netStatus !== 'online';
     button.textContent = saved ? '패스키 바꾸기' : '패스키 등록';
     el('passkeyHelp').textContent = !online
-      ? '공유 마을에서만 이어할 수 있어. 혼자 플레이한 내용은 이 브라우저에 남아.'
+      ? '다른 기기에서 이어 하기는 공유 마을에서만 할 수 있어요. 혼자 즐긴 마을은 이 브라우저에 저장돼요.'
       : game.accountAvailable
         ? game.accountLinked
-          ? '다른 기기에서 같은 Google 계정으로 로그인하면 내 월드에서 바로 열 수 있어.'
-          : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어.'
+          ? '다른 기기에서 같은 Google 계정으로 로그인하면 내 월드에서 바로 열 수 있어요.'
+          : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어요.'
         : !supported
-          ? '패스키를 지원하는 브라우저에서 HTTPS 주소로 열어 줘. 로컬 개발에서는 localhost를 써.'
+          ? '패스키를 지원하는 브라우저에서 보안 연결(HTTPS)로 열어 주세요.'
           : saved
-            ? '다른 기기에서 이 마을 초대 링크를 열고 패스키로 이어해. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어.'
-            : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어.';
+            ? '다른 기기에서 이 마을의 초대 링크를 열면 패스키로 이어 할 수 있어요. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어요.'
+            : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어요.';
   }
 
   function setPasskeyStatus(message: string, pending: boolean): void {
@@ -790,7 +790,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const start = arrival(game, painter, enterWorld, hooks);
   function travelTo(room: string): void {
     if (room === game.activeRoom) {
-      el('harborStatus').textContent = '지금 있는 마을이야.';
+      el('harborStatus').textContent = '지금 머물고 있는 마을이에요.';
       return;
     }
     closePanel();
@@ -806,7 +806,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   game.harborAction = () => {
     if (game.indoors || game.modal || game.arriving || game.friendChat) return;
-    if (__BUILD_TARGET__ === 'solo') game.notice('이 파일에서는 다른 마을에 갈 수 없어.');
+    if (__BUILD_TARGET__ === 'solo') game.notice('이 파일에서는 다른 마을에 갈 수 없어요.');
     else openPanel('harbor');
   };
   el('harborInvite').addEventListener('submit', (event) => {
@@ -814,7 +814,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const room = inviteCode(inputEl('harborCode').value);
     if (!room) {
       inputEl('harborCode').setAttribute('aria-invalid', 'true');
-      el('harborStatus').textContent = '초대 링크나 마을 코드를 확인해 줘.';
+      el('harborStatus').textContent = '초대 링크나 마을 코드를 확인해 주세요.';
       inputEl('harborCode').focus();
       return;
     }
@@ -888,7 +888,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     Object.assign(game.state, game.draft);
     game.save();
     closePanel();
-    game.notice('덱코와 집 외관을 꾸몄어.');
+    game.notice('덱코와 집 외관을 꾸몄어요.');
   };
   buttonEl('myDecko').onclick = () => openPanel('profile');
   const nameInput = inputEl('profileName');
@@ -900,18 +900,18 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     event.preventDefault();
     const name = nameInput.value.normalize('NFC').trim();
     if (!name) {
-      nameInput.setCustomValidity('이름을 입력해 줘.');
+      nameInput.setCustomValidity('이름을 입력해 주세요.');
       nameInput.reportValidity();
       return;
     }
     if (game.netStatus !== 'solo') {
       if (!game.locationAction('rename', { name }))
-        el('rename-status').textContent = '지금은 저장할 수 없어. 잠시 뒤 다시 시도해 줘.';
+        el('rename-status').textContent = '지금은 저장할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
       return;
     }
     game.state.name = name;
     game.save();
-    el('rename-status').textContent = '이름을 바꿨어.';
+    el('rename-status').textContent = '이름을 바꿨어요.';
   });
   buttonEl('profileGoogle').onclick = () => {
     if (!game.owner || game.netStatus !== 'online') return;
@@ -924,9 +924,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   buttonEl('registerPasskey').onclick = () => {
     if (passkeyPending || !game.owner || game.socket?.readyState !== WebSocket.OPEN) return;
-    setPasskeyStatus('패스키를 준비하고 있어…', true);
+    setPasskeyStatus('패스키를 준비하고 있어요…', true);
     game.send({ type: 'passkey-start', mode: 'register' });
-    passkeyWait = window.setTimeout(() => setPasskeyStatus('마을에서 응답이 없어. 다시 시도해 줘.', false), 9_000);
+    passkeyWait = window.setTimeout(
+      () => setPasskeyStatus('마을에서 응답이 없어요. 다시 시도해 주세요.', false),
+      9_000,
+    );
   };
   for (const k of ['weather', 'time'] as const) {
     selectEl(`set-${k}`).onchange = () => {
@@ -950,7 +953,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       buttonEl('sound').textContent = on ? '소리 켬' : '소리 끔';
       buttonEl('sound').setAttribute('aria-pressed', String(on));
     } catch {
-      game.notice('이 브라우저에서는 효과음을 켤 수 없어.');
+      game.notice('이 브라우저에서는 효과음을 켤 수 없어요.');
     }
   };
 
@@ -966,7 +969,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (!text || !game.friendChat || game.composing || game.indoors) return;
     if (game.netStatus !== 'solo') {
       if (!game.owner || game.socket?.readyState !== 1) {
-        el('chatStatus').textContent = '연결이 돌아오면 다시 보내 줘.';
+        el('chatStatus').textContent = '연결이 돌아오면 다시 보내 주세요.';
         return;
       }
       el('chatStatus').textContent = '';
@@ -987,7 +990,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const link = inviteLink(game.activeRoom);
     try {
       await navigator.clipboard.writeText(link);
-      el(statusId).textContent = '초대 링크를 복사했어.';
+      el(statusId).textContent = '초대 링크를 복사했어요.';
     } catch {
       const field = inputEl(fallbackId);
       field.hidden = false;
@@ -1092,7 +1095,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         const label = `${next.label} · ${next.price}코인`;
         if (upgrade.textContent !== label) upgrade.textContent = label;
       }
-      const preview = next ? `1분마다 ${next.rate}코인으로` : '가장 높은 수입에 도달했어.';
+      const preview = next ? `1분마다 ${next.rate}코인으로` : '가장 높은 수입에 도달했어요.';
       if (el('career-preview').textContent !== preview) el('career-preview').textContent = preview;
     }
     for (const b of dockButtons) b.disabled = game.indoors;

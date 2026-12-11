@@ -95,7 +95,7 @@ async function tokenHash(token: string): Promise<string> {
 }
 
 const PASSKEY_MAX_BYTES = 8192;
-const PASSKEY_ERROR = '패스키를 확인하지 못했어. 다시 시도해 줘.';
+const PASSKEY_ERROR = '패스키를 확인하지 못했어요. 다시 시도해 주세요.';
 const attachmentOf = (ws: WebSocket): Attachment | null => ws.deserializeAttachment() ?? null;
 
 const joinEnvelope = z.object({ type: z.literal('join') }).passthrough();
@@ -238,7 +238,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const time = now();
     const space = this.store.read();
     if (INVITE_PATTERN.test(attachment.room) && !space.profiles.length && input.create !== true) {
-      this.send(ws, { type: 'error', message: '아직 열린 마을이 아니야. 초대 링크를 다시 확인해 줘.' });
+      this.send(ws, { type: 'error', message: '아직 열리지 않은 마을이에요. 초대 링크를 다시 확인해 주세요.' });
       ws.close(1008, 'space not found');
       return;
     }
@@ -254,20 +254,20 @@ export class VillageSpace extends DurableObject<VillageEnv> {
           (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
         );
     if (accountOnly && (!google || (!profile && input.resume === true))) {
-      this.send(ws, { type: 'error', message: '이 마을을 연결한 Google 계정으로 다시 로그인해 줘.' });
+      this.send(ws, { type: 'error', message: '이 마을에 연결한 Google 계정으로 다시 로그인해 주세요.' });
       ws.close(1008, 'account required');
       return;
     }
     if (!profile && (input.resume === true || input.session != null || input.token != null)) {
       this.send(ws, {
         type: 'error',
-        message: '저장된 주민 정보를 확인하지 못했어. 처음 들어간 브라우저나 패스키로 다시 시도해 줘.',
+        message: '저장된 주민 정보를 확인하지 못했어요. 처음 들어간 브라우저나 패스키로 다시 시도해 주세요.',
       });
       ws.close(1008, 'invalid saved profile');
       return;
     }
     if (!profile && input.create === true && space.profiles.length) {
-      this.send(ws, { type: 'error', message: '이미 만들어진 월드야. 새 월드를 다시 만들어 줘.' });
+      this.send(ws, { type: 'error', message: '이미 만들어진 마을이에요. 새 월드를 다시 만들어 주세요.' });
       ws.close(1008, 'space exists');
       return;
     }
@@ -303,13 +303,13 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     if (active.some((x) => x.profile.hash === profile.hash)) {
       this.send(ws, {
         type: 'error',
-        message: '다른 탭이나 기기에서 이 집을 사용 중이야. 거기서 마을을 나간 뒤 다시 들어와 줘.',
+        message: '다른 탭이나 기기에서 이 집을 사용 중이에요. 거기서 마을을 나간 뒤 다시 들어와 주세요.',
       });
       ws.close(1008, 'profile active');
       return;
     }
     if ((first && space.profiles.length >= MAX_PLAYERS) || active.length >= MAX_PLAYERS) {
-      this.send(ws, { type: 'error', message: `이 월드는 주민 ${MAX_PLAYERS}명이 모두 찼어.` });
+      this.send(ws, { type: 'error', message: `이 마을은 주민 ${MAX_PLAYERS}명이 모두 찼어요.` });
       ws.close(1008, 'room full');
       return;
     }
@@ -400,7 +400,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const keys = space.profiles.flatMap((p) => (p.passkey ? [p.passkey] : []));
     if (mode === 'register' && !profile) return this.passkeyError(ws);
     if (mode === 'sign-in' && !keys.length)
-      return this.passkeyError(ws, '이 마을에 등록된 패스키가 없어. 기존 기기에서 먼저 등록해 줘.');
+      return this.passkeyError(ws, '이 마을에 등록된 패스키가 없어요. 기존 기기에서 먼저 등록해 주세요.');
 
     const options = profile
       ? await registrationOptions(context, profile.name, init.room, profile.slot)
@@ -496,7 +496,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       (user.profile.account && user.profile.account !== id) ||
       space.profiles.some((resident) => resident !== user.profile && resident.account === id)
     ) {
-      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 Google 계정에 연결할 수 없어.' });
+      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 Google 계정에 연결할 수 없어요.' });
       return;
     }
     user.profile.account = id;
@@ -505,7 +505,11 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       await this.rememberWorld(user.attachment.room, space, user.profile);
       this.send(ws, { type: 'google-linked', linked: true });
     } catch {
-      this.send(ws, { type: 'google-linked', linked: false, error: '목록에 저장하지 못했어. 연결을 다시 눌러 줘.' });
+      this.send(ws, {
+        type: 'google-linked',
+        linked: false,
+        error: '목록에 저장하지 못했어요. 연결을 다시 눌러 주세요.',
+      });
     }
   }
 
