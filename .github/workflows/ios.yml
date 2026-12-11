@@ -1,12 +1,6 @@
 name: iPhone app
 
 on:
-  workflow_call:
-    inputs:
-      source_ref:
-        description: Exact checked-out revision to bundle
-        type: string
-        required: false
   workflow_dispatch:
     inputs:
       upload_testflight:
@@ -62,7 +56,7 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" --arg repo "$GH_REPO" '
             .path == ".github/workflows/ci.yml" and
             .head_sha == $sha and .head_branch == "main" and
-            .head_repository.full_name == $repo and .event != "pull_request"
+            .head_repository.full_name == $repo and (.event == "push" or .event == "workflow_dispatch")
           ' <<< "$run" >/dev/null
           # CI's final job dispatches this workflow before it is itself marked
           # successful; wait briefly for GitHub to record that transition.
@@ -70,7 +64,7 @@ jobs:
             jobs=$(gh api "$run_endpoint/jobs")
             if jq -e '
               any(.jobs[]; .name == "deploy" and .conclusion == "success") and
-              any(.jobs[]; .name == "Queue native build checks" and .conclusion == "success")
+              any(.jobs[]; .name == "Queue iPhone TestFlight" and .conclusion == "success")
             ' <<< "$jobs" >/dev/null; then
               echo 'verified=true' >> "$GITHUB_OUTPUT"
               exit 0
@@ -80,45 +74,11 @@ jobs:
           echo '::error::The matching CI run did not confirm deployment and native dispatch.'
           exit 1
   simulator:
-    if: github.event_name != 'workflow_dispatch' || !inputs.deployed_sha || inputs.deployed_sha == github.sha
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.source_ref || github.sha }}
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun test tests/unit/mobile.test.ts
-      - name: Bundle the selected iPhone build
-        env:
-          EXTERNAL_SOLO: ${{ inputs.upload_testflight && inputs.external_testflight == true && !inputs.deployed_sha && !inputs.deployment_run_id }}
-        run: |
-          if [ "$EXTERNAL_SOLO" = 'true' ]; then
-            bun run build:ios:external
-          else
-            bun run build:ios
-          fi
-      - name: Build unsigned iPhone simulator app
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios-sim" \
-            CODE_SIGNING_ALLOWED=NO build
-          ditto -c -k --keepParent "$RUNNER_TEMP/ios-sim/Build/Products/Debug-iphonesimulator/App.app" \
-            "$RUNNER_TEMP/Deckoland-iPhone-simulator.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Deckoland-iPhone-simulator-not-installable-on-device
-          path: ${{ runner.temp }}/Deckoland-iPhone-simulator.zip
-          if-no-files-found: error
+    if: '!inputs.deployed_sha || inputs.deployed_sha == github.sha'
+    uses: ./.github/workflows/ios-simulator.yml
+    with:
+      source_ref: ${{ github.sha }}
+      external_solo: ${{ inputs.upload_testflight && inputs.external_testflight && !inputs.deployed_sha && !inputs.deployment_run_id }}
 
   testflight:
     if: >-

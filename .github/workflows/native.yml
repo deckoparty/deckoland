@@ -19,6 +19,7 @@ on:
       - ".github/workflows/native.yml"
       - ".github/workflows/desktop.yml"
       - ".github/workflows/ios.yml"
+      - ".github/workflows/ios-simulator.yml"
   workflow_dispatch:
     inputs:
       deployed_sha:
@@ -45,7 +46,7 @@ jobs:
       !cancelled() &&
       (github.event_name != 'workflow_dispatch' ||
        (github.ref == 'refs/heads/main' && !inputs.deployed_sha && !inputs.deployment_run_id))
-    uses: ./.github/workflows/ios.yml
+    uses: ./.github/workflows/ios-simulator.yml
     with:
       source_ref: ${{ github.sha }}
   desktop:

@@ -1,0 +1,57 @@
+name: Unsigned iPhone simulator
+
+on:
+  workflow_call:
+    inputs:
+      source_ref:
+        description: Exact checked-out revision to bundle
+        type: string
+        required: true
+      external_solo:
+        description: Build the offline-only simulator bundle
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun test tests/unit/mobile.test.ts
+      - name: Bundle the selected iPhone build
+        env:
+          EXTERNAL_SOLO: ${{ inputs.external_solo }}
+        run: |
+          if [ "$EXTERNAL_SOLO" = 'true' ]; then
+            bun run build:ios:external
+          else
+            bun run build:ios
+          fi
+      - name: Build unsigned iPhone simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios-sim" \
+            CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent "$RUNNER_TEMP/ios-sim/Build/Products/Debug-iphonesimulator/App.app" \
+            "$RUNNER_TEMP/Deckoland-iPhone-simulator.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Deckoland-iPhone-simulator-not-installable-on-device
+          path: ${{ runner.temp }}/Deckoland-iPhone-simulator.zip
+          if-no-files-found: error

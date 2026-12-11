@@ -153,8 +153,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         # Explicit dispatch also works after automerge deployed with GITHUB_TOKEN.
-        run: |
-          set -euo pipefail
-          gh workflow run native.yml --ref main -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
-          gh workflow run ios.yml --ref main -f upload_testflight=true \
-            -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+        run: >-
+          gh workflow run native.yml --ref main
+          -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+
+  iphone-testflight:
+    name: Queue iPhone TestFlight
+    needs: deploy
+    if: needs.deploy.outputs.published == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch iPhone builds for the deployed main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >-
+          gh workflow run ios.yml --ref main -f upload_testflight=true
+          -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
