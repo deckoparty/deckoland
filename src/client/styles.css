@@ -3483,3 +3483,64 @@ html.frameless #stage {
   inset: 34px 0 0;
   height: auto;
 }
+/* Snake hut: a solo chase maze over the world. Only the touch stick and notices stay on top. */
+.hut-room {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 40%, #4a2f1c, #1f140c 75%);
+}
+.hut-room[hidden] {
+  display: none;
+}
+.hut-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 6px;
+  color: #fbeed8;
+}
+.hut-bar h2 {
+  margin: 0;
+  font-size: 17px;
+}
+#hutAcorns {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#hutLeave {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fbeed8;
+  color: #4a2f1c;
+  font-weight: 700;
+}
+#hutCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+body[data-hut] .hud > :not(#joystick, #note) {
+  display: none !important;
+}
+/* Notices sit under the hut bar so they never cover the door row of the maze. */
+body[data-hut] #stage #note {
+  top: calc(env(safe-area-inset-top) + 56px);
+  bottom: auto;
+}
+/* Touch: keep the stick below the maze instead of on top of it. */
+@media (pointer: coarse) {
+  .hut-room {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 158px);
+  }
+  #hutLeave kbd {
+    display: none;
+  }
+}

@@ -78,7 +78,10 @@ export function connect(
     return;
   }
   // A new world starts on foot; a reconnect to the same world keeps riding.
-  if (!resuming) game.riding = false;
+  if (!resuming) {
+    game.riding = false;
+    game.hut = null;
+  }
   if ((isIosApp || location.hostname === 'land.decko.party') && !INVITE_PATTERN.test(room)) {
     const text = '마을 초대 링크나 32자리 코드를 확인해 주세요.';
     game.notice(text);

@@ -2,6 +2,7 @@
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
 import { CART_SPEED } from '../../shared/content';
+import { HUT_ACORNS, stepHut } from '../../shared/hut';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
 import { type Point, villageMap } from '../../shared/village';
@@ -15,6 +16,7 @@ import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
 import { GardenPainter } from './garden';
+import { HutView } from './hut-view';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
 import type { PropsPainter } from './props';
 import { SnowTrail, snowyFooting } from './snow-trail';
@@ -95,6 +97,10 @@ export class VillageScene extends Phaser.Scene {
   private pull = 0;
   private landscape!: Landscape;
   private snowTrail!: SnowTrail;
+  private hutView: HutView | null = null;
+  private hutShown = false;
+  private hutEndAt = 0;
+  private hutLabel = '';
   private decorations: Phaser.GameObjects.Image[] = [];
   private postboxes: Phaser.GameObjects.Image[] = [];
   private newLetter!: Phaser.GameObjects.Graphics;
@@ -124,6 +130,54 @@ export class VillageScene extends Phaser.Scene {
 
   private get app(): Game {
     return this.client.game;
+  }
+
+  /** The snake hut runs over the world: same keys, stick and pad, its own canvas. */
+  private updateHut(dt: number): void {
+    const game = this.app;
+    const room = document.getElementById('hut')!;
+    const run = game.hut;
+    if (!run) {
+      room.hidden = true;
+      document.body.removeAttribute('data-hut');
+      this.hutShown = false;
+      return;
+    }
+    if (!this.hutShown) {
+      this.hutShown = true;
+      this.hutEndAt = 0;
+      room.hidden = false;
+      document.body.setAttribute('data-hut', '');
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 128;
+      this.client.painter.portrait(sprite, game.state.kind, game.state.accessory, game.state.color);
+      this.hutView = new HutView(document.getElementById('hutCanvas') as HTMLCanvasElement, sprite);
+    }
+    const input = this.client.input;
+    const right = +(input.keys.has('d') || input.keys.has('arrowright'));
+    const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
+    const down = +(input.keys.has('s') || input.keys.has('arrowdown'));
+    const up = +(input.keys.has('w') || input.keys.has('arrowup'));
+    const axis = input.movePad ?? input.gamePad;
+    const dir = axis && Math.hypot(axis.x, axis.y) > 0.3 ? axis : { x: right - left, y: down - up };
+    if (!game.modal) stepHut(run, dir, dt);
+    this.hutView?.draw(run, game.t, this.quiet());
+    const label =
+      run.status === 'caught'
+        ? '뱀에게 잡혔어요!'
+        : run.status === 'escaped'
+          ? '탈출 성공!'
+          : run.acorns.length
+            ? `도토리 ${HUT_ACORNS - run.acorns.length}/${HUT_ACORNS}`
+            : '입구로 돌아가요!';
+    if (label !== this.hutLabel) {
+      this.hutLabel = label;
+      document.getElementById('hutAcorns')!.textContent = label;
+    }
+    if (run.status !== 'play') {
+      if (!this.hutEndAt) this.hutEndAt = game.t;
+      else if (game.t - this.hutEndAt > 1.1) game.leaveHut();
+    }
   }
 
   private quiet(): boolean {
@@ -858,7 +912,16 @@ export class VillageScene extends Phaser.Scene {
     game.fx = game.fx.filter((f) => f.life < f.duration);
 
     this.lastMoveHit = false;
-    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat && !this.grab && game.idle !== 'sleeping') {
+    if (game.hut || this.hutShown) this.updateHut(dt);
+    if (
+      !game.hut &&
+      !game.indoors &&
+      !game.arriving &&
+      !game.modal &&
+      !game.friendChat &&
+      !this.grab &&
+      game.idle !== 'sleeping'
+    ) {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
       const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
       const down = +(input.keys.has('s') || input.keys.has('arrowdown'));

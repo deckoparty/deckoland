@@ -1,4 +1,5 @@
 // Shared geometry: free landscaping is checked against the same scenery and water as walking.
+import { HUT_FOOTPRINT } from './hut';
 import { houseFootprint, onIsland } from './island';
 import { inRect } from './map';
 import { brushesShrub, sceneryBlocked } from './scenery';
@@ -69,7 +70,8 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
       isWater(x, y)
     )
       return false;
-    const blocked = houseBlocked(x, y, slots) || insideFootprint(shopFootprint, x, y);
+    const blocked =
+      houseBlocked(x, y, slots) || insideFootprint(shopFootprint, x, y) || insideFootprint(HUT_FOOTPRINT, x, y);
     const rooted = roots.some((c) => Math.hypot(x - c.x, y - c.y) < c.r);
     return !blocked && !rooted && !sceneryBlocked(x, y, shrubs);
   }

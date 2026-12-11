@@ -70,7 +70,7 @@ export function settleGrowth(g: Growth, now: number): void {
 /** A well fed, loved Decko learns faster: x0.5 when both needs are empty, up to x1.5 when full. */
 export const careBonus = (g: Pick<Growth, 'hunger' | 'affection'>): number => 0.5 + (g.hunger + g.affection) / 200;
 
-export type GrowthEvent = 'fish' | 'fruit' | 'harvest' | 'walk';
+export type GrowthEvent = 'fish' | 'fruit' | 'harvest' | 'walk' | 'hut';
 
 /** What each activity is worth: experience, hunger it fills, affection it adds (per unit). */
 const WORTH: Record<GrowthEvent, { xp: number; hunger: number; affection: number }> = {
@@ -78,6 +78,8 @@ const WORTH: Record<GrowthEvent, { xp: number; hunger: number; affection: number
   fruit: { xp: 7, hunger: 10, affection: 0 },
   harvest: { xp: 9, hunger: 12, affection: 0 },
   walk: { xp: 5, hunger: 0, affection: 3 },
+  // Escaping the snake hut (solo only): a hard chase, worth about four fish.
+  hut: { xp: 60, hunger: 0, affection: 4 },
 };
 
 export interface Gain {

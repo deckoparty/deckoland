@@ -13,6 +13,7 @@ export interface InputActions {
   toggleChat(): void;
   openChat(): void;
   toggleCart(): void;
+  leaveHut(): void;
 }
 
 const MOVE_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'];
@@ -76,6 +77,7 @@ export class Input {
       const composing = e.isComposing || game.composing || e.keyCode === 229;
       if (e.key === 'Escape') {
         if (composing) return;
+        if (game.hut && !game.modal) return void this.actions.leaveHut();
         if (game.modal) this.actions.closePanel();
         else if (game.friendChat) {
           e.preventDefault();
@@ -94,6 +96,15 @@ export class Input {
         e.altKey
       )
         return;
+      // Inside the snake hut only walking, Esc (above) and B's "not in here" notice do anything.
+      if (game.hut) {
+        const k = keyName(e);
+        if (MOVE_KEYS.includes(k)) {
+          e.preventDefault();
+          this.keys.add(k);
+        } else if (k === 'b' && !e.repeat) this.actions.toggleCart();
+        return;
+      }
       if (e.key === '/' && !composing && !e.repeat && !game.indoors) {
         e.preventDefault();
         this.actions.openChat();
@@ -224,6 +235,14 @@ export class Input {
     const buttons = gp.buttons.map((b) => b.pressed);
     const pressed = (i: number) => !!buttons[i] && !this.gamePadPrev[i];
     if (buttons.some((_, i) => pressed(i))) game.recordActivity();
+    if (game.hut) {
+      if (pressed(1) || pressed(9)) this.actions.leaveHut();
+      const x = (buttons[15] ? 1 : 0) - (buttons[14] ? 1 : 0) + (gp.axes[0] ?? 0);
+      const y = (buttons[13] ? 1 : 0) - (buttons[12] ? 1 : 0) + (gp.axes[1] ?? 0);
+      this.gamePad = Math.hypot(x, y) > 0.23 ? { x, y } : null;
+      this.gamePadPrev = buttons;
+      return;
+    }
     if (game.friendChat) {
       if (pressed(1)) this.actions.toggleChat();
       this.gamePad = null;

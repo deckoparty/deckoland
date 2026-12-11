@@ -37,6 +37,7 @@ import {
   treeObject,
 } from '../shared/gardening';
 import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '../shared/growth';
+import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
 import { loadLayout } from '../shared/layout';
@@ -227,6 +228,8 @@ export class Game {
   idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
   /** On my cart in this world; a live-only state that never goes into saves. */
   riding = false;
+  /** The snake-hut chase while I am inside it (solo only, never saved). */
+  hut: HutRun | null = null;
   autoWorking = false;
   private homePaidAt = 0;
   private idleSince = performance.now();
@@ -282,6 +285,7 @@ export class Game {
     this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
     this.places.harbor = { ...HARBOR, label: '선착장' };
+    this.places.hut = { ...HUT_DOOR, label: '뱀 오두막' };
     this.places.farm!.label = '들판';
     this.places.trail!.label = '과수원';
     this.places.shop!.label = '상점';
@@ -307,6 +311,7 @@ export class Game {
 
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     this.riding = false;
+    this.hut = null;
     const { ground, plots, pocket, messages, map, career, ...other } = loadObject(soloKey(id));
     const historic = retainedCareer(career);
     const loaded = groundSchema.safeParse(ground);
@@ -384,11 +389,12 @@ export class Game {
 
   /** Riding needs my own cart, the open village and an awake Decko. */
   get canRide(): boolean {
-    return this.ownsCart && !this.arriving && !this.indoors && this.idle === 'awake';
+    return this.ownsCart && !this.arriving && !this.indoors && !this.hut && this.idle === 'awake';
   }
 
   toggleCart(): void {
     if (this.modal || this.arriving || this.indoors) return;
+    if (this.hut) return void this.notice('오두막 안에서는 수레를 탈 수 없어요.');
     if (!this.ownsCart) return void this.notice('상점에서 수레를 사면 탈 수 있어요.');
     this.riding = !this.riding;
     // Hands go on the pedals: whatever tool was out is put away while riding.
@@ -398,6 +404,44 @@ export class Game {
     }
     this.notice(this.riding ? '수레를 탔어요.' : '수레에서 내렸어요.');
     this.publish(true);
+  }
+
+  /** The snake hut is a solo game: shared villages see the door but it stays shut. */
+  enterHut(): void {
+    if (this.hut || this.indoors || this.arriving) return;
+    if (this.owner || !this.soloId) return void this.notice('뱀 오두막은 혼자 마을에서만 열려요.');
+    if (this.tool === 'rod') this.cancelFishing();
+    this.tool = 'hand';
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+    if (this.riding) {
+      this.riding = false;
+      this.publish(true);
+    }
+    const seed = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(
+      '',
+    );
+    this.hut = createHutRun(seed, window.innerHeight > window.innerWidth * 1.1);
+    this.notice('도토리 3개를 모아 입구로 돌아오세요. 뱀을 조심해요!');
+  }
+
+  /** Back out of the door: with the acorns (reward), caught, or by choice. */
+  leaveHut(): void {
+    const run = this.hut;
+    if (!run) return;
+    this.hut = null;
+    this.p = this.layout.walking.arrival({ x: HUT_DOOR.x, y: HUT_DOOR.y + 6 }, (x, y) => this.isClear(x, y));
+    this.vx = this.vy = 0;
+    if (run.status === 'escaped') {
+      this.state.coins += HUT_REWARD;
+      const gain = award(this.state, 'hut', this.worldNow());
+      this.save();
+      this.sound.beep(784, 0.12);
+      const level = gain.levelUp ? ` 레벨 ${gain.levelUp}이 됐어요!` : '';
+      this.notice(`도토리를 모두 들고 빠져나왔어요! ${HUT_REWARD}코인과 경험치 ${gain.xp}을 받았어요.${level}`);
+    } else if (run.status === 'caught') this.notice('뱀에게 잡혔어요. 오두막 밖으로 나왔어요.');
+    else this.notice('오두막에서 나왔어요.');
   }
 
   /** Wakes before the input is handled, so the same input can move or act. */
@@ -423,6 +467,8 @@ export class Game {
       this.riding = false;
       this.publish(true);
     }
+    // Nobody dozes off with a snake around.
+    if (this.hut) return void this.resetIdle();
     if (
       heldInput ||
       this.arriving ||
@@ -1018,6 +1064,7 @@ export class Game {
       }
     }
     if (key === undefined) key = this.near();
+    if (key === 'hut' && !this.state.start) return void this.enterHut();
     if (key === 'shop' && !this.state.start && this.shopAction) return void this.shopAction();
     if (this.owner) {
       if (this.state.start) return void this.locationAction('focus-stop');

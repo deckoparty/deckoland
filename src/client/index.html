@@ -41,6 +41,15 @@
         </div>
       </div>
 
+      <section id="hut" class="hut-room" aria-labelledby="hutTitle" hidden>
+        <header class="hut-bar">
+          <h2 id="hutTitle">뱀 오두막</h2>
+          <span id="hutAcorns" role="status">도토리 0/3</span>
+          <button id="hutLeave" type="button" aria-keyshortcuts="Escape">나가기<kbd aria-hidden="true">Esc</kbd></button>
+        </header>
+        <canvas id="hutCanvas" aria-label="오두막 미로. 방향키나 스틱으로 움직여 도토리를 모으고 뱀을 피하세요." role="img"></canvas>
+      </section>
+
       <div class="hud">
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
           <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>

@@ -45,6 +45,8 @@ interface DeckoTestSnapshot {
   idle: 'awake' | 'sleeping' | 'going-home';
   autoWorking: boolean;
   riding: boolean;
+  xp: number;
+  inHut: { status: 'play' | 'caught' | 'escaped'; acorns: number; cell: number } | null;
   peers: Pick<
     import('../shared/protocol').Presence,
     'id' | 'name' | 'x' | 'y' | 'busy' | 'sleeping' | 'riding' | 'autoWorking'
@@ -61,6 +63,8 @@ interface DeckoTestHandle {
   go(goal: { x: number; y: number }, action?: (() => void) | null): boolean;
   get(): DeckoTestSnapshot;
   act(key?: string | null): void;
+  /** The live snake-hut run, for tests that need to set up a chase. */
+  hut(): import('../shared/hut').HutRun | null;
   sync(): void;
   /** Loaded source image sizes; a failed load shows up as Phaser's 64x64 placeholder. */
   imageSizes(): Record<string, { w: number; h: number }>;

@@ -100,6 +100,7 @@ const ACTION_LABELS: Record<string, string> = {
   harbor: '다른 마을 가기',
   home: '집에 들어가기',
   shop: '상점 들어가기',
+  hut: '오두막 들어가기',
   plaza: '채팅 열기',
   pot: '화분 놓기',
 };
@@ -844,6 +845,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     else toggleChat(true);
   };
 
+  function leaveHut(): void {
+    game.leaveHut();
+    focusCanvas();
+  }
   /** The cart is ridden from its quick slot, the legacy bag button or B; play goes back to the world. */
   function toggleCart(): void {
     if (game.modal === 'bag') closePanel();
@@ -863,6 +868,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     toggleChat,
     openChat,
     toggleCart,
+    leaveHut,
   });
   window.visualViewport?.addEventListener('resize', fitChat);
   drawer.addEventListener('cancel', (e) => {
@@ -950,6 +956,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('bagCart').onclick = toggleCart;
+  buttonEl('hutLeave').onclick = leaveHut;
   buttonEl('wave').onclick = () => {
     if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
     if (game.locationAction('wave')) {

@@ -92,6 +92,10 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         idle: game.idle,
         autoWorking: game.autoWorking,
         riding: game.riding,
+        xp: game.state.xp,
+        inHut: game.hut
+          ? { status: game.hut.status, acorns: game.hut.acorns.length, cell: game.hut.player.from }
+          : null,
         tool: game.tool,
         season: game.season,
         snowPrints: scene?.inspectSnow() ?? 0,
@@ -111,6 +115,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         scale: scene?.zoom ?? 0,
       }) satisfies DeckoTestSnapshot,
     act: (key) => game.act(key),
+    hut: () => game.hut,
     sync: () => game.sync(),
     imageSizes: () => scene?.imageSizes() ?? {},
     renderer: () => scene?.rendererName() ?? 'none',

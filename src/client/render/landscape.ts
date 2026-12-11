@@ -1,6 +1,7 @@
 // A continuous tile floor, with independent water, bridges and buildings. The map's coordinates
 // are the shared collision/save coordinates, not pixels in a background collage.
 import type Phaser from 'phaser';
+import { HUT_ART, HUT_FOOTPRINT } from '../../shared/hut';
 import { HARBOR, HARBOR_ART, houseBox } from '../../shared/island';
 import type { Rect } from '../../shared/map';
 import { type Shrub, shrubContact } from '../../shared/scenery';
@@ -562,6 +563,8 @@ export class Landscape {
       this.add('bridge-south', { x: deck.x, y: deck.y + deck.h - 1, w: deck.w, h: 29 }, deck.y + deck.h + 10, railing);
     }
 
+    this.add('snake-hut', HUT_ART, HUT_FOOTPRINT.y + HUT_FOOTPRINT.h, paintSnakeHut);
+
     this.add('harbor', HARBOR_ART, HARBOR.y - 10, (g) => {
       // A wooden pier from the beach out over the sea, and a little boat tied at its end.
       const plank = '#d8a96b';
@@ -873,4 +876,94 @@ export class Landscape {
     const h = image.height * scale;
     g.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) * 0.42, w, h);
   }
+}
+
+/** A mossy log hut with a snake sign over the door, in the 148x124 HUT_ART box (door sill at y=122). */
+function paintSnakeHut(g: CanvasRenderingContext2D): void {
+  g.fillStyle = 'rgba(40, 52, 30, 0.22)';
+  g.beginPath();
+  g.ellipse(74, 114, 66, 10, 0, 0, Math.PI * 2);
+  g.fill();
+  // Log walls.
+  g.fillStyle = '#7d5130';
+  g.beginPath();
+  g.roundRect(22, 56, 104, 58, 6);
+  g.fill();
+  for (let y = 60; y < 112; y += 10) {
+    g.fillStyle = '#a06c3f';
+    g.beginPath();
+    g.roundRect(24, y, 100, 7, 3.5);
+    g.fill();
+    g.fillStyle = '#c38a52';
+    for (const x of [19, 123]) {
+      g.beginPath();
+      g.arc(x + 3, y + 3.5, 4.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // Mossy roof.
+  g.fillStyle = '#41662f';
+  g.beginPath();
+  g.moveTo(6, 66);
+  g.quadraticCurveTo(40, 26, 74, 10);
+  g.quadraticCurveTo(108, 26, 142, 66);
+  g.quadraticCurveTo(74, 56, 6, 66);
+  g.fill();
+  g.fillStyle = '#6a9a45';
+  g.beginPath();
+  g.moveTo(14, 60);
+  g.quadraticCurveTo(44, 30, 74, 16);
+  g.quadraticCurveTo(104, 30, 134, 60);
+  g.quadraticCurveTo(74, 50, 14, 60);
+  g.fill();
+  g.fillStyle = '#8cbf5a';
+  for (const [x, y] of [
+    [42, 42],
+    [70, 26],
+    [98, 40],
+    [58, 48],
+    [112, 52],
+  ] as const) {
+    g.beginPath();
+    g.arc(x, y, 3.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Arched door, dark inside.
+  g.fillStyle = '#5c3a20';
+  g.beginPath();
+  g.roundRect(57, 76, 34, 40, [17, 17, 2, 2]);
+  g.fill();
+  g.fillStyle = '#25170d';
+  g.beginPath();
+  g.roundRect(61, 80, 26, 36, [13, 13, 1, 1]);
+  g.fill();
+  // Round window with a faint lantern.
+  g.fillStyle = '#5c3a20';
+  g.beginPath();
+  g.arc(106, 84, 9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#f3c46b';
+  g.beginPath();
+  g.arc(106, 84, 6, 0, Math.PI * 2);
+  g.fill();
+  // Sign with a coiled green snake.
+  g.fillStyle = '#d9b07a';
+  g.strokeStyle = '#7d5130';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(74, 64, 15, 9, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#4f8f3a';
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(64, 66);
+  g.bezierCurveTo(68, 58, 72, 72, 76, 64);
+  g.bezierCurveTo(79, 58, 82, 62, 84, 62);
+  g.stroke();
+  g.fillStyle = '#1e2a1a';
+  g.beginPath();
+  g.arc(84, 61.5, 1, 0, Math.PI * 2);
+  g.fill();
 }
