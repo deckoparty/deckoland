@@ -2889,9 +2889,20 @@ html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
 #appSettingsPanel {
   padding: 10px 14px 4px;
 }
-/* Keep world management in the house settings, not the main action area. */
-html.app :is(#app-village, #arrival-advanced) {
+/* Compact setup stays simple. Saved worlds remain available from the house settings. */
+html.app #arrival-advanced {
   display: none;
+}
+html.app #app-village {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding-inline: 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+html.app #app-village:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
 }
 .app-setting-link {
   display: block;

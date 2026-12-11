@@ -1212,6 +1212,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
     el('focusRoom').hidden = !game.indoors;
     el('stage').classList.toggle('in-focus', game.indoors);
+    if (APP_MODE && game.indoors) stage.classList.remove('app-excursion');
     el('stage').classList.toggle('low-motion', game.state.lowMotion);
     if (game.indoors) {
       const career = game.state.career;

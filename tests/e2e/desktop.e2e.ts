@@ -68,6 +68,29 @@ test('the bundled desktop game loads its art and resumes an offline save under t
   await expect(page.locator('.roaming-sprite')).toBeVisible();
   await expect(page.locator('.roaming-sprite')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.setViewportSize({ width: 400, height: 640 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'Win32' });
+    const calls: string[] = [];
+    Object.assign(window, {
+      nativeCalls: calls,
+      __TAURI_INTERNALS__: { invoke: async (command: string) => calls.push(command) },
+    });
+  });
+  await page.goto(`${prefix}?test&title`);
+  await expect(page.locator('#title-worlds')).toBeHidden();
+  await page.locator('#title-start').click();
+  const room = page.locator('#focusRoom');
+  await expect(room).toBeVisible();
+  const nativeCalls = () => page.evaluate(() => (window as unknown as { nativeCalls: string[] }).nativeCalls);
+  await room.getByRole('button', { name: '마을 둘러보기' }).click();
+  await expect(room).toBeHidden();
+  await expect(page.locator('#menuToggle')).toBeVisible();
+  expect(await nativeCalls()).not.toContain('start_walk');
+  await page.getByRole('button', { name: '집에 들어가기' }).click();
+  await expect(room).toBeVisible();
+  await room.getByRole('button', { name: '산책가기' }).click();
+  await expect.poll(nativeCalls).toContain('start_walk');
   expect(blocked).toEqual([]);
   expect(network).toEqual([]);
 });

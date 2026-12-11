@@ -124,6 +124,7 @@ test('the compact app preview opens and resumes directly inside the house', asyn
   await expect(start).toBeFocused();
   await expect(start).toHaveCSS('outline-style', 'solid');
   await start.click();
+  await expect(page.locator('#arrival-advanced')).toBeHidden();
   await page.locator('#arrival-name').fill('새싹');
   await page.locator('#world-submit').click();
   await expect(page.locator('#focusRoom')).toBeVisible();
@@ -132,8 +133,24 @@ test('the compact app preview opens and resumes directly inside the house', asyn
   await page.reload();
   await page.locator('#title-start').click();
   await expect(page.locator('#focusRoom')).toBeVisible();
-  // The house stays uncluttered, but the gear can still switch saved worlds.
-  await expect(page.getByRole('button', { name: '마을 둘러보기' })).toBeHidden();
+  const village = page.getByRole('button', { name: '마을 둘러보기' });
+  await expect(village).toBeVisible();
+  const target = (await village.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect(target.y + target.height).toBeLessThanOrEqual(640);
+  await village.focus();
+  await expect(village).toHaveCSS('outline-style', 'solid');
+  await village.press('Enter');
+  await expect(page.locator('#focusRoom')).toBeHidden();
+  await expect(page.locator('#menuToggle')).toBeVisible();
+  expect(await page.evaluate(() => window.deckoTest.get().autoWorking)).toBe(false);
+  const home = page.locator('#go');
+  await expect(home).toContainText('집에 들어가기');
+  await home.click();
+  await expect(page.locator('#focusRoom')).toBeVisible();
+  await expect(village).toBeVisible();
+  expect(await page.evaluate(() => window.deckoTest.get().autoWorking)).toBe(true);
+  // The separate gear entry continues to manage saved worlds.
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByRole('button', { name: '내 월드', exact: true }).click();
   await expect(page.locator('#appSettingsPanel')).toBeHidden();
