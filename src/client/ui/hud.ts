@@ -536,8 +536,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       }),
     );
     el('residentCapacity').textContent = `${roster.length}/${MAX_PLAYERS}`;
-    buttonEl('copyInvite').hidden = roster.length >= MAX_PLAYERS;
-    if (roster.length >= MAX_PLAYERS) inputEl('visibleInvite').hidden = true;
   }
 
   function drawLog(): void {
@@ -622,6 +620,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       profile: '내 덱코',
       style: '내 덱코',
       residents: '마을 주민',
+      share: '마을 공유',
       forecast: '마을 일주일 날씨',
       harbor: '다른 마을로 가기',
       shop: '상점',
@@ -703,10 +702,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawPasskey();
     }
     if (name === 'menu') el('currentWorld').textContent = game.worldTitle || '마을 메뉴';
-    if (name === 'residents') {
+    if (name === 'residents') drawResidents();
+    if (name === 'share') {
       inputEl('visibleInvite').hidden = true;
+      inputEl('visibleInvite').value = '';
       el('inviteStatus').textContent = '';
-      drawResidents();
+      drawShare();
     }
     if (name === 'settings') {
       for (const k of ['weather', 'time'] as const) selectEl(`set-${k}`).value = game.state[k];
@@ -875,6 +876,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
+  buttonEl('villageShare').onclick = buttonEl('shareFromResidents').onclick = () => openPanel('share');
   buttonEl('worldSelect').onclick = () => {
     closePanel();
     leaveWorld(game);
@@ -1000,20 +1002,51 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   });
 
   // ---- shared space ----
+  function drawShare(): void {
+    const shared = !!game.owner && !!game.activeRoom;
+    const village = el('shareVillageName');
+    village.hidden = !shared;
+    if (shared && village.textContent !== game.worldTitle) village.textContent = game.worldTitle;
+    el('shareActions').hidden = !shared;
+    const help = !shared
+      ? __BUILD_TARGET__ === 'solo'
+        ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'
+        : '이 마을은 이 브라우저에만 저장돼 있어요. 친구를 초대하려면 월드 목록에서 새 공유 마을을 만들어 주세요.'
+      : game.homeSlots.length >= MAX_PLAYERS
+        ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
+        : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';
+    if (el('shareHelp').textContent !== help) el('shareHelp').textContent = help;
+    buttonEl('systemShare').hidden = typeof navigator.share !== 'function';
+  }
+
+  function showInviteLink(id: string, link: string): void {
+    const field = inputEl(id);
+    field.hidden = false;
+    field.value = link;
+    field.focus();
+    field.select();
+  }
+
   async function copyInvite(statusId: string, fallbackId: string): Promise<void> {
-    if (!game.owner) return;
+    if (!game.owner || !game.activeRoom) return;
     const link = inviteLink(game.activeRoom);
     try {
       await navigator.clipboard.writeText(link);
       el(statusId).textContent = '초대 링크를 복사했어요.';
     } catch {
-      const field = inputEl(fallbackId);
-      field.hidden = false;
-      field.value = link;
-      field.focus();
-      field.select();
+      showInviteLink(fallbackId, link);
+      el(statusId).textContent = '자동으로 복사하지 못했어요. 아래 주소를 직접 복사해 주세요.';
     }
   }
+  buttonEl('systemShare').onclick = async () => {
+    if (!game.owner || !game.activeRoom) return;
+    try {
+      await navigator.share({ title: game.worldTitle, url: inviteLink(game.activeRoom) });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        await copyInvite('inviteStatus', 'visibleInvite');
+    }
+  };
   buttonEl('copyInvite').onclick = () => void copyInvite('inviteStatus', 'visibleInvite');
   buttonEl('copyProfileInvite').onclick = () => void copyInvite('passkeyStatus', 'profileInvite');
   window.addEventListener('focus', () => {
@@ -1090,6 +1123,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     buttonEl('residents').hidden = !game.owner;
     el('spaceCount').textContent = `${game.homeSlots.length}/${MAX_PLAYERS}`;
     if (game.modal === 'residents') drawResidents();
+    if (game.modal === 'share') drawShare();
     syncUnread();
     if (!game.spaceEvents.some((e) => e.expires > Date.now())) el('spaceEvent').hidden = true;
 

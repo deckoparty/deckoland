@@ -1071,6 +1071,18 @@ dialog[open] {
   color: var(--ink-soft);
 }
 .menu-places button:hover,
+#villageShare {
+  grid-column: 1 / -1;
+  color: #2d5440;
+  background: #e4ebd6;
+}
+#shareVillageName {
+  color: #365742;
+  font-weight: 750;
+}
+#visibleInvite {
+  width: 100%;
+}
 .menu-actions button:hover {
   background: var(--paper-2);
 }

@@ -164,6 +164,7 @@
             <h2 id="currentWorld">마을 메뉴</h2>
             <div class="menu-summary"><span id="netState">혼자 월드</span><span>코인 <b id="wallet">8</b></span></div>
             <div class="menu-actions">
+              <button id="villageShare" type="button">마을 공유</button>
               <button id="residents" hidden>주민 <span id="spaceCount"></span></button>
               <button id="worldSelect">월드 나가기</button>
               <button id="myDecko">내 덱코</button>
@@ -334,14 +335,22 @@
             </div>
           </div>
 
+          <div data-panel="share" class="stack" hidden>
+            <h2>마을 공유</h2>
+            <p id="shareVillageName" hidden></p>
+            <p id="shareHelp"></p>
+            <div class="selection" id="shareActions" hidden>
+              <button type="button" class="hudbtn green" id="copyInvite">초대 링크 복사</button>
+              <button type="button" class="hudbtn" id="systemShare" hidden>공유하기</button>
+            </div>
+            <input id="visibleInvite" type="url" readonly aria-label="초대 링크" hidden />
+            <p id="inviteStatus" role="status"></p>
+          </div>
+
           <div data-panel="residents" hidden>
             <h2>마을 주민 <small id="residentCapacity" class="resident-capacity"></small></h2>
             <ul id="residentList" class="resident-list" aria-label="마을 주민"></ul>
-            <div class="stack">
-              <button type="button" class="hudbtn" id="copyInvite">초대 링크 복사</button>
-              <input id="visibleInvite" readonly aria-label="초대 링크" hidden />
-              <p id="inviteStatus" role="status"></p>
-            </div>
+            <button type="button" class="hudbtn" id="shareFromResidents">마을 공유</button>
           </div>
         </div>
       </dialog>

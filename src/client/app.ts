@@ -64,6 +64,7 @@ export type ModalName =
   | 'style'
   | 'settings'
   | 'residents'
+  | 'share'
   | 'bag'
   | 'map'
   | 'profile'

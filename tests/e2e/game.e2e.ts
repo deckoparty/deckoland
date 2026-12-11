@@ -564,7 +564,8 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
     await expect(host.locator('#quickSlots [data-empty]')).toHaveCount(5);
     expect(await host.evaluate(() => window.deckoTest.get().pocket.benches)).toBe(0);
-    await openMenuItem(host, '#residents');
+    await openMenuItem(host, '#villageShare');
+    await expect(host.getByRole('dialog', { name: '마을 공유' })).toBeVisible();
     await host.click('#copyInvite');
     await expect(host.locator('#inviteStatus')).toHaveText('초대 링크를 복사했어요.');
     const link = new URL(await host.evaluate(() => navigator.clipboard.readText()));
