@@ -66,8 +66,9 @@ test('two residents select different homes in the same shared village', async ({
     await guest.locator('#arrival-code').fill(room);
     await guest.locator('#arrival-join').tap();
     await guest.locator('#arrival-name').fill('둘째 주민');
-    await guest.getByText('두 지붕집', { exact: true }).tap();
-    await expect(guest.getByRole('radio', { name: '두 지붕집' })).toBeChecked();
+    const split = guest.getByRole('radio', { name: '두 지붕집' });
+    await split.tap();
+    await expect(split).toBeChecked();
     await guest.locator('#world-submit').tap();
     await expect(guest.locator('#arrival')).toBeHidden();
     expect(homes.map(({ slot, homeStyle }) => [slot, homeStyle])).toEqual([
