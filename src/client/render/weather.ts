@@ -2,6 +2,7 @@
 // It never touches the world or input; the clock and forecast only decide what to draw.
 
 import { islandDay, islandHour, islandNoon, islandSeason, type Season, type SeasonSetting } from '../../shared/seasons';
+import { type Color, inLightingPalette, type LightPalette, lightPalette } from './lighting';
 import { flakes, snowLayers } from './snowfall';
 
 const SEQUENCE = {
@@ -23,6 +24,12 @@ export interface Sky {
   time: TimeOfDay;
   season: Season;
 }
+
+type View = { x: number; y: number; zoom: number };
+type ShelteredRoom = { x: number; y: number; w: number; h: number; strength: number };
+
+const cssColor = ([r, g, b, a]: Color, visibility = 1) =>
+  `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${(a * visibility).toFixed(4)})`;
 
 /** How much of the camera's travel each of the three particle layers follows (far to near). */
 const DEPTH = [0.55, 0.8, 1] as const;
@@ -105,21 +112,35 @@ export class Atmosphere {
       season?: SeasonSetting;
       worldNow?: number;
       reducedMotion?: boolean;
-      view?: { x: number; y: number; zoom: number };
+      view?: View;
+      room?: ShelteredRoom;
     } = {},
   ): Sky {
     const givenEpoch = Number.isFinite(nowMs) && nowMs > 1e11;
     const wall = options.worldNow ?? (givenEpoch ? nowMs : Date.now());
     const frame = givenEpoch ? nowMs : Number.isFinite(nowMs) ? nowMs : performance.now();
     const sky = resolveSky(wall, options);
-    const { weather, time, season } = sky;
+    const { weather, season } = sky;
     const reduced = options.reducedMotion ?? !!this.reducedQuery?.matches;
     if (!this.ctx) return sky;
 
-    const key = `${weather}/${time}/${season}/${reduced}`;
+    // Prefer the shared clock when supplied. The fallback only supports an
+    // older standalone build that does not yet export the calendar in Sky.
+    const calendar = (sky as Sky & { calendar?: { hour: number; minute: number } }).calendar;
+    const legacyHour = ((Math.floor(wall / 60_000) + 540) % 1440) / 60;
+    const hour = calendar ? calendar.hour + calendar.minute / 60 : legacyHour;
+    const preview = inLightingPalette(options.time) ? options.time : undefined;
+    const view = options.view ?? { x: 0, y: 0, zoom: 1 };
+    const room = options.room && options.room.strength > 0.01 ? options.room : null;
+    const roomKey = room
+      ? [room.x, room.y, view.x * view.zoom, view.y * view.zoom, view.zoom * 50, room.strength * 56]
+          .map(Math.round)
+          .join('/')
+      : '';
+    const key = `${weather}/${preview ?? Math.round(hour * 60)}/${season}/${reduced}/${roomKey}`;
     const changed = key !== this.lastKey;
     const resized = this.size(frame, changed || frame < this.lastPaint);
-    // A clear frozen overlay needs no repaint, and weather is drawn at about 30 Hz.
+    // Minute keys keep twilight smooth without redrawing clear skies every frame.
     if (
       !changed &&
       !resized &&
@@ -130,13 +151,13 @@ export class Atmosphere {
     this.lastKey = key;
     this.lastPaint = frame;
     this.ctx.clearRect(0, 0, this.w, this.h);
-    this.sky(time, weather);
+    this.sky(lightPalette(hour, preview), weather);
     const t = reduced ? 0 : wrap(frame / 1000, 10007);
-    const view = options.view ?? { x: 0, y: 0, zoom: 1 };
     const sx = reduced ? 0 : view.x * view.zoom;
     const sy = reduced ? 0 : view.y * view.zoom;
     if (weather === 'rain') this.rain(t, reduced, sx, sy);
     if (weather === 'snow' && !reduced) this.snow(frame / 1000, view);
+    if (room) this.shelter(room, view);
     return sky;
   }
 
@@ -163,31 +184,40 @@ export class Atmosphere {
     ctx.fillRect(0, 0, this.w, this.h);
   }
 
-  private sky(time: TimeOfDay, weather: WeatherKind): void {
+  private sky(palette: LightPalette, weather: WeatherKind): void {
     const ctx = this.ctx!;
-    if (time === 'dawn') {
-      const g = ctx.createLinearGradient(0, 0, 0, this.h);
-      g.addColorStop(0, 'rgba(125,111,161,.26)');
-      g.addColorStop(1, 'rgba(233,170,153,.16)');
-      this.wash(g);
-    } else if (time === 'morning') {
-      this.wash('rgba(255,224,164,.12)');
-    } else if (time === 'evening') {
-      const g = ctx.createLinearGradient(0, 0, this.w * 0.3, this.h);
-      // 2026-12-10: a clear golden sunset instead of a muddy orange-grey wash.
-      g.addColorStop(0, 'rgba(255,176,92,.2)');
-      g.addColorStop(0.58, 'rgba(255,150,112,.07)');
-      g.addColorStop(1, 'rgba(126,92,160,.12)');
-      this.wash(g);
-    } else if (time === 'night') {
-      const g = ctx.createLinearGradient(0, 0, 0, this.h);
-      g.addColorStop(0, 'rgba(34,45,101,.46)');
-      g.addColorStop(0.5, 'rgba(40,56,106,.33)');
-      g.addColorStop(1, 'rgba(28,35,79,.43)');
-      this.wash(g);
-    }
+    const fill = ctx.createLinearGradient(0, 0, 0, this.h);
+    fill.addColorStop(0, cssColor(palette.wash[0]));
+    fill.addColorStop(0.54, cssColor(palette.wash[1]));
+    fill.addColorStop(1, cssColor(palette.wash[2]));
+    this.wash(fill);
+    const { color, x, y, size } = palette.glow;
+    const cx = x * this.w;
+    const cy = y * this.h;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(this.w, this.h) * size);
+    glow.addColorStop(0, cssColor(color, weather === 'clear' ? 1 : 0.56));
+    glow.addColorStop(0.48, cssColor(color, weather === 'clear' ? 0.46 : 0.26));
+    glow.addColorStop(1, cssColor(color, 0));
+    this.wash(glow);
     if (weather === 'rain') this.wash('rgba(70,110,140,.09)');
     if (weather === 'snow') this.wash('rgba(216,232,243,.075)');
+  }
+
+  /** Preserve the already-lit room. Cut the atmosphere once per actual paint;
+   * applying destination-out on every game tick would erase the mask cumulatively. */
+  private shelter(room: ShelteredRoom, view: View): void {
+    const ctx = this.ctx!;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.translate((room.x - view.x + room.w * 0.5) * view.zoom, (room.y - view.y + room.h * 0.53) * view.zoom);
+    ctx.scale(room.w * 0.58 * view.zoom, room.h * 0.57 * view.zoom);
+    const edge = ctx.createRadialGradient(0, 0, 0.46, 0, 0, 1);
+    edge.addColorStop(0, cssColor([255, 255, 255, 0.98], room.strength));
+    edge.addColorStop(0.63, cssColor([255, 255, 255, 0.92], room.strength));
+    edge.addColorStop(1, 'transparent');
+    ctx.fillStyle = edge;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
   }
 
   // Nearer layers slide further as the camera walks, which gives rain and snow real depth.
