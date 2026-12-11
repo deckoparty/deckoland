@@ -12,6 +12,9 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
+import { type FarmOp, farmAction } from '../shared/farm-action';
+import { farmWeather } from '../shared/farm-weather';
+import { CROPS, type CropId, farmStatus } from '../shared/farming';
 import {
   CAST_RANGE,
   type Catches,
@@ -40,6 +43,7 @@ import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '.
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
+import type { TimeSetting } from '../shared/island-sky';
 import { loadLayout } from '../shared/layout';
 import { houseMailbox, MAIL_REACH } from '../shared/mail';
 import {
@@ -52,7 +56,7 @@ import {
 } from '../shared/map-recipe';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
-import { islandSeason, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
+import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
 import { buyItem, withObject } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
@@ -87,6 +91,7 @@ export type ActionKey =
   | 'buy'
   | 'place-pot'
   | 'tend'
+  | 'farm'
   | 'style'
   | 'wave'
   | 'cast'
@@ -122,7 +127,7 @@ export interface Profile extends Identity, Growth {
   decor: string;
   weather: 'auto' | 'clear' | 'rain' | 'snow';
   season: SeasonSetting;
-  time: 'auto' | 'dawn' | 'morning' | 'day' | 'evening' | 'night';
+  time: TimeSetting;
   lowMotion: boolean;
   cameraRange: 'near' | 'wide';
 }
@@ -191,7 +196,8 @@ function viewSettings(raw: Record<string, unknown>) {
       time === 'morning' ||
       time === 'day' ||
       time === 'evening' ||
-      time === 'night') && { time }),
+      time === 'night' ||
+      time === 'midnight') && { time }),
     ...(validSeason(season) && { season }),
     ...((weather === 'auto' || weather === 'clear' || weather === 'rain' || weather === 'snow') && { weather }),
     ...(typeof lowMotion === 'boolean' && { lowMotion }),
@@ -204,6 +210,7 @@ export class Game {
   private view = { ...viewSettings(loadObject(LEGACY_SOLO)), ...viewSettings(loadObject(VIEW_KEY)) };
   state: Profile = this.freshState();
   layout = loadLayout();
+  farmSelection: { op: FarmOp; crop?: CropId } | null = null;
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
@@ -303,6 +310,7 @@ export class Game {
     const next = loadLayout(recipe, this.layout);
     if (next === this.layout) return;
     this.layout = next;
+    this.farmSelection = null;
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
@@ -312,6 +320,7 @@ export class Game {
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     this.riding = false;
     this.hut = null;
+    this.farmSelection = null;
     const { ground, plots, pocket, messages, map, career, ...other } = loadObject(soloKey(id));
     const historic = retainedCareer(career);
     const loaded = groundSchema.safeParse(ground);
@@ -501,7 +510,7 @@ export class Game {
   }
 
   get season(): Season {
-    return islandSeason(this.worldNow(), this.state.season);
+    return islandSeason(this.worldNow(), this.owner ? 'auto' : this.state.season);
   }
 
   /** Server time, corrected by the latest observed clock skew. */
@@ -760,6 +769,10 @@ export class Game {
     return !!this.route.length;
   }
 
+  get bagGrid(): boolean {
+    return this.gearMode || this.state.pocket.farm !== undefined;
+  }
+
   get gearMode(): boolean {
     return hasIslandFinish(this.layout.recipe);
   }
@@ -781,6 +794,107 @@ export class Game {
     this.tool = tool;
     this.route = [];
     this.target = null;
+  }
+
+  chooseFarm(op: FarmOp, crop?: CropId): void {
+    if (this.indoors || this.arriving) return;
+    if (this.riding) this.toggleCart();
+    this.equip('hand');
+    this.route = [];
+    this.target = null;
+    this.farmSelection = { op, crop };
+  }
+
+  farmActionAt(index = this.aimCell(), allowDiscard = true): { op: FarmOp; crop?: CropId } | null {
+    if (this.farmSelection) return this.farmSelection;
+    if (this.tool !== 'hand' || !this.state.ground.farm) return null;
+    if (this.state.ground.farm.sprinklers[index]?.owner === this.slot) return { op: 'lift-sprinkler' };
+    const progress = farmStatus(this.state.ground.farm, index, this.worldNow(), farmWeather);
+    if (progress?.ready) return { op: 'reap' };
+    return allowDiscard && progress?.dormant && this.state.ground.farm.crops[index]?.owner === this.slot
+      ? { op: 'discard' }
+      : null;
+  }
+
+  farmCanAct(index = this.aimCell(), ignoreReach = false): boolean {
+    const choice = this.farmActionAt(index);
+    if (!choice || index < 0) return false;
+    return farmAction(
+      this.layout.garden,
+      { ...this.state.ground },
+      { ...this.state.pocket },
+      ignoreReach ? cellCenter(index) : this.p,
+      this.netStatus === 'solo' ? 0 : this.slot,
+      this.worldNow(),
+      farmWeather,
+      choice.op,
+      index,
+      choice.crop,
+    ).ok;
+  }
+
+  farmLabel(index = this.aimCell()): string {
+    const mode = this.farmSelection;
+    const farm = this.state.ground.farm;
+    const crop = farm?.crops[index];
+    const progress = farm && crop ? farmStatus(farm, index, this.worldNow(), farmWeather) : undefined;
+    if (progress && crop && (mode || this.tool === 'hand')) {
+      const name = CROPS[crop.id].name;
+      if (mode?.op === 'discard') return `${name} · 작물 걷어내기`;
+      if (progress.ready) return `${name} · 수확 가능`;
+      if (progress.dormant) return `${name} · ${SEASON_NAMES[CROPS[crop.id].season]}에 다시 자라요`;
+      return (
+        name +
+        ' · ' +
+        progress.growth +
+        '/' +
+        progress.days +
+        '일 · ' +
+        (progress.watered ? '촉촉해요' : '물이 필요해요')
+      );
+    }
+    if (!mode) return '';
+    if (mode.op === 'sow' && mode.crop) return `${CROPS[mode.crop].name} 씨앗 심기`;
+    if (mode.op === 'water') return '물 주기';
+    if (mode.op === 'place-sprinkler') return '스프링클러 놓기';
+    if (mode.op === 'lift-sprinkler') return '스프링클러 거두기';
+    if (mode.op === 'discard') return '작물 걷어내기';
+    return '수확하기';
+  }
+
+  tendFarm(index: number, choice: { op: FarmOp; crop?: CropId }): void {
+    if (this.indoors || this.modal || this.arriving || this.friendChat) return;
+    if (this.netStatus !== 'solo') {
+      this.locationAction('farm', { op: choice.op, index, kind: choice.crop });
+      return;
+    }
+    const result = farmAction(
+      this.layout.garden,
+      this.state.ground,
+      this.state.pocket,
+      this.p,
+      0,
+      this.worldNow(),
+      farmWeather,
+      choice.op,
+      index,
+      choice.crop,
+    );
+    if (result.ok) {
+      this.state.ground = { ...this.state.ground };
+      if (choice.op === 'reap') this.state.harvest++;
+      this.tendedFarm(choice.op, index);
+      this.save();
+    }
+    this.notice(result.message);
+  }
+
+  tendedFarm(op: string, index: number): void {
+    const p = cellCenter(index);
+    if (op === 'water') this.burst(p.x, p.y, 'water');
+    else if (op === 'reap') this.burst(p.x, p.y, 'bloom');
+    if (op === 'lift-sprinkler' || op === 'place-sprinkler' || op === 'discard') this.farmSelection = null;
+    this.sound.beep(op === 'water' ? 325 : 470, 0.08);
   }
 
   aimCell(): number {
@@ -829,6 +943,24 @@ export class Game {
 
   /** Returns true if the user's tap selected a tool action instead of ordinary walking. */
   tapLand(point: Point): boolean {
+    const farmCell = cellAt(point);
+    const farmChoice = this.farmActionAt(farmCell, false);
+    if (farmChoice) {
+      if (this.farmSelection && !this.layout.garden.editableCell(farmCell)) return false;
+      const spot = farmCell >= 0 ? cellCenter(farmCell) : point;
+      if (this.distanceTo(spot) <= REACH) this.tendFarm(farmCell, farmChoice);
+      else {
+        if (!this.farmCanAct(farmCell, true)) return false;
+        const distance = this.distanceTo(spot);
+        const stand = {
+          x: spot.x + ((this.p.x - spot.x) * 38) / distance,
+          y: spot.y + ((this.p.y - spot.y) * 38) / distance,
+        };
+        if (this.isClear(stand.x, stand.y)) this.go(stand, () => this.tendFarm(farmCell, farmChoice));
+        else this.notice('밭 가까이 가 주세요.');
+      }
+      return true;
+    }
     if (this.tool === 'rod') {
       if (this.state.fishing) {
         this.reel();
@@ -1041,6 +1173,8 @@ export class Game {
       return;
     }
     if (key === undefined && !this.state.start) {
+      const farmChoice = this.farmActionAt();
+      if (farmChoice) return void this.tendFarm(this.aimCell(), farmChoice);
       if (this.tool === 'rod') {
         if (this.state.fishing) this.reel();
         else {
@@ -1101,7 +1235,7 @@ export class Game {
       this.locationAction('buy', { op: id });
       return;
     }
-    const sale = buyItem(this.state, id, this.gearMode);
+    const sale = buyItem(this.state, id, this.gearMode, this.worldNow());
     if (!sale.ok) return void this.notice(sale.message);
     this.sound.beep(660, 0.08);
     this.save();

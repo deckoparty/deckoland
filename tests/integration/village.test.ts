@@ -10,12 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { SignJWT } from 'jose';
 import type { AccountState } from '../../src/shared/account';
 import { GROW_MS, MAX_PLAYERS } from '../../src/shared/content';
+import { farmWeather } from '../../src/shared/farm-weather';
+import { CROP_IDS, CROPS } from '../../src/shared/farming';
 import { FISH, type FishId } from '../../src/shared/fishing';
 import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening';
 import { loadLayout } from '../../src/shared/layout';
 import { houseMailbox, type Letter } from '../../src/shared/mail';
 import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
 import type { Pocket } from '../../src/shared/pocket';
+import { islandDay, islandSeason } from '../../src/shared/seasons';
 import { HOME_SPOTS, villageMap } from '../../src/shared/village';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -923,3 +926,75 @@ test('gathering tools and stone stock remain private and persist with the shared
   expect(aAgain.world.ground.gathered).toEqual(bAgain.world.ground.gathered!);
   expect(aAgain.world.ground.cells[index]).toBeUndefined();
 }, 20_000);
+
+test.skipIf(!!supplied)(
+  'the authoritative seasonal farm replicates once, rejects harvest replays, and reloads the same crop',
+  async () => {
+    // The preceding tools test starts a modern island worker; this fixture uses the legacy hoe.
+    await stop();
+    await start(true);
+    const room = randomUUID().replaceAll('-', '');
+    const a = connect(room, '농부 덱코', null, undefined, true);
+    const A = await a.get<Welcome>('welcome');
+    const b = connect(room, '밭 구경', null);
+    const B = await b.get<Welcome>('welcome');
+    expect(A.self.pocket.farm).toBeUndefined();
+    expect(A.world.ground.farm).toBeUndefined();
+    const { garden, walking } = loadLayout(A.map);
+    const now = Date.now();
+    const seed = CROP_IDS.find((id) => CROPS[id].season === islandSeason(now))!;
+    const shop = villageMap.places.shop!;
+    a.move(shop.x, shop.y);
+    const seeded = await a.action('farm-buy-seed', 'buy', { op: `seed:${seed}` });
+    expect(seeded.ok).toBe(true);
+    expect(seeded.self.pocket.farm?.seeds[seed]).toBe(1);
+    expect((await a.action('farm-buy-seed', 'buy', { op: `seed:${seed}` })).self.pocket.farm?.seeds[seed]).toBe(1);
+    // Separate wallets keep the fixture affordable even when summer seeds cost five coins.
+    b.move(shop.x, shop.y);
+    const can = await b.action('farm-buy-can', 'buy', { op: 'watering-can' });
+    expect(can.ok).toBe(true);
+
+    const index = [420, 464, 508, 552, 596, 640, 684]
+      .flatMap((x) => [574, 610, 646, 682, 718].map((y) => cellAt({ x, y })))
+      .find((i) => {
+        const { x, y } = cellCenter(i);
+        return walking.clear(x, y) && garden.landAction(A.world.ground, 'hoe', i, now)?.op === 'till';
+      })!;
+    expect(index).toBeDefined();
+    const { x, y } = cellCenter(index);
+    a.move(x, y);
+    expect((await a.action('farm-till', 'tend', { op: 'till', index })).ok).toBe(true);
+    const op = { op: 'sow', index, kind: seed };
+    const planted = await a.action('farm-sow', 'farm', op);
+    expect(planted.ok).toBe(true);
+    expect(planted.self.pocket.farm?.seeds).toEqual({});
+    const plant = await b.get<{ world: Welcome['world'] }>('world', (m) => !!m.world.ground.farm?.crops[index]);
+    expect(plant.world.ground.farm?.crops[index]).toMatchObject({ id: seed, owner: A.slot, growth: 0 });
+    expect((await a.action('farm-sow', 'farm', op)).ok).toBe(true);
+    expect((await a.action('farm-duplicate', 'farm', op)).ok).toBe(false);
+    expect((await a.action('farm-reap-early', 'farm', { op: 'reap', index })).ok).toBe(false);
+    b.move(x, y);
+    const watered = await b.action('farm-water', 'farm', { op: 'water', index });
+    expect(watered.ok).toBe(farmWeather(islandDay(now)) !== 'rain');
+    if (watered.ok) {
+      expect((await b.action('farm-water', 'farm', { op: 'water', index })).ok).toBe(true);
+      expect((await b.action('farm-dry-repeat', 'farm', { op: 'water', index })).ok).toBe(false);
+    }
+
+    expect((await b.action('farm-steal-discard', 'farm', { op: 'discard', index })).ok).toBe(false);
+    const departed = closed(a.ws);
+    a.ws.close();
+    await departed;
+    await b.get('leave', (m) => m.id === A.id);
+    const R = await connect(room, '농부 덱코', A.token).get<Welcome>('welcome');
+    expect(R.world.ground.farm?.crops[index]?.id).toBe(seed);
+    expect(R.self.pocket.farm?.seeds).toEqual({});
+    const helperDeparted = closed(b.ws);
+    b.ws.close();
+    await helperDeparted;
+    const helper = await connect(room, '밭 구경', B.token).get<Welcome>('welcome');
+    expect(helper.self.pocket.farm?.can).toBe(true);
+    expect(B.self.pocket.farm).toBeUndefined();
+  },
+  60_000,
+);

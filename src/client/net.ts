@@ -386,6 +386,7 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
   if (action === 'reel' && fishing) game.showReel(fishing, !!m.ok);
   if (m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
+  if (m.ok && action === 'farm' && op && index) game.tendedFarm(op, Number(index));
   if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);
   if (m.ok && action === 'style' && game.modal === 'style') hooks.closePanel();
   if (m.ok && (action === 'plant' || action === 'harvest' || action === 'place-pot'))

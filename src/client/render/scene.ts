@@ -104,7 +104,7 @@ export class VillageScene extends Phaser.Scene {
   private decorations: Phaser.GameObjects.Image[] = [];
   private postboxes: Phaser.GameObjects.Image[] = [];
   private newLetter!: Phaser.GameObjects.Graphics;
-  /** Night mode: a dusk wash over the village, below the lit home cutaway. */
+  /** Night mode: a dark backdrop behind the lit home cutaway. */
   private nightWash?: Phaser.GameObjects.Rectangle;
 
   constructor(client: Client) {
@@ -301,6 +301,7 @@ export class VillageScene extends Phaser.Scene {
         event.button ||
         this.grab ||
         this.app.tool !== 'hand' ||
+        this.app.farmSelection ||
         this.app.indoors ||
         this.app.arriving ||
         this.app.modal ||
@@ -968,12 +969,13 @@ export class VillageScene extends Phaser.Scene {
     game.publish();
 
     const sky = this.client.atmosphere.tick(ms, {
-      time: game.state.time,
-      weather: game.state.weather,
-      season: game.state.season,
+      time: game.owner ? 'auto' : game.state.time,
+      weather: game.owner ? 'auto' : game.state.weather,
+      season: game.owner ? 'auto' : game.state.season,
       worldNow: game.worldNow(),
       reducedMotion: quiet,
       view: { ...this.cam, zoom: this.zoom },
+      room: { ...room.rect, strength: Math.max(0, Math.min(1, (this.focusMix - 0.19) * 2.5)) },
     });
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;
@@ -997,7 +999,6 @@ export class VillageScene extends Phaser.Scene {
       dt,
       quiet,
     );
-    if (this.focusMix > 0.24) this.shieldRoom(room.rect.x, room.rect.y, room.rect.w, room.rect.h);
 
     if (ms - this.hudAt > 95) {
       this.hudAt = ms;
@@ -1012,25 +1013,6 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  /** Cuts a soft hole in the weather overlay so rain and snow do not fall inside the focused room. */
-  private shieldRoom(x: number, y: number, w: number, h: number): void {
-    const canvas = document.getElementById('weather') as HTMLCanvasElement;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const d = canvas.width / Math.max(1, this.vw);
-    g.save();
-    g.setTransform(d, 0, 0, d, 0, 0);
-    g.globalCompositeOperation = 'destination-out';
-    g.translate((x - this.cam.x + w * 0.51) * this.zoom, (y - this.cam.y + h * 0.59) * this.zoom);
-    g.scale(w * 0.38 * this.zoom, h * 0.36 * this.zoom);
-    const shield = g.createRadialGradient(0, 0, 0.28, 0, 0, 1);
-    shield.addColorStop(0, '#ffffffea');
-    shield.addColorStop(1, '#ffffff00');
-    g.fillStyle = shield;
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
-  }
-
   private paint(dt: number, at: number): void {
     const game = this.app;
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
@@ -1039,8 +1021,8 @@ export class VillageScene extends Phaser.Scene {
       for (const layer of layers) layer.setVisible(visible).setAlpha(roomAlpha);
     }
 
-    const night = !!this.nightWash && document.documentElement.classList.contains('dark');
-    this.nightWash?.setVisible(night);
+    const nightRoom = !!this.nightWash && this.focusMix > 0.12 && document.documentElement.classList.contains('dark');
+    this.nightWash?.setVisible(nightRoom).setAlpha(roomAlpha);
 
     const hover = this.hover && !game.walked && game.t - this.hover.at < 2 ? this.hover.screen : null;
     this.garden.paint(

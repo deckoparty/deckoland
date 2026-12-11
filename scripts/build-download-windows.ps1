@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $version = $env:DOWNLOAD_VERSION
 if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Invalid desktop build version.' }
 if ((& git rev-parse HEAD) -ne $env:DOWNLOAD_SHA) { throw 'Build checkout SHA differs from reviewed main.' }
-& bun scripts/desktop-download-version.ts stamp $env:DOWNLOAD_SOURCE_VERSION $version
+& bun (Join-Path $PSScriptRoot 'desktop-download-version.ts') stamp $env:DOWNLOAD_SOURCE_VERSION $version
 if ($LASTEXITCODE -ne 0) { throw 'Desktop stamp failed.' }
 & bunx --package '@tauri-apps/cli@2.12.2' tauri build --ci --target x86_64-pc-windows-msvc --bundles nsis -- --locked
 if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed.' }
@@ -27,6 +27,8 @@ Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $destination 
   baseTag = $env:DOWNLOAD_BASE_TAG
   baseSha = $env:DOWNLOAD_BASE_SHA
   buildRunId = $env:GITHUB_RUN_ID
+  ciRunId = $env:DOWNLOAD_CI_RUN
+  ciAttempt = $env:DOWNLOAD_CI_ATTEMPT
   windows = @{
     filename = $expected
     sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()

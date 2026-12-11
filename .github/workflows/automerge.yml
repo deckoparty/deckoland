@@ -28,6 +28,7 @@ jobs:
       MERGE_MODE: ${{ vars.DECKOLAND_MERGE_MODE }}
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
       HOLD_PRS: ${{ vars.DECKOLAND_AUTO_MERGE_HOLD_PRS }}
+      NATIVE_CANARY_PRS: ${{ vars.DECKOLAND_QUEUE_NATIVE_CANARY_PRS }}
     outputs:
       queue_pr_id: ${{ steps.eligible.outputs.queue_pr_id }}
       queue_head_sha: ${{ steps.eligible.outputs.queue_head_sha }}
@@ -81,7 +82,7 @@ jobs:
             end
           ' <<< "$queue")
           case "$MERGE_MODE:$queue_enabled" in
-            :false|direct:false|queue-app:true) ;;
+            :false|direct:false|queue-app:true|queue-native:true) ;;
             :true|direct:true|queue-manual:true|queue-manual:false)
               note 'Automatic merge is paused; maintainers can manage the queue.'
               exit 0 ;;
@@ -142,6 +143,85 @@ jobs:
           if [[ "$MERGE_MODE" == queue-app ]]; then
             node_id=$(jq -er '.node_id | select(test("^[A-Za-z0-9_+=-]+$"))' <<< "$live")
             printf 'queue_pr_id=%s\nqueue_head_sha=%s\n' "$node_id" "$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$MERGE_MODE" == queue-native ]]; then
+            # Empty disables intake. An explicit "*" widens a validated canary to all
+            # eligible PRs; all trust, hold, branch and exact-head gates still apply.
+            [[ -z "$NATIVE_CANARY_PRS" || "$NATIVE_CANARY_PRS" == '*' ||
+               "$NATIVE_CANARY_PRS" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]] || {
+              echo '::error::Invalid native canary allowlist; no queue request was sent.'
+              exit 1
+            }
+            if [[ "$NATIVE_CANARY_PRS" != '*' &&
+                  ",$NATIVE_CANARY_PRS," != *",$pr,"* ]]; then
+              note "PR #$pr: not in the native queue canary allowlist."
+              exit 0
+            fi
+            # REST async can enqueue downstack PRs automatically. Never let a stack
+            # expand the scope beyond the single inspected and tested head.
+            node_id=$(jq -er '.node_id | select(test("^[A-Za-z0-9_+=-]+$"))' <<< "$live")
+            node=$(gh api graphql -f query='
+              query($id: ID!) {
+                node(id: $id) {
+                  ... on PullRequest {
+                    headRefOid state isDraft isInMergeQueue isMergeQueueEnabled
+                    stack { id }
+                  }
+                }
+              }' -F id="$node_id")
+            if ! jq -e --arg sha "$SHA" '
+              .data.node | .headRefOid == $sha and .state == "OPEN" and
+              .isDraft == false and .isMergeQueueEnabled == true and
+              .isInMergeQueue == false and has("stack") and .stack == null
+            ' <<< "$node" >/dev/null; then
+              note "PR #$pr: state changed, already queued or stacked; no native queue request was sent."
+              exit 0
+            fi
+            read_pr
+            reason=$(blocker)
+            if [[ -n "$reason" ]]; then
+              note "PR #$pr: $reason"
+              exit 0
+            fi
+            path="repos/$GH_REPO/pulls/$pr/merge-async"
+            api_version='X-GitHub-Api-Version: 2026-03-10'
+            if ! result=$(gh api --method PUT "$path" -H "$api_version" \
+                -f sha="$SHA" -f merge_action=merge_queue -F bypass_rules=false); then
+              echo "::error::Native queue intake failed for PR #$pr; no direct merge or bypass was attempted."
+              exit 1
+            fi
+            # One write per successful PR run. Poll the existing request, never repeat
+            # mutations or dispatch CI on an enqueue: merge_group must trigger itself.
+            for delay in 0 1 2 3 5 8 13; do
+              if [[ "$delay" != 0 ]]; then
+                sleep "$delay"
+                result=$(gh api --method GET "$path/$uuid" -H "$api_version")
+              fi
+              status=$(jq -er '.status' <<< "$result")
+              case "$status" in
+                enqueued)
+                  note "PR #$pr exact head $SHA accepted into the native queue; not merged. Verify GitHub starts merge_group CI (required check: check)."
+                  exit 0 ;;
+                merged)
+                  note "PR #$pr was already merged when the async queue request returned; no direct merge or CI dispatch was requested."
+                  exit 0 ;;
+                pending)
+                  if ! uuid=$(jq -er --arg sha "$SHA" '
+                    .details | select(.merge_action == "merge_queue" and
+                      .expected_head_sha == $sha and .bypass_rules == false) |
+                    .uuid | select(test("^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"))
+                  ' <<< "$result"); then
+                    echo "::error::Pending request for PR #$pr does not match the intended native queue request."
+                    exit 1
+                  fi ;;
+                *)
+                  echo "::error::Native queue request for PR #$pr did not enqueue; no direct merge or bypass was attempted."
+                  exit 1 ;;
+              esac
+            done
+            note "PR #$pr queue request $uuid is still pending; check its async result and the merge_group run before treating this canary as successful."
             exit 0
           fi
 

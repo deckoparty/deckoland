@@ -15,7 +15,14 @@ async function openSavedIsland(page: Page, extra: Record<string, unknown> = {}) 
       localStorage.setItem('deckoland-worlds', JSON.stringify({ [seed]: { id: seed, title, mode: 'solo' } }));
       localStorage.setItem(
         `deckoland-solo-${seed}`,
-        JSON.stringify({ name: '겨울 덱코', map: { version: 3, seed }, weather: 'clear', time: 'day', ...extra }),
+        JSON.stringify({
+          name: '겨울 덱코',
+          map: { version: 3, seed },
+          weather: 'clear',
+          time: 'day',
+          season: 'winter',
+          ...extra,
+        }),
       );
     },
     { seed, title, extra },
@@ -39,7 +46,7 @@ async function snowPixels(page: Page) {
   return page.locator('#weather').evaluate((canvas: HTMLCanvasElement) => {
     const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
     let particles = 0;
-    for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! >= 65) particles++;
+    for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! >= 110) particles++;
     return particles;
   });
 }
@@ -48,7 +55,7 @@ test('winter ground, world-space snowfall and walking marks are independent of w
   page,
 }, info) => {
   await openSavedIsland(page);
-  await expect(page.locator('#seasonLabel')).toHaveText('겨울');
+  await expect(page.locator('#seasonLabel')).toHaveText(/^겨울(?: \d+일| 미리보기)$/);
   await expect(page.locator('#weatherLabel')).toHaveText('맑음');
   const field = async () =>
     page.evaluate(() => {
