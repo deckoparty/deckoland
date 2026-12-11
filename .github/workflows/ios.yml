@@ -74,7 +74,7 @@ jobs:
           echo '::error::The matching CI run did not confirm deployment and native dispatch.'
           exit 1
   simulator:
-    if: '!inputs.deployed_sha || inputs.deployed_sha == github.sha'
+    if: "!inputs.deployed_sha || inputs.deployed_sha == github.sha"
     uses: ./.github/workflows/ios-simulator.yml
     with:
       source_ref: ${{ github.sha }}
