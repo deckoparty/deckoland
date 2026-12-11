@@ -2856,20 +2856,17 @@ html.dark {
   --shadow: 0 4px 0 #14182480, 0 8px 18px #0006;
   --selection-leaf: #3a4a46;
 }
-html.dark #field {
-  filter: brightness(0.62) saturate(0.9);
-}
-/* A dusk-blue wash over the world, under the HUD, so the Deckos keep their own colours. */
-html.dark #weather {
-  background: #4f63a8;
-  mix-blend-mode: multiply;
-}
 html.dark .title-meadow {
-  filter: brightness(0.45) saturate(1.5) hue-rotate(12deg);
+  filter: brightness(0.34) sepia(1) hue-rotate(178deg) saturate(2.6);
 }
 html.dark .title-house {
-  filter: brightness(0.88) saturate(1.05);
+  filter: brightness(0.95) drop-shadow(0 0 28px #ffc46a66);
 }
 html.dark .title-screen {
-  background: #1b2740;
+  background:
+    #0f1a33 radial-gradient(circle at 20% 8%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 70% 14%, #fff 0 1.2px, #0000 2.4px),
+    radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
 }
