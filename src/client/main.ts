@@ -7,11 +7,13 @@ import { APP_MODE, DESKTOP } from './desktop';
 import { PropsPainter } from './render/props';
 import { type Client, VillageScene } from './render/scene';
 import { Atmosphere } from './render/weather';
+import { applySavedTheme, mountAppSettings } from './ui/app-settings';
 import { canvasEl, el } from './ui/dom';
 import { createHud } from './ui/hud';
 
 document.documentElement.classList.toggle('app', APP_MODE);
 document.documentElement.classList.toggle('desktop', DESKTOP);
+if (APP_MODE) applySavedTheme();
 
 const game = new Game();
 const painter = new PropsPainter();
@@ -29,6 +31,7 @@ const hud = createHud(
     if (APP_MODE && !game.indoors) game.act('home');
   },
 );
+if (APP_MODE) mountAppSettings(game);
 const client: Client = {
   game,
   painter,
