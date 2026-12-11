@@ -291,14 +291,18 @@ export class Game {
     this.resourceSwing = undefined;
   }
 
-  openSolo(id: string, title: string, identity?: Identity): boolean {
+  openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     const { ground, plots, pocket, messages, map, ...other } = loadObject(soloKey(id));
     const loaded = groundSchema.safeParse(ground);
     const savedPocket = pocketSchema.safeParse(pocket);
     const previous = mapRecipeSchema.safeParse(map).data;
     const isExisting = !identity && (previous !== undefined || Object.keys(other).length > 0 || !!ground || !!plots);
     const upgrade = isExisting && !hasIslandFinish(previous) && __UPGRADE_SAVED_ISLANDS__;
-    const recipe = identity ? newMapRecipe(CURRENT_ISLAND_VERSION) : upgrade ? upgradeMap(previous) : previous;
+    const recipe = identity
+      ? (island ?? newMapRecipe(CURRENT_ISLAND_VERSION))
+      : upgrade
+        ? upgradeMap(previous)
+        : previous;
     const inventory = savedPocket.success ? savedPocket.data : starterPocket(hasIslandFinish(recipe) && !upgrade);
     this.state = {
       ...defaultProfile(),

@@ -31,6 +31,7 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     }
     const first = await a.newPage();
     await first.goto('/');
+    await first.getByRole('button', { name: '월드 목록', exact: true }).tap();
     await expect(first.locator('#account-sign-out')).toBeVisible();
     for (const title of ['솔바람 마을', '별빛 마을']) {
       await first.locator('#arrival-new').tap();
@@ -44,8 +45,10 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     await first.screenshot({ path: info.outputPath('account-worlds-phone.png'), animations: 'disabled' });
     const second = await b.newPage();
     await second.goto('/');
+    await second.getByRole('button', { name: '월드 목록', exact: true }).click();
     await expect(second.locator('#worlds-account .world-row')).toHaveCount(2);
-    await second.locator('#worlds-account').getByText('솔바람 마을').click();
+    await second.reload();
+    await second.getByRole('button', { name: '시작하기', exact: true }).click();
     await expect(second.locator('#arrival')).toBeHidden();
     await menu(second, '내 덱코');
     await expect(second.locator('#profileName')).toHaveValue('별이');
