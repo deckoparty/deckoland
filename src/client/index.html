@@ -98,6 +98,15 @@
           <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
+        <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
+          <strong id="outdoorCurrent"></strong>
+          <p id="outdoorHint" role="status"></p>
+          <div>
+            <button id="outdoorCancel" type="button" aria-keyshortcuts="Escape">그만하기</button>
+            <button id="outdoorRotate" type="button" aria-keyshortcuts="R">돌리기</button>
+            <button id="outdoorConfirm" type="button" aria-keyshortcuts="E" class="green">놓기</button>
+          </div>
+        </section>
         <div class="world-actions">
           <button class="world-chip" id="wave" hidden>인사</button>
           <button id="go" class="world-chip primary-action" hidden><span id="actionLabel"></span><kbd id="actionKey" aria-hidden="true">E</kbd></button>
@@ -338,6 +347,8 @@
             <div class="shop-sign" aria-hidden="true"><span>덱코 상점</span></div>
             <h2>상점</h2>
             <p class="shop-wallet">가진 코인 <b id="shopCoins">0</b></p>
+            <label class="outdoor-shop-label" for="outdoorShop">매대</label>
+            <select id="outdoorShop"></select>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
             <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
           </div>
@@ -368,6 +379,11 @@
                 <div hidden><dt>돌</dt><dd id="bagStone">0</dd></div>
               </dl>
             </div>
+            <section id="outdoorBag" class="outdoor-bag" aria-labelledby="outdoorBagTitle" hidden>
+              <h3 id="outdoorBagTitle">실외 배치물</h3>
+              <ul id="outdoorStock" aria-label="놓을 수 있는 실외 배치물"></ul>
+              <button id="outdoorLift" type="button">놓아 둔 물건 거두기</button>
+            </section>
             <details id="fishingJournal" class="fishing-journal" hidden>
               <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
               <ul id="fishingCatches" aria-label="잡은 물고기"></ul>

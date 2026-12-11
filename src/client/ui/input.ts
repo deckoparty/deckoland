@@ -79,7 +79,10 @@ export class Input {
         if (composing) return;
         if (game.hut && !game.modal) return void this.actions.leaveHut();
         if (game.modal) this.actions.closePanel();
-        else if (game.friendChat) {
+        else if (game.outdoorMode) {
+          e.preventDefault();
+          game.cancelOutdoor();
+        } else if (game.friendChat) {
           e.preventDefault();
           this.actions.toggleChat();
         } else if (game.tool !== 'hand' && !e.repeat) game.equip('hand');
@@ -126,11 +129,15 @@ export class Input {
       ) {
         e.preventDefault();
         game.jump();
+      } else if (k === 'r' && game.outdoorMode && !e.repeat) {
+        e.preventDefault();
+        game.rotateOutdoor();
       } else if (k === 'e' && !e.repeat) {
         e.preventDefault();
         this.actions.act();
       } else if (!e.repeat && !game.indoors && /^[1-7]$/.test(k)) {
         e.preventDefault();
+        game.cancelOutdoor();
         if (game.gearMode) this.actions.useSlot(Number(k) - 1);
         else this.actions.equip(TOOLS[Number(k) - 1]!);
       } else if (!e.repeat && !game.indoors && k === 'q') {

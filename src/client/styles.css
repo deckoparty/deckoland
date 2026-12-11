@@ -3536,3 +3536,68 @@ body[data-hut] #stage #note {
     display: none;
   }
 }
+
+.outdoor-shop-label {
+  margin-inline-end: 0.55rem;
+  color: #625940;
+}
+#outdoorShop {
+  min-height: 44px;
+  max-width: 100%;
+  color: #4e5038;
+  background: #f9f0dc;
+  border: 1px solid #d1c19b;
+  border-radius: 0.65rem;
+  padding-inline: 0.65rem;
+}
+.outdoor-bag {
+  margin-block: 1rem;
+}
+.outdoor-bag h3 {
+  margin: 0 0 0.5rem;
+}
+#outdoorStock {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.outdoor-bag button,
+.outdoor-controls button {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid #d1c19b;
+  background: #f9f0dc;
+  color: #4e5038;
+  border-radius: 0.65rem;
+  font: inherit;
+}
+.outdoor-controls {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px);
+  width: min(274px, calc(100vw - 30px));
+  box-sizing: border-box;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  background: #f9f0dc;
+  color: #4e5038;
+  pointer-events: auto;
+}
+.outdoor-controls p {
+  margin: 0.25rem 0 0.5rem;
+  min-height: 1.25em;
+}
+.outdoor-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.outdoor-controls .green {
+  background: #e4eacb;
+  border-color: #b4c18d;
+}
+.outdoor-controls button:disabled {
+  opacity: 0.55;
+}
