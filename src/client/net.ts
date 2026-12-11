@@ -213,6 +213,7 @@ export function connect(
       const oldLayout = game.layout;
       game.state = { ...game.freshState(), name, map: recipe.data };
       game.owner = m.id as string;
+      if (!resuming || game.activeRoom !== room) game.latestCatch = undefined;
       game.activeRoom = room;
       game.useMap(recipe.data);
       game.world(m.world as never);
@@ -319,7 +320,6 @@ export function connect(
         game.notice('연결이 돌아오면 내 월드에서 다시 들어와 주세요.');
       }
     } else {
-      game.latestCatch = undefined;
       game.netStatus = 'solo';
       el('netState').textContent = '혼자 월드';
       game.notice(failure || '마을에 들어가지 못했어요.');
@@ -355,6 +355,7 @@ export function leaveWorld(game: Game): void {
   game.queued = 0;
   game.actionPending.clear();
   game.activeRoom = '';
+  game.latestCatch = undefined;
   game.roomName = '';
   game.profileName = '';
   game.friendChat = false;
