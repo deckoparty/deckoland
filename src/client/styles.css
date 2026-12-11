@@ -3533,7 +3533,7 @@ body[data-hut] #stage #note {
   }
 }
 
-.farm-aim {
+.held-farm {
   max-width: min(290px, 80vw);
   margin: 0 auto 4px;
   background: #f2e8ce;
@@ -3543,41 +3543,29 @@ body[data-hut] #stage #note {
   font-size: 0.84rem;
   text-align: center;
 }
-.farm-aim button {
-  min-width: 44px;
+
+.held-farm {
   min-height: 44px;
-  margin-inline-start: 4px;
   border: 0;
-  border-radius: 7px;
-  color: #4b543d;
-  background: #f7f1db;
   pointer-events: auto;
-}
-.farm-pocket {
-  margin-block: 1rem;
-}
-.farm-pocket h3 {
-  margin: 0 0 0.45rem;
-}
-.farm-tools,
-#freshProduce {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-.farm-tools button {
-  min-height: 44px;
-  border: 1px solid #c7bc94;
-  border-radius: 10px;
-  background: #f6ead3;
-  color: #4b543d;
-  padding: 0.45rem 0.65rem;
   font: inherit;
 }
-.farm-tools button:disabled {
-  opacity: 0.65;
+.pocket-pages {
+  margin: 0.55rem auto 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
 }
-#freshProduce {
-  list-style: none;
-  padding: 0;
+.pocket-pages button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.7rem;
+  border: 1px solid #c7bc94;
+  background: #f6ead3;
+  color: #4b543d;
+  font: inherit;
+}
+.pocket-pages button:disabled {
+  opacity: 0.45;
 }
