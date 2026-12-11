@@ -2857,7 +2857,7 @@ html.dark {
   --selection-leaf: #3a4a46;
 }
 html.dark .title-meadow {
-  filter: brightness(0.34) sepia(1) hue-rotate(178deg) saturate(2.6);
+  filter: brightness(0.1) sepia(1) hue-rotate(178deg) saturate(2.2);
 }
 html.dark .title-house {
   filter: brightness(0.95) drop-shadow(0 0 28px #ffc46a66);
@@ -2869,4 +2869,8 @@ html.dark .title-screen {
     radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
+}
+/* The weather layer carries the overcast haze; at night it must not lift the sky back to grey. */
+html.dark #weather {
+  filter: brightness(0.4);
 }

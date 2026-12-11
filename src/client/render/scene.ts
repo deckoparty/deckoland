@@ -163,7 +163,7 @@ export class VillageScene extends Phaser.Scene {
     });
     if (APP_MODE)
       this.nightWash = this.add
-        .rectangle(-6000, -6000, 12000, 12000, 0x0a1a58, 0.72)
+        .rectangle(-6000, -6000, 12000, 12000, 0x010208, 0.96)
         .setOrigin(0)
         .setScrollFactor(0)
         .setDepth(FOCUS_DEPTH - 0.5)
