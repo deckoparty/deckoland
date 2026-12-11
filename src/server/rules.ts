@@ -1,5 +1,6 @@
 // Authoritative village rules. Pure functions over the space and profile
 // objects loaded from the Durable Object's SQLite storage.
+
 import { AVATAR_COLOR_PATTERN, avatarColor } from '../shared/avatar';
 import {
   ACCESSORIES,
@@ -20,6 +21,7 @@ import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
 import { award, beginWalk, eat, endWalk, type Growth, isFood, newGrowth, viewGrowth } from '../shared/growth';
+import type { HomeStyle } from '../shared/house-style';
 import { settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
 import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
@@ -52,6 +54,7 @@ export interface Profile extends Growth {
   color: string;
   accessory: string;
   roof: string;
+  homeStyle?: HomeStyle;
   decor: string;
   coins: number;
   bought: boolean;
@@ -219,6 +222,7 @@ export function worldState(space: Space, now: number): WorldState {
     slot: p.slot,
     name: p.name,
     roof: p.roof,
+    ...(p.homeStyle && { homeStyle: p.homeStyle }),
     decor: p.decor,
     potted: p.potted,
     busy: isBusy(p, now),

@@ -1,10 +1,12 @@
 // Wire format for the `/village` WebSocket. The server validates every inbound
 // message with these schemas; the client imports the inferred types.
+
 import { z } from 'zod';
 import { AVATAR_COLOR_PATTERN } from './avatar';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
 import type { Catches, Fishing } from './fishing';
 import type { GroundState } from './gardening';
+import { HOME_STYLES, type HomeStyle } from './house-style';
 import { type MailResponse, mailOpen, mailSend } from './mail';
 import type { MapRecipe } from './map-recipe';
 import type { Pocket } from './pocket';
@@ -32,6 +34,7 @@ export const joinSchema = z.object({
   session: z.string().optional(),
   kind: z.enum(PLAYABLE_DECKOS).optional(),
   color: z.string().regex(AVATAR_COLOR_PATTERN).optional(),
+  homeStyle: z.enum(HOME_STYLES).optional(),
   create: z.boolean().optional(),
   title: z.string().optional(),
   resume: z.boolean().optional(),
@@ -114,6 +117,7 @@ export interface SelfState {
 }
 
 export interface HomeView {
+  homeStyle?: HomeStyle;
   slot: number;
   name: string;
   roof: string;

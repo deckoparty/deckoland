@@ -668,6 +668,60 @@ html.dark #arrival.setup[open] {
   width: 36px;
   height: 26px;
 }
+#starter-house-field {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+#starter-house-field legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 0.88rem;
+  font-weight: 760;
+}
+.starter-house-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.starter-house-options label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 3px 2px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 9px;
+  text-align: center;
+  font-size: 0.76rem;
+  line-height: 1.13;
+}
+.starter-house-options canvas {
+  display: block;
+  width: min(100%, 58px);
+  height: auto;
+}
+.starter-house-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.starter-house-options label:has(input:checked) {
+  border-color: var(--forest);
+  background: var(--selection-leaf);
+}
+.starter-house-options label:has(input:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
 #terrain-field {
   min-width: 0;
   border: 0;

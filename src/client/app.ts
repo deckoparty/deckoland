@@ -1,4 +1,5 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
+import { DEFAULT_HOME_STYLE, type HomeStyle, readHomeStyle } from '../shared/house-style';
 import { gatherKind, type Resource } from '../shared/resources';
 import type { ToolGesture } from './render/held-tool-art';
 
@@ -151,6 +152,7 @@ export interface Profile extends Identity, Growth {
   messages: SoloMessage[];
   accessory: string;
   roof: string;
+  homeStyle?: HomeStyle;
   decor: string;
   weather: 'auto' | 'clear' | 'rain' | 'snow';
   season: SeasonSetting;
@@ -360,7 +362,12 @@ export class Game {
     this.hopVisual = undefined;
   }
 
-  openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
+  openSolo(
+    id: string,
+    title: string,
+    identity?: Identity & { accessory?: string; homeStyle?: HomeStyle },
+    island?: MapRecipe,
+  ): boolean {
     this.riding = false;
     this.hut = null;
     this.climb = null;
@@ -385,6 +392,7 @@ export class Game {
       ...other,
       ...this.view,
       ...identity,
+      homeStyle: identity ? (readHomeStyle(identity.homeStyle) ?? DEFAULT_HOME_STYLE) : readHomeStyle(other.homeStyle),
       map: recipe,
       season: this.view.season ?? (validSeason(other.season) ? other.season : 'auto'),
       ...loadGrowth(other),
@@ -415,6 +423,11 @@ export class Game {
     this.state.paid = 0;
     const saved = this.save();
     return this.library.remember({ mode: 'solo', id, title }) && saved;
+  }
+
+  homeStyleAt(slot: number): HomeStyle | undefined {
+    if (this.netStatus === 'solo') return slot === this.slot ? this.state.homeStyle : undefined;
+    return this.worldState?.homes.find((home) => home.slot === slot)?.homeStyle;
   }
 
   homePlace(slot: number): Point {

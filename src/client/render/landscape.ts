@@ -709,6 +709,10 @@ export class Landscape {
     return this.houses.flatMap((image, slot) => (image.visible ? [slot] : []));
   }
 
+  visibleHomeTextures(): (string | null)[] {
+    return this.houses.map((image) => (image.visible ? image.texture.key : null));
+  }
+
   setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
     const image = this.houses[slot];
     if (!image) return;
@@ -725,7 +729,8 @@ export class Landscape {
 
   private houseTexturesFor(slot: number, selection?: string, choice?: HouseShape): HomeTextures {
     const explicitShape = choice && HOUSE_SHAPES.includes(choice) ? choice : undefined;
-    const shape = explicitShape ?? houseShape(slot);
+    // Historical profiles without a recorded choice keep the facade assigned to their lot.
+    const shape = houseShape(explicitShape, slot);
     const roof = houseRoof(slot, selection, explicitShape);
     this.homeTextures[shape] ??= {};
     const variants = this.homeTextures[shape];

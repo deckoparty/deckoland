@@ -282,7 +282,7 @@ export class Input {
           else active.click();
         } else if (
           active instanceof HTMLInputElement &&
-          active.name === 'arrival-terrain' &&
+          (active.name === 'arrival-terrain' || active.name === 'starter-house-style') &&
           (pressed(14) || pressed(15))
         ) {
           const choices = controls.filter((el) => el instanceof HTMLInputElement && el.name === active.name);

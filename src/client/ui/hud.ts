@@ -579,7 +579,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const draft = game.draft;
     if (!draft) return;
     painter.portrait(canvasEl('portrait'), draft.kind, draft.accessory, draft.color);
-    painter.housePreview(canvasEl('housePreview'), game.slot, draft.roof, draft.decor);
+    painter.housePreview(canvasEl('housePreview'), game.slot, draft.roof, draft.decor, game.homeStyleAt(game.slot));
   }
 
   let catchSignature = '';

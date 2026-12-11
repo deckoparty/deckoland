@@ -1,10 +1,12 @@
 // SQLite-backed persistence for one village Durable Object.
 // The whole village (plots, profiles, chat history) is one JSON row; migrations
 // are versioned so later schema changes can split account data from village data.
+
 import { z } from 'zod';
 import { catchesSchema, fishingSchema } from '../shared/fishing';
 import { expandLegacyBeds, groundSchema } from '../shared/gardening';
 import { MAX_LEVEL, MAX_STAT, xpAt } from '../shared/growth';
+import { readHomeStyle } from '../shared/house-style';
 import { LEGACY_CAREER_MAX } from '../shared/income';
 import { mapRecipeSchema } from '../shared/map-recipe';
 import { pocketSchema, starterPocket } from '../shared/pocket';
@@ -69,6 +71,7 @@ const profileSchema = z.object({
   color: z.string().default(''),
   accessory: z.string(),
   roof: z.string(),
+  homeStyle: z.unknown().optional().transform(readHomeStyle),
   decor: z.string(),
   coins: z.number(),
   bought: z.boolean(),
