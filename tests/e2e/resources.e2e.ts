@@ -12,6 +12,7 @@ async function tapWorld(page: Page, x: number, y: number) {
 }
 
 test('buy, equip and gather two materials without removing old trees @smoke', async ({ page }, info) => {
+  test.setTimeout(115_000);
   const map = { version: 2, seed: '12345678'.repeat(4) } as const;
   const id = '0123456789abcdef0123456789abcdef';
   await page.goto('/?test&intro');
@@ -38,7 +39,8 @@ test('buy, equip and gather two materials without removing old trees @smoke', as
         return route === 0 && Math.hypot(p.x - q.x, p.y - q.y) < 33;
       },
       name,
-      { timeout: 20_000 },
+      // This route walks across the island at gameplay speed, including on slow CI renderers.
+      { timeout: 40_000 },
     );
   };
   await move('plaza');
