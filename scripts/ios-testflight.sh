@@ -27,11 +27,24 @@ auth=(
   -authenticationKeyID "$ASC_KEY_ID"
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 )
+# Manual and automatic jobs use a common serialized queue, not independent
+# GitHub workflow run counters. Each UTC ten-second bucket after 2026-01-01
+# maps to a unique numeric CFBundleVersion (4/2/2 digits), above legacy builds.
+now=$(date -u +%s)
+epoch=1767225600
+bucket=$(( (now - epoch) / 10 ))
+major=$((1000 + bucket / 10000))
+if (( now < epoch || major > 9999 )); then
+  echo '::error::UTC clock is outside the TestFlight build number range.' >&2
+  exit 1
+fi
+build_number="$major.$((bucket / 100 % 100)).$((bucket % 100))"
+echo "::notice::Archiving internal TestFlight build $build_number."
 archive="$work/Deckoland.xcarchive"
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   "${auth[@]}" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-  CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}" archive
+  CURRENT_PROJECT_VERSION="$build_number" archive
 
 cat > "$work/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,3 +60,6 @@ cat > "$work/ExportOptions.plist" <<PLIST
 PLIST
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$work/ExportOptions.plist" \
   -exportPath "$work/export" "${auth[@]}"
+
+printf 'Internal TestFlight build `%s` uploaded from `%s`. Apple processing may still be pending.\n' \
+  "$build_number" "${GITHUB_SHA:-local}" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
