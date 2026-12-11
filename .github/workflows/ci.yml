@@ -21,19 +21,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  static-and-integration:
+    name: Type, unit, integration and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      sha: ${{ steps.revision.outputs.sha }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
-          # Queued production runs check the current main; PRs check GitHub's test merge.
-          ref: ${{ github.ref == 'refs/heads/main' && 'refs/heads/main' || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -44,11 +40,51 @@ jobs:
       - run: bun run check
       - run: bun test
       - run: bun run build
+
+  browser:
+    name: Browser (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
+      # Separate runners keep the local Wrangler/WebSocket state isolated.
       - if: ${{ !inputs.full_browser }}
-        run: bun run test:e2e:smoke
+        run: bun run test:e2e:smoke --shard=${{ matrix.shard }}/2
       - if: ${{ inputs.full_browser }}
-        run: bun run test:e2e
+        run: bun run test:e2e --shard=${{ matrix.shard }}/2
+
+  check:
+    # Keep the existing required check name. A failed, skipped or canceled shard must not
+    # turn into a skipped (and therefore passing for branch protection) required check.
+    needs: [static-and-integration, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all test jobs to pass
+        env:
+          CORE_RESULT: ${{ needs.static-and-integration.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          if [[ "$CORE_RESULT" != success || "$BROWSER_RESULT" != success ]]; then
+            echo "::error::Required jobs did not pass (core: $CORE_RESULT, browser: $BROWSER_RESULT)."
+            exit 1
+          fi
 
   deploy:
     needs: check
@@ -61,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.check.outputs.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -76,6 +112,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
+          # GitHub queues main runs. Never publish a superseded revision; let the latest run
+          # publish its own tested SHA. A failed lookup fails closed rather than deploying.
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::notice::A newer main commit exists; it will deploy after its own CI."
+            exit 0
+          fi
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo '::error::Configure the production Cloudflare credentials for this repository before deploying.'
             exit 1
