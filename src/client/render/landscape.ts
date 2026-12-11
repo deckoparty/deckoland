@@ -10,7 +10,17 @@ import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
 import { paintGridIsland } from './a-grid-art';
-import { paintAHouse, paintAHouseShadow, paintARoofSnow, paintAShop } from './a-house';
+import {
+  HOUSE_SHAPES,
+  type HouseShape,
+  houseRoof,
+  houseShape,
+  paintAHouse,
+  paintAHouseShadow,
+  paintARoofSnow,
+  paintAShop,
+  ROOFS,
+} from './a-house';
 import { paintAPalm } from './a-palm';
 import { paintAShrub, paintASurface } from './a-surfaces';
 import { paintATree } from './a-trees';
@@ -23,16 +33,11 @@ const GROUND = -9999;
 const DENSITY = 2;
 export const MEADOW_TEXTURE = 'meadow-tile';
 
-const ROOFS = {
-  original: ['#65746b', '#4d5d58'],
-  coral: ['#a77761', '#816054'],
-  mint: ['#748a71', '#58705e'],
-  blue: ['#637989', '#4d5e6c'],
-  plum: ['#877486', '#6d5d70'],
-} as const;
+const HOME_TEXTURE_BOX = houseBox(villageMap.homes[0]!.door);
+const HOME_DOOR_MIX = (villageMap.homes[0]!.door.x - HOME_TEXTURE_BOX.x) / HOME_TEXTURE_BOX.w;
+
+type HomeTextures = { facade: string; snow: string };
 type Roof = keyof typeof ROOFS;
-const roofing = (slot: number) => (['original', 'mint', 'coral', 'blue', 'blue'] as const)[slot] ?? 'original';
-const roofKey = (roof: Roof) => `home-${roof}`;
 
 function turfNoise(x: number, y: number, div: number, seed: number): number {
   const u = (x * div) / TILE;
@@ -214,138 +219,6 @@ function railing(g: CanvasRenderingContext2D, w: number) {
   }
 }
 
-/** Low cedar roofs, plaster walls and rectangular doors. No grass baked around their feet. */
-function building(g: CanvasRenderingContext2D, w: number, h: number, doorMix: number, roof: Roof, shop: boolean) {
-  g.save();
-  g.scale(w / 190, h / 150);
-  const [tile, shade] = ROOFS[roof];
-  const door = Math.max(76, Math.min(140, 190 * doorMix));
-  softContact(g, 93, 137, 94, 13, '44');
-  poly(g, '#b4ada0', [
-    [18, 78],
-    [48, 55],
-    [64, 80],
-    [64, 135],
-    [18, 119],
-  ]);
-  const plaster = g.createLinearGradient(0, 78, 0, 140);
-  plaster.addColorStop(0, '#eee7d9');
-  plaster.addColorStop(1, '#d6ccb8');
-  poly(g, plaster, [
-    [64, 76],
-    [169, 69],
-    [169, 127],
-    [64, 135],
-  ]);
-  poly(g, '#978973', [
-    [18, 115],
-    [64, 131],
-    [169, 123],
-    [169, 129],
-    [64, 137],
-    [18, 121],
-  ]);
-  // Ridge, near plane, and eaves share vertices so the two roof surfaces read as one object.
-  poly(g, '#758374', [
-    [11, 72],
-    [46, 28],
-    [79, 74],
-    [70, 82],
-  ]);
-  const pitch = g.createLinearGradient(0, 31, 0, 75);
-  pitch.addColorStop(0, tile);
-  pitch.addColorStop(1, shade);
-  poly(g, pitch, [
-    [46, 28],
-    [148, 22],
-    [181, 65],
-    [79, 74],
-  ]);
-  poly(g, shade, [
-    [11, 72],
-    [70, 79],
-    [79, 74],
-    [181, 65],
-    [178, 73],
-    [80, 83],
-    [70, 87],
-    [11, 78],
-  ]);
-  g.save();
-  g.beginPath();
-  g.moveTo(46, 28);
-  g.lineTo(148, 22);
-  g.lineTo(181, 65);
-  g.lineTo(79, 74);
-  g.closePath();
-  g.clip();
-  for (const y of [37, 47, 57, 67]) {
-    g.strokeStyle = '#16262130';
-    g.lineWidth = 1.15;
-    g.beginPath();
-    g.moveTo(43, y);
-    g.lineTo(180, y - 10);
-    g.stroke();
-  }
-  g.restore();
-  // The side wall faces the shadow; windows and a door carry the scale of the building.
-  poly(g, '#586761', [
-    [28, 97],
-    [47, 103],
-    [47, 117],
-    [28, 111],
-  ]);
-  const win = door < 106 ? 132 : 72;
-  g.fillStyle = '#8c7e68';
-  g.fillRect(win - 2, 96, 30, 24);
-  g.fillStyle = '#708a8a';
-  g.fillRect(win, 98, 26, 20);
-  g.fillStyle = '#a5bab5';
-  g.fillRect(win + 2, 99, 22, 4);
-  g.fillStyle = '#d3c7ad';
-  g.fillRect(win + 12, 98, 2, 21);
-  g.fillStyle = '#a18a70';
-  g.fillRect(door - 17, 94, 34, 39);
-  g.fillStyle = shop ? '#656e62' : '#8e765e';
-  g.fillRect(door - 14, 96, 28, 37);
-  if (shop) {
-    g.fillStyle = '#d0c5ae';
-    g.fillRect(door - 12, 100, 24, 14);
-    g.fillStyle = '#6a7770';
-    g.fillRect(door - 10, 102, 20, 10);
-    // 2026-12-10: a striped awning and a readable signboard so the shop reads as a shop from afar.
-    const awning = { x: door - 40, y: 80, w: 80, h: 13 };
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = i % 2 ? '#fff6e2' : '#43ad7f';
-      g.fillRect(awning.x + i * 10, awning.y, 10, awning.h);
-      g.beginPath();
-      g.arc(awning.x + i * 10 + 5, awning.y + awning.h, 5, 0, Math.PI);
-      g.fill();
-    }
-    g.fillStyle = '#00000018';
-    g.fillRect(awning.x, awning.y + awning.h + 4, awning.w, 3);
-    g.fillStyle = '#fff6e2';
-    g.beginPath();
-    g.roundRect(door - 24, 60, 48, 17, 6);
-    g.fill();
-    g.strokeStyle = '#8a5f3c';
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = '#5b4330';
-    g.font = '800 11px system-ui';
-    g.textAlign = 'center';
-    g.fillText('상점', door, 73);
-  }
-  ell(g, door + 7, 118, 1.5, 1.5, '#dfc18b');
-  poly(g, '#c6bcaa', [
-    [door - 20, 132],
-    [door + 20, 132],
-    [door + 25, 141],
-    [door - 25, 141],
-  ]);
-  g.restore();
-}
-
 function foliage(g: CanvasRenderingContext2D, w: number, h: number, tree: boolean, seed: number) {
   const cx = w / 2;
   const foot = h * 0.84;
@@ -479,12 +352,13 @@ export class Landscape {
   private winterFloor?: HTMLCanvasElement;
   private readonly coast: Rect;
   private readonly houseCaps: Phaser.GameObjects.Image[] = [];
-  private readonly shopCap?: Phaser.GameObjects.Image;
+  private readonly shopCap: Phaser.GameObjects.Image;
   private readonly shopBox: Rect;
   private readonly surf: Surf;
   private readonly current: AWaterMotion | null;
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly houseShadows: Phaser.GameObjects.Image[] = [];
+  private readonly homeTextures: Partial<Record<HouseShape, Partial<Record<Roof, HomeTextures>>>> = {};
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
   private readonly images: Phaser.GameObjects.Image[] = [];
@@ -683,71 +557,49 @@ export class Landscape {
     }
 
     const footprint = villageMap.blocks[3]!;
-    // In A, align the shared facade's 25–166 span and foundation to the
-    // existing blocked lot, independently of the roof overhang and threshold.
+    // Align the plaster and right return to the existing blocked lot, not the roof overhang.
     const shopWidth = (footprint.w * 190) / (166 - 25);
-    const shop = grid
-      ? {
-          x: footprint.x - (shopWidth * 25) / 190,
-          y: footprint.y + footprint.h - (162 * 135) / 150,
-          w: shopWidth,
-          h: 162,
-        }
-      : { x: footprint.x - 14, y: footprint.y - 57, w: footprint.w + 28, h: 162 };
+    const shop = {
+      x: footprint.x - (shopWidth * 25) / 190,
+      y: footprint.y + footprint.h - (162 * 135) / 150,
+      w: shopWidth,
+      h: 162,
+    };
     this.shopBox = shop;
     const shopDoor = (villageMap.places.shop!.x - shop.x) / shop.w;
-    if (grid) this.add('village-shop-shadow', shop, -9987, paintAHouseShadow);
+    this.add('village-shop-shadow', shop, GROUND + 12, paintAHouseShadow);
     this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
-      grid ? paintAShop(g, w, h, ROOFS.blue, shopDoor) : building(g, w, h, shopDoor, 'blue', true),
+      paintAShop(g, w, h, ROOFS.blue, shopDoor),
     );
-    if (grid) {
-      this.shopCap = this.add('snow-shop-roof', shop, footprint.y + footprint.h + 1.01, paintARoofSnow);
-      this.shopCap.setVisible(this.winter);
-    }
-    const exteriorBox = (position: Point): Rect => {
-      const box = houseBox(position);
-      if (!grid) return box;
-      const h = Math.round(box.h * 1.09);
-      return { ...box, y: box.y + box.h - h, h };
-    };
-    const homeBox = exteriorBox(villageMap.homes[0]!.door);
-    for (const roof of Object.keys(ROOFS) as Roof[]) {
-      this.texture(roofKey(roof), homeBox, (g, w, h) =>
-        grid ? paintAHouse(g, w, h, ROOFS[roof]) : building(g, w, h, 0.68, roof, false),
-      );
-    }
-    if (grid) {
-      this.texture('a-house-shadow', homeBox, paintAHouseShadow);
-      this.texture('snow-home-roof', homeBox, paintARoofSnow);
-    }
+    this.shopCap = this.add('snow-shop-roof', shop, footprint.y + footprint.h + 1.01, (g, w, h) =>
+      paintARoofSnow(g, w, h, 'shop'),
+    ).setVisible(this.winter);
+    this.texture('home-shadow', HOME_TEXTURE_BOX, paintAHouseShadow);
     for (const { slot, door } of villageMap.homes) {
       const box = houseBox(door);
+      const { facade, snow } = this.houseTexturesFor(slot);
       const image = scene.add
-        .image(box.x, box.y, roofKey(roofing(slot)))
+        .image(box.x, box.y, facade)
         .setOrigin(0)
         .setDepth(door.y - 9)
         .setDisplaySize(box.w, box.h)
         .setVisible(false);
-      if (grid) {
-        const cap = scene.add
-          .image(box.x, box.y, 'snow-home-roof')
-          .setOrigin(0)
-          .setDepth(door.y - 8.99)
-          .setDisplaySize(box.w, box.h)
-          .setVisible(false);
-        this.houseCaps[slot] = cap;
-        this.images.push(cap);
-        const shadow = scene.add
-          .image(box.x, box.y, 'a-house-shadow')
-          .setOrigin(0)
-          .setDepth(-9987)
-          .setDisplaySize(box.w, box.h)
-          .setVisible(false);
-        this.houseShadows[slot] = shadow;
-        this.images.push(shadow);
-      }
+      const cap = scene.add
+        .image(box.x, box.y, snow)
+        .setOrigin(0)
+        .setDepth(door.y - 8.99)
+        .setDisplaySize(box.w, box.h)
+        .setVisible(false);
+      const shadow = scene.add
+        .image(box.x, box.y, 'home-shadow')
+        .setOrigin(0)
+        .setDepth(GROUND + 12)
+        .setDisplaySize(box.w, box.h)
+        .setVisible(false);
+      this.houseCaps[slot] = cap;
+      this.houseShadows[slot] = shadow;
       this.houses[slot] = image;
-      this.images.push(image);
+      this.images.push(image, cap, shadow);
     }
   }
 
@@ -786,7 +638,7 @@ export class Landscape {
     this.drawFloor(g);
     texture.refresh();
     this.drawTurfShade(this.scene.textures.get('turf-tone') as Phaser.Textures.CanvasTexture);
-    this.shopCap?.setVisible(winter);
+    this.shopCap.setVisible(winter);
   }
 
   /** The painted building and its entrance, not the empty grass around its shadow. */
@@ -827,15 +679,38 @@ export class Landscape {
     return this.houses.flatMap((image, slot) => (image.visible ? [slot] : []));
   }
 
-  setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number): void {
-    const roof =
-      selection && selection !== 'original' && Object.hasOwn(ROOFS, selection) ? (selection as Roof) : roofing(slot);
+  setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
     const image = this.houses[slot];
-    const key = roofKey(roof);
-    if (image && image.texture.key !== key) image.setTexture(key);
-    image?.setVisible(visible).setAlpha(alpha);
-    this.houseShadows[slot]?.setVisible(visible).setAlpha(alpha);
-    this.houseCaps[slot]?.setVisible(visible && this.winter).setAlpha(alpha);
+    if (!image) return;
+    const cap = this.houseCaps[slot]!;
+    if (visible) {
+      const { facade, snow } = this.houseTexturesFor(slot, selection, shape);
+      if (image.texture.key !== facade) image.setTexture(facade);
+      if (cap.texture.key !== snow) cap.setTexture(snow);
+    }
+    image.setVisible(visible).setAlpha(alpha);
+    cap.setVisible(visible && this.winter).setAlpha(alpha);
+    this.houseShadows[slot]!.setVisible(visible).setAlpha(alpha);
+  }
+
+  private houseTexturesFor(slot: number, selection?: string, choice?: HouseShape): HomeTextures {
+    const explicitShape = choice && HOUSE_SHAPES.includes(choice) ? choice : undefined;
+    const shape = explicitShape ?? houseShape(slot);
+    const roof = houseRoof(slot, selection, explicitShape);
+    this.homeTextures[shape] ??= {};
+    const variants = this.homeTextures[shape];
+    const cached = variants[roof];
+    if (cached) return cached;
+
+    const facade = `home-${shape}-${roof}`;
+    const snow = `snow-home-${shape}`;
+    this.texture(facade, HOME_TEXTURE_BOX, (g, w, h) => paintAHouse(g, w, h, ROOFS[roof], shape, HOME_DOOR_MIX));
+    if (!this.scene.textures.exists(snow)) {
+      this.texture(snow, HOME_TEXTURE_BOX, (g, w, h) => paintARoofSnow(g, w, h, shape));
+    }
+    const textures = { facade, snow };
+    variants[roof] = textures;
+    return textures;
   }
 
   private texture(
@@ -865,10 +740,10 @@ export class Landscape {
     return image;
   }
 
-  /** The exact roof texture used in the shared village, not a symbolic swatch. */
-  housePreview(canvas: HTMLCanvasElement, slot: number, selection: string): void {
-    const roof = selection !== 'original' && Object.hasOwn(ROOFS, selection) ? (selection as Roof) : roofing(slot);
-    const image = this.scene.textures.get(roofKey(roof)).getSourceImage() as HTMLCanvasElement;
+  /** The same facade used in the village, not a symbolic roof swatch. */
+  housePreview(canvas: HTMLCanvasElement, slot: number, selection: string, shape?: HouseShape): void {
+    const { facade } = this.houseTexturesFor(slot, selection, shape);
+    const image = this.scene.textures.get(facade).getSourceImage() as HTMLCanvasElement;
     const g = canvas.getContext('2d')!;
     g.clearRect(0, 0, canvas.width, canvas.height);
     const scale = Math.min((canvas.width * 0.84) / image.width, (canvas.height * 0.94) / image.height);
