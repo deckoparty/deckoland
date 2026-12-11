@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Deckoland walk</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      #pet {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        will-change: transform;
+      }
+      #body {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        transform-origin: 50% 100%;
+        cursor: grab;
+      }
+      #body.drag {
+        cursor: grabbing;
+      }
+      #sprite {
+        display: block;
+        height: 76px;
+        width: auto;
+        transform-origin: 50% 100%;
+        filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.2));
+        pointer-events: none;
+      }
+      #shadow {
+        position: absolute;
+        left: -26px;
+        top: -5px;
+        width: 52px;
+        height: 11px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.2);
+      }
+      .walking #sprite {
+        animation: waddle 0.46s ease-in-out infinite;
+      }
+      .sit #sprite {
+        animation: swing 1.6s ease-in-out infinite;
+        transform: scaleY(0.9);
+      }
+      .nap #sprite {
+        animation: breathe 2.4s ease-in-out infinite;
+        transform: scaleY(0.82);
+      }
+      .hop #sprite {
+        animation: hop 0.5s ease-out;
+      }
+      @keyframes waddle {
+        0%,
+        100% {
+          transform: translateY(0) rotate(-5deg);
+        }
+        50% {
+          transform: translateY(-5px) rotate(5deg);
+        }
+      }
+      @keyframes swing {
+        50% {
+          transform: scaleY(0.9) rotate(3deg);
+        }
+      }
+      @keyframes breathe {
+        50% {
+          transform: scaleY(0.88);
+        }
+      }
+      @keyframes hop {
+        40% {
+          transform: translateY(-26px) scale(1.04, 0.96);
+        }
+      }
+      #bubble {
+        position: absolute;
+        left: 0;
+        top: 0;
+        max-width: 230px;
+        padding: 8px 12px;
+        border: 3px solid #fffdf6;
+        border-radius: 16px;
+        background: #fff8e7;
+        box-shadow: 0 3px 0 #dfc99b, 0 6px 14px rgba(91, 67, 48, 0.25);
+        color: #5b4330;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.35;
+        transform: translate(-50%, -100%);
+        white-space: pre-wrap;
+        word-break: keep-all;
+      }
+      #bubble::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -9px;
+        margin-left: -7px;
+        border: 7px solid transparent;
+        border-top-color: #fff8e7;
+        border-bottom: 0;
+      }
+      #bubble[hidden] {
+        display: none;
+      }
+      #bubble .row {
+        display: flex;
+        gap: 6px;
+        margin-top: 7px;
+      }
+      #bubble button {
+        flex: 1;
+        padding: 5px 10px;
+        border: 0;
+        border-radius: 999px;
+        background: #3bb57f;
+        box-shadow: 0 2px 0 #2a8a63;
+        color: #fff;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      #bubble button.ghost {
+        background: #efe2c2;
+        box-shadow: 0 2px 0 #d9c79a;
+        color: #5b4330;
+      }
+      .heart {
+        position: absolute;
+        font-size: 22px;
+        pointer-events: none;
+        animation: float 1.1s ease-out forwards;
+      }
+      @keyframes float {
+        to {
+          transform: translateY(-46px);
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #sprite {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pet">
+      <div id="shadow"></div>
+      <div id="body"><img id="sprite" alt="" /></div>
+    </div>
+    <div id="bubble" hidden></div>
+    <script src="walk.js"></script>
+  </body>
+</html>

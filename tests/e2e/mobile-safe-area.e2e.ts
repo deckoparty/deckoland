@@ -12,41 +12,76 @@ async function inside(locator: Locator, v: (typeof views)[number]) {
   const box = (await locator.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(v.left);
   expect(box.y).toBeGreaterThanOrEqual(v.top);
-  expect(box.x + box.width).toBeLessThanOrEqual(v.width - v.right);
+  expect(box.x + box.width, `right edge of ${locator} in ${v.name}`).toBeLessThanOrEqual(v.width - v.right);
   expect(box.y + box.height).toBeLessThanOrEqual(v.height - v.bottom);
 }
 
-test('mobile splash, waking island and open menus fill the viewport without crossing simulated notches @smoke', async ({
+test('slow boot, title, animated crossing and mobile controls respect simulated notches @smoke', async ({
   page,
 }, info) => {
-  // Freeze the initial splash without delaying the document load event.
-  const startupBundle = '**/index-*.js';
-  await page.route(startupBundle, (route) => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/?test');
-  const splash = page.locator('#loading');
-  await expect(splash).toBeVisible();
-  let style = await page.addStyleTag({ content: ':root {}' });
+  // Hold only the game bundle: the fallback must work without any game JavaScript.
+  const startupBundle = '**/index-*.js';
+  let resumeBoot = () => {};
+  const boot = new Promise<void>((resolve) => {
+    resumeBoot = resolve;
+  });
+  await page.route(startupBundle, async (route) => {
+    await boot;
+    await route.continue();
+  });
+
+  let style: Awaited<ReturnType<typeof page.addStyleTag>>;
   const simulate = async (v: (typeof views)[number]) => {
     await page.setViewportSize({ width: v.width, height: v.height });
-    // Desktop engines, including WebKit, don't expose native iPhone status/home
-    // areas. Substitute asymmetrical values at the same boundary as env().
+    // Substitute asymmetrical values at the same boundary as env(safe-area-inset-*).
     await style.evaluate((tag, { top, right, bottom, left }) => {
       tag.textContent = `:root {--safe-top:${top}px;--safe-right:${right}px;--safe-bottom:${bottom}px;--safe-left:${left}px}`;
     }, v);
   };
 
+  await page.goto('/?test&title', { waitUntil: 'commit' });
+  const fallback = page.locator('#loading');
+  await expect(fallback).toBeVisible();
+  style = await page.addStyleTag({ content: ':root {}' });
   for (const view of views) {
     await simulate(view);
-    expect(await splash.boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height });
-    await inside(page.locator('#loading .crossing-brand'), view);
-    await inside(page.locator('#loading .crossing-mark'), view);
-    await inside(page.locator('#loading [role=status]'), view);
-    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(36, 72, 68)');
-    await page.screenshot({ path: info.outputPath(`boot-${view.name}.png`) });
+    expect(await fallback.boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height });
+    await inside(fallback.locator('[role=status]'), view);
+    await expect(fallback.locator('.ferry')).toHaveCount(0);
+    await expect(page.locator('.hud')).toBeHidden();
   }
-  const vessel = page.locator('#loading .ferry');
-  const wake = page.locator('#loading .wake');
+  resumeBoot();
+  const title = page.locator('#title');
+  await expect(title).toBeVisible();
+  await expect(fallback).toBeHidden();
+  for (const view of views) {
+    await simulate(view);
+    expect(await title.boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height });
+    for (const selector of ['h1', '#title-start', '#title-worlds']) await inside(title.locator(selector), view);
+  }
+
+  // A room that never replies exposes the actual animated travel screen until the assertion is done.
+  await page.routeWebSocket('**/village?room=*', () => {});
+  await page.goto('/?test&intro');
+  style = await page.addStyleTag({ content: ':root {}' });
+  await page.locator('#arrival-new').tap();
+  await page.locator('#world-name').fill('바람 마을');
+  await page.locator('#arrival-name').fill('새싹');
+  await page.locator('#world-submit').tap();
+  const crossing = page.locator('#crossing');
+  await expect(crossing).toBeVisible();
+  for (const view of views) {
+    await simulate(view);
+    expect(await crossing.boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height });
+    for (const selector of ['.crossing-brand', '.crossing-mark', '[role=status]']) {
+      await inside(crossing.locator(selector), view);
+    }
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(36, 72, 68)');
+    await page.screenshot({ path: info.outputPath(`crossing-${view.name}.png`) });
+  }
+  const vessel = crossing.locator('.ferry');
+  const wake = crossing.locator('.wake');
   const transform = await vessel.evaluate((e) => getComputedStyle(e).transform);
   const progress = await wake.evaluate((e) => getComputedStyle(e).strokeDashoffset);
   await expect.poll(() => vessel.evaluate((e) => getComputedStyle(e).transform)).not.toBe(transform);
@@ -54,11 +89,10 @@ test('mobile splash, waking island and open menus fill the viewport without cros
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(vessel).toHaveCSS('animation-name', 'none');
   await expect(wake).toHaveCSS('animation-name', 'none');
-  await page.unroute(startupBundle);
-  await page.reload();
-  await expect(splash).toBeHidden();
-  style = await page.addStyleTag({ content: ':root {}' });
 
+  await page.goto('/?test');
+  await expect(fallback).toBeHidden();
+  style = await page.addStyleTag({ content: ':root {}' });
   for (const view of views) {
     await simulate(view);
     await expect
