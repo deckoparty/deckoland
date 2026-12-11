@@ -1,60 +1,59 @@
 import { describe, expect, test } from 'bun:test';
 import { flakes, snowLayers } from '../../src/client/render/snowfall';
-import { forecast, resolveSky } from '../../src/client/render/weather';
+import { forecast, resolveSky } from '../../src/shared/island-sky';
+import { ISLAND_DAY_MS, ISLAND_EPOCH_MS, islandCalendar, islandDayStart, SEASON_DAYS } from '../../src/shared/seasons';
 
-/** Fixed KST minute, independent of the machine's time zone. */
-const at = (hour: number, minute = 0) => Date.UTC(2026, 5, 1, hour - 9, minute);
+const at = (hour: number, minute = 0, day = 0) =>
+  islandDayStart(day) + Math.ceil(((hour * 60 + minute) * ISLAND_DAY_MS) / 1440);
 
-describe('auto sky', () => {
-  test('follows the common island clock (KST) for the time of day', () => {
-    expect(resolveSky(at(4, 59), {}).time).toBe('night');
-    expect(resolveSky(at(5, 0), {}).time).toBe('dawn');
-    expect(resolveSky(at(6, 59), {}).time).toBe('dawn');
-    expect(resolveSky(at(7, 0), {}).time).toBe('morning');
-    expect(resolveSky(at(10, 59), {}).time).toBe('morning');
-    expect(resolveSky(at(11, 0), {}).time).toBe('day');
-    expect(resolveSky(at(16, 59), {}).time).toBe('day');
-    expect(resolveSky(at(17, 0), {}).time).toBe('evening');
-    expect(resolveSky(at(19, 59), {}).time).toBe('evening');
-    expect(resolveSky(at(20, 0), {}).time).toBe('night');
-  });
-
-  test('the seven-day forecast matches the automatic weather on each calendar day', () => {
-    const days = forecast(at(10));
-    expect(days).toHaveLength(7);
-    for (const day of days) {
-      expect(resolveSky(day.date.getTime()).weather).toBe(day.weather);
-      const late = day.date.getTime() + (11 * 60 + 59) * 60_000;
-      expect(resolveSky(late).weather).toBe(day.weather);
+describe('village clock and weather', () => {
+  test('advances one day in 130 real minutes with six distinct phases', () => {
+    expect(islandCalendar(ISLAND_EPOCH_MS)).toMatchObject({ day: 1, season: 'spring', year: 1, hour: 0 });
+    expect(at(0, 0, 1) - at(0)).toBe(130 * 60 * 1000);
+    for (const [hour, before, after] of [
+      [0, 'night', 'midnight'],
+      [4, 'midnight', 'dawn'],
+      [7, 'dawn', 'morning'],
+      [11, 'morning', 'day'],
+      [17, 'day', 'evening'],
+      [20, 'evening', 'night'],
+    ] as const) {
+      expect(resolveSky(at(hour) - 1).time).toBe(before);
+      expect(resolveSky(at(hour)).time).toBe(after);
     }
-    expect(forecast(at(10), 'snow').every((day) => day.weather === 'snow')).toBe(true);
+    expect(resolveSky(at(8, 25)).calendar).toMatchObject({ hour: 8, minute: 25 });
+    // Returning at the same real time tomorrow does not repeat the same village hour.
+    expect(islandCalendar(at(8) + 24 * 60 * 60 * 1000).hour).not.toBe(8);
   });
 
-  test('season changes at KST midnight and does not force precipitation or a different clock', () => {
-    const before = Date.UTC(2026, 10, 30, 14, 59);
-    const winter = before + 60_000;
-    expect(resolveSky(before).season).toBe('autumn');
-    expect(resolveSky(winter, { weather: 'clear' })).toMatchObject({
-      season: 'winter',
-      weather: 'clear',
-      time: 'night',
-    });
-    expect(resolveSky(Date.UTC(2027, 1, 28, 15, 0)).season).toBe('spring');
-    expect(resolveSky(at(11), { season: 'winter', weather: 'clear' })).toMatchObject({
-      season: 'winter',
-      weather: 'clear',
-      time: 'day',
-    });
-    expect(forecast(before).every((day) => resolveSky(day.date.getTime()).weather === day.weather)).toBe(true);
+  test('dates and years roll over after 28 days per season', () => {
+    expect(islandCalendar(at(0, 0, SEASON_DAYS) - 1)).toMatchObject({ day: 28, season: 'spring', year: 1 });
+    expect(islandCalendar(at(0, 0, SEASON_DAYS))).toMatchObject({ day: 1, season: 'summer', year: 1 });
+    expect(islandCalendar(at(0, 0, 4 * SEASON_DAYS))).toMatchObject({ day: 1, season: 'spring', year: 2 });
   });
 
-  test('manual settings win over the automatic values', () => {
-    expect(resolveSky(at(10, 0), { time: 'night', weather: 'snow' })).toEqual({
-      time: 'night',
+  test('each date gets one canonical weather and the forecast survives a season boundary', () => {
+    const days = forecast(at(19, 59, 3 * SEASON_DAYS - 2));
+    expect(days).toHaveLength(7);
+    expect(days[2]?.calendar).toMatchObject({ day: 1, season: 'winter' });
+    for (const { calendar, weather } of days) {
+      expect(resolveSky(islandDayStart(calendar.dayIndex)).weather).toBe(weather);
+      expect(resolveSky(islandDayStart(calendar.dayIndex + 1) - 1).weather).toBe(weather);
+      if (calendar.season === 'winter') expect(weather).not.toBe('rain');
+    }
+  });
+
+  test('solo previews never rewrite canonical dates or wet days', () => {
+    const now = at(10);
+    const sky = resolveSky(now);
+    expect(resolveSky(now, { time: 'midnight', weather: 'snow', season: 'winter' })).toMatchObject({
+      time: 'midnight',
       weather: 'snow',
-      season: 'summer',
+      season: 'winter',
+      calendar: sky.calendar,
     });
-    expect(resolveSky(at(10, 0), { time: 'auto', weather: 'auto' }).time).toBe('morning');
+    expect(resolveSky(now, { season: 'winter' }).weather).toBe(sky.weather);
+    expect(forecast(now, 'snow').every((day) => day.weather === 'snow')).toBe(true);
   });
 });
 

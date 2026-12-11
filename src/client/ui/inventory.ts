@@ -1,8 +1,11 @@
+import { CROP_IDS, CROPS, type CropId } from '../../shared/farming';
 import type { Tool } from '../../shared/gardening';
 import type { Profile } from '../app';
 
 export const QUICK_COUNT = 5;
 export const BAG_SIZE = 20;
+export const POCKET_ROWS = BAG_SIZE - QUICK_COUNT;
+const MAX_BAG_SIZE = BAG_SIZE + POCKET_ROWS * 2;
 const FIELD = {
   seeds: 'seeds',
   tree: 'saplings',
@@ -19,8 +22,17 @@ const FIELD = {
   pickaxe: 'pickaxes',
 } as const;
 export type ToolItem = Exclude<keyof typeof FIELD, 'seeds'>;
-export type Item = ToolItem | 'seeds' | 'harvest' | 'fruit' | 'fish' | 'pot' | 'wood' | 'stone' | 'cart';
+export type FarmItem = 'farm:can' | 'farm:sprinkler' | `farm:seed:${CropId}` | `farm:produce:${CropId}`;
+export type Item = FarmItem | ToolItem | 'seeds' | 'harvest' | 'fruit' | 'fish' | 'pot' | 'wood' | 'stone' | 'cart';
 
+const FARM_NAMES = Object.fromEntries([
+  ['farm:can', '물뿌리개'],
+  ['farm:sprinkler', '스프링클러'],
+  ...CROP_IDS.flatMap((id) => [
+    [`farm:seed:${id}`, `${CROPS[id].name} 씨앗`],
+    [`farm:produce:${id}`, CROPS[id].name],
+  ]),
+]) as Record<FarmItem, string>;
 export const ITEM_LABEL: Record<Item, string> = {
   seeds: '씨앗',
   harvest: '작물',
@@ -42,6 +54,7 @@ export const ITEM_LABEL: Record<Item, string> = {
   axe: '도끼',
   pickaxe: '곡괭이',
   cart: '도토리 수레',
+  ...FARM_NAMES,
 };
 const ITEMS = Object.keys(ITEM_LABEL) as Item[];
 
@@ -53,16 +66,27 @@ export function itemCount(
   if (key === 'wood' || key === 'stone') return profile.pocket[key];
   if (key === 'pot') return profile.bought && !profile.potted ? 1 : 0;
   if (key === 'cart') return profile.pocket.carts;
-  return profile.pocket[FIELD[key]];
+  const farm = profile.pocket.farm;
+  if (key === 'farm:can') return farm?.can ? 1 : 0;
+  if (key === 'farm:sprinkler') return farm?.sprinklers ?? 0;
+  if (key.startsWith('farm:seed:')) return farm?.seeds[key.slice(10) as CropId] ?? 0;
+  if (key.startsWith('farm:produce:')) return farm?.produce[key.slice(13) as CropId] ?? 0;
+  return profile.pocket[FIELD[key as keyof typeof FIELD]];
 }
 export function itemTool(item: Item | null | undefined): Tool | null {
   return item && item !== 'seeds' && Object.hasOwn(FIELD, item) ? (item as ToolItem) : null;
 }
 
+export function farmItemChoice(item: Item | null | undefined) {
+  if (item === 'farm:can') return { op: 'water' as const };
+  if (item === 'farm:sprinkler') return { op: 'place-sprinkler' as const };
+  if (item?.startsWith('farm:seed:')) return { op: 'sow' as const, crop: item.slice(10) as CropId };
+}
+
 export function decodeBag(raw: unknown): (Item | null)[] {
   const values = Array.isArray(raw) ? raw : [];
   const seen = new Set<Item>();
-  return Array.from({ length: BAG_SIZE }, (_, i) => {
+  return Array.from({ length: Math.min(MAX_BAG_SIZE, Math.max(BAG_SIZE, values.length)) }, (_, i) => {
     const item = values[i] as Item;
     if (!Object.hasOwn(ITEM_LABEL, item) || seen.has(item)) return null;
     seen.add(item);
@@ -77,9 +101,10 @@ export function arrangeBag(saved: readonly (Item | null)[], count: (item: Item) 
     // A new cart is ridden from the quick row, so it takes a free quick slot first.
     const quick = item === 'cart' ? items.indexOf(null) : -1;
     const at = quick >= 0 && quick < QUICK_COUNT ? quick : items.indexOf(null, QUICK_COUNT);
-    const place = at < 0 ? items.indexOf(null) : at;
-    if (place >= 0) items[place] = item;
+    if (at >= 0) items[at] = item;
+    else if (items.length < MAX_BAG_SIZE) items.push(item);
   }
+  while (items.length > BAG_SIZE && !items.at(-1)) items.pop();
   return items;
 }
 

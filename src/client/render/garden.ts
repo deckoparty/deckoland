@@ -17,6 +17,7 @@ import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
 import { paintAWeed } from './a-surfaces';
+import { FarmPainter } from './farm-art';
 import { paintBoulder } from './resource-art';
 import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 
@@ -28,14 +29,17 @@ export class GardenPainter {
   private previous: GroundState | null = null;
   private garden: Garden | null = null;
   private nextAt = Infinity;
+  private readonly farm: FarmPainter;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.ground = scene.add.graphics().setDepth(-9990);
     this.cursor = scene.add.graphics().setDepth(-9989);
+    this.farm = new FarmPainter(scene);
     buildGridArt(scene.textures);
   }
 
   paint(game: Game, hover: Point | null): void {
+    this.farm.paint(game, hover);
     const { ground } = game.state;
     const now = game.worldNow();
     const garden = game.layout.garden;

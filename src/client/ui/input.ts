@@ -79,7 +79,10 @@ export class Input {
         if (composing) return;
         if (game.hut && !game.modal) return void this.actions.leaveHut();
         if (game.modal) this.actions.closePanel();
-        else if (game.friendChat) {
+        else if (game.farmSelection) {
+          e.preventDefault();
+          game.farmSelection = null;
+        } else if (game.friendChat) {
           e.preventDefault();
           this.actions.toggleChat();
         } else if (game.tool !== 'hand' && !e.repeat) game.equip('hand');
@@ -122,7 +125,7 @@ export class Input {
         this.actions.act();
       } else if (!e.repeat && !game.indoors && /^[1-7]$/.test(k)) {
         e.preventDefault();
-        if (game.gearMode) this.actions.useSlot(Number(k) - 1);
+        if (game.bagGrid) this.actions.useSlot(Number(k) - 1);
         else this.actions.equip(TOOLS[Number(k) - 1]!);
       } else if (!e.repeat && !game.indoors && k === 'q') {
         e.preventDefault();
@@ -280,7 +283,7 @@ export class Input {
       if (pressed(0)) this.actions.act();
       const scroll = Number(pressed(5)) - Number(pressed(4));
       if (scroll) {
-        if (game.gearMode) this.actions.cycleSlot(scroll);
+        if (game.bagGrid) this.actions.cycleSlot(scroll);
         else this.actions.equip(TOOLS[(TOOLS.indexOf(game.tool) + TOOLS.length + scroll) % TOOLS.length]!);
       }
       if (pressed(2) && !buttonEl('wave').hidden) buttonEl('wave').click();
