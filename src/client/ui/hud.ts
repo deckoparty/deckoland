@@ -2,14 +2,16 @@
 
 import { avatarColor } from '../../shared/avatar';
 import { MAX_PLAYERS } from '../../shared/content';
+import type { FarmOp } from '../../shared/farm-action';
+import { CROP_IDS, CROPS, type CropId } from '../../shared/farming';
 import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
-import { SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { shopItems } from '../../shared/shop';
+import { islandDay, islandSeason, SEASON_NAMES, validSeason } from '../../shared/seasons';
+import { farmShelfOwned, shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
@@ -424,7 +426,60 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   let catchSignature = '';
+  buttonEl('farmCancel').onclick = () => {
+    game.farmSelection = null;
+    focusCanvas();
+  };
+  let farmBagSignature = '';
+  function drawFarmBag(): void {
+    const farm = game.state.pocket.farm;
+    const ground = game.state.ground.farm;
+    const hasSprinkler = Object.values(ground?.sprinklers ?? {}).some(({ owner }) => owner === game.slot);
+    const hasCrop = Object.values(ground?.crops ?? {}).some(({ owner }) => owner === game.slot);
+    const season = islandSeason(game.worldNow());
+    const signature = JSON.stringify([farm, hasSprinkler, hasCrop, season]);
+    if (signature === farmBagSignature) return;
+    farmBagSignature = signature;
+    el('farmBag').hidden = !farm && !hasSprinkler && !hasCrop;
+    const controls: HTMLElement[] = [];
+    const add = (text: string, op: FarmOp, crop?: CropId, enabled = true) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.disabled = !enabled;
+      button.onclick = () => {
+        closePanel();
+        game.chooseFarm(op, crop);
+      };
+      controls.push(button);
+    };
+    for (const id of CROP_IDS) {
+      const n = farm?.seeds[id] ?? 0;
+      if (n) {
+        const spec = CROPS[id];
+        add(
+          `${spec.name} 씨앗 · ${n}개${spec.season === season ? '' : ` · ${SEASON_NAMES[spec.season]}`}`,
+          'sow',
+          id,
+          spec.season === season,
+        );
+      }
+    }
+    if (farm?.can) add('물뿌리개 들기', 'water');
+    if (farm?.sprinklers) add(`스프링클러 놓기 · ${farm.sprinklers}개`, 'place-sprinkler');
+    if (hasSprinkler) add('스프링클러 거두기', 'lift-sprinkler');
+    if (hasCrop) add('내 작물 걷어내기', 'discard');
+    el('farmTools').replaceChildren(...controls);
+    const produce = CROP_IDS.filter((id) => (farm?.produce[id] ?? 0) > 0).map((id) => {
+      const li = document.createElement('li');
+      li.textContent = `${CROPS[id].name} ×${farm?.produce[id]}`;
+      return li;
+    });
+    el('freshProduce').replaceChildren(...produce);
+  }
+
   function drawBag(): void {
+    drawFarmBag();
     const { pocket, harvest, fruit, fish } = game.state;
     el('bagStone').parentElement!.hidden = pocket.stone === 0;
     el('bagWood').parentElement!.hidden = pocket.wood === 0;
@@ -489,13 +544,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   let shopSignature = '';
   function drawShop(): void {
     const { coins, pocket, bought, potted } = game.state;
-    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode]);
+    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode, islandDay(game.worldNow())]);
     el('shopCoins').textContent = String(coins);
     if (signature === shopSignature) return;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.buy;
     shopSignature = signature;
     el('shopItems').replaceChildren(
-      ...shopItems(game.gearMode).map((item) => {
+      ...shopItems(game.gearMode, game.worldNow()).map((item) => {
         const li = document.createElement('li');
         let art: HTMLElement;
         if (item.tool) {
@@ -516,7 +571,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         const name = document.createElement('strong');
         name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
         const note = document.createElement('span');
-        const have = item.pocket === 'pot' ? (bought || potted ? 1 : 0) : pocket[item.pocket];
+        const have =
+          item.pocket === 'pot'
+            ? bought || potted
+              ? 1
+              : 0
+            : item.pocket === 'farm'
+              ? farmShelfOwned(item, pocket)
+              : pocket[item.pocket];
         note.textContent = item.note;
         const owned = document.createElement('b');
         owned.textContent = `×${have}`;
@@ -645,6 +707,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (__IOS_SOLO__ && (name === 'share' || name === 'residents' || name === 'harbor' || name === 'mail')) return;
     input.clear();
     game.cancelFishing();
+    game.farmSelection = null;
     game.route = [];
     game.target = null;
     if (game.friendChat) toggleChat();
@@ -1308,10 +1371,29 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
               ? ACTION_LABELS[near ?? '']
               : ''));
-    el('actionLabel').textContent = label ?? '';
+    const farmLabel = game.farmLabel();
+    const farmHint = el('farmAim');
+    farmHint.hidden = !farmLabel || game.indoors || !!game.modal || game.friendChat;
+    const farmText = el('farmStatus');
+    if (farmText.textContent !== farmLabel) farmText.textContent = farmLabel;
+    buttonEl('farmCancel').hidden = !game.farmSelection;
+    const farmAction = game.farmActionAt();
+    const liveLabel = farmAction
+      ? (
+          {
+            sow: '심기',
+            water: '물 주기',
+            reap: '수확하기',
+            'place-sprinkler': '놓기',
+            'lift-sprinkler': '거두기',
+            discard: '밭 비우기',
+          } as const
+        )[farmAction.op]
+      : label;
+    el('actionLabel').textContent = liveLabel ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
-    buttonEl('go').hidden = !label || game.indoors || game.friendChat;
+    buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat;
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));

@@ -1,6 +1,8 @@
 // The village's editable ground. Cell IDs are stable in saves and on the wire; do not re-grid them.
+
 import { z } from 'zod';
 import { GROW_MS } from './content';
+import { farmGroundSchema } from './farming';
 import {
   FURNITURE,
   FURNITURE_SPEC,
@@ -35,6 +37,7 @@ export const groundSchema = z.object({
   // Negative values are permanent land edits; positive values are seed timestamps.
   cells: z.record(z.string().regex(/^\d{1,4}$/), z.number().min(TILLED)),
   objects: z.record(z.string().regex(/^\d{1,4}$/), objectSchema.nullable()).default({}),
+  farm: farmGroundSchema.optional(),
   gathered: z.record(z.string().regex(/^\d{1,4}$/), z.number().nonnegative()).optional(),
 });
 export type GroundState = z.infer<typeof groundSchema>;
@@ -355,6 +358,7 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
   } satisfies Record<Exclude<GroundOp, `place-${Furniture}` | `lift-${Furniture}`>, string>;
 
   function landAction(state: GroundState, tool: Tool, index: number, now: number): LandAction | null {
+    if (state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
     const obj = objectAt(state, index);
     const action = (op: keyof typeof LABELS): LandAction => ({ op, index, label: LABELS[op] });
     const canEdit = editableCell(index);
@@ -409,6 +413,7 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
   /** One command changes one cell (or tree). Explicit operations prevent concurrent toggles from undoing each other. */
   function tendGround(state: GroundState, actor: Point, op: unknown, index: unknown, now: number): string | null {
     if (typeof index !== 'number' || !Number.isInteger(index) || typeof op !== 'string') return null;
+    if (state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
     const spot = actionSpot(index);
     if (
       !spot ||
