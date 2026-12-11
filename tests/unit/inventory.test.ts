@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test';
-import { arrangeBag, decodeBag, farmItemChoice, itemCount, itemTool } from '../../src/client/ui/inventory';
+import {
+  arrangeBag,
+  decodeBag,
+  farmItemChoice,
+  ITEM_LABEL,
+  type Item,
+  itemCount,
+  itemTool,
+  QUICK_COUNT,
+} from '../../src/client/ui/inventory';
 import { CROP_IDS } from '../../src/shared/farming';
 import { canSpend, pocketSchema, starterPocket } from '../../src/shared/pocket';
 import { buyItem } from '../../src/shared/shop';
@@ -58,4 +67,13 @@ test('named farm stacks use the same bag and spill to pages without moving selec
   expect(farmItemChoice('farm:seed:turnip')).toEqual({ op: 'sow', crop: 'turnip' });
   expect(farmItemChoice('farm:produce:turnip')).toBeUndefined();
   expect(itemCount(state, 'farm:sprinkler')).toBe(2);
+});
+
+test('a saved pet and every other stack remain available even with five intentionally empty shortcuts', () => {
+  const keys = Object.keys(ITEM_LABEL) as Item[];
+  const saved = [...Array.from({ length: QUICK_COUNT }, () => null), ...keys];
+  const slots = arrangeBag(decodeBag(saved), () => 1);
+  expect(slots.slice(0, QUICK_COUNT)).toEqual(saved.slice(0, QUICK_COUNT));
+  expect(slots.slice(QUICK_COUNT)).toEqual(keys);
+  expect(slots).toContain('chameleon');
 });
