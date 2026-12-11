@@ -13,8 +13,10 @@ test('village forecast follows the active weather setting and returns focus to t
   await boot(page, '/?test');
   await page.click('#forecastButton');
   await expect(page.locator('#forecastDays li')).toHaveCount(7);
-  await expect(page.locator('#forecastDays li').first()).toContainText(
-    (await page.locator('#weatherLabel').textContent()) ?? '',
+  const today = page.locator('#forecastDays li').first();
+  await expect(today.locator('.fc-icon')).toHaveAttribute(
+    'data-wx',
+    (await page.locator('#stage').getAttribute('data-weather'))!,
   );
   await page.keyboard.press('Escape');
   await expect(page.locator('#field canvas')).toBeFocused();
@@ -26,7 +28,7 @@ test('village forecast follows the active weather setting and returns focus to t
   await expect(page.locator('#forecastDays li').filter({ hasText: '눈' })).toHaveCount(7);
 });
 
-test('the village clock visibly crosses dawn, midnight and a season boundary', async ({ page }) => {
+test('the village sky crosses dawn and midnight and the HUD follows the calendar', async ({ page }) => {
   const start = islandDayStart(SEASON_DAYS - 1);
   const clockAt = async (hour: number, minute = 0) => {
     await page.clock.setFixedTime(start + ((hour * 60 + minute) * ISLAND_DAY_MS) / 1440);
@@ -34,19 +36,19 @@ test('the village clock visibly crosses dawn, midnight and a season boundary', a
   await clockAt(3, 59);
   await boot(page, '/?test');
   for (const [hour, phase] of [
-    [3, '심야'],
-    [4, '새벽'],
-    [7, '아침'],
-    [11, '정오'],
-    [17, '황혼'],
-    [20, '밤'],
+    [3, 'midnight'],
+    [4, 'dawn'],
+    [7, 'morning'],
+    [11, 'day'],
+    [17, 'evening'],
+    [20, 'night'],
   ] as const) {
     await clockAt(hour + 0.25);
-    await expect(page.locator('#clock')).toHaveText(phase);
+    await expect(page.locator('#stage')).toHaveAttribute('data-time', phase);
   }
   await expect(page.locator('#seasonLabel')).toHaveText('봄 28일');
   await clockAt(24);
-  await expect(page.locator('#clock')).toHaveText('심야');
+  await expect(page.locator('#stage')).toHaveAttribute('data-time', 'midnight');
   await expect(page.locator('#seasonLabel')).toHaveText('여름 1일');
   await page.click('#forecastButton');
   await expect(page.locator('#forecastNote')).toHaveText('1년 차 여름 1일 · 심야 00:00');
@@ -421,7 +423,7 @@ async function clearDay(page: Page): Promise<void> {
   await page.selectOption('#set-weather', 'clear');
   await page.selectOption('#set-time', 'day');
   await page.click('#closeModal');
-  await expect(page.locator('#weatherLabel')).toContainText('맑음');
+  await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'clear');
 }
 
 test('directional steps stay grounded, including at a stop on a HiDPI canvas', async ({
@@ -1013,7 +1015,6 @@ test('the orchard shares the same surface and the shortcut walks there from the 
   expect(delta).toBeLessThan(9);
   await page.screenshot({ path: testInfo.outputPath('orchard-walk.png') });
   await page.waitForFunction(() => window.deckoTest.get().p.x < -535 && window.deckoTest.get().route === 0);
-  await expect(page.locator('#where')).toHaveText('과수원');
 });
 
 test('trees, seats and picnic mats are editable world objects', async ({ page }, testInfo) => {
@@ -1058,7 +1059,6 @@ test('the west beach is walkable, editable and has surf that respects reduced mo
     null,
     { timeout: 19_000 },
   );
-  await expect(page.locator('#where')).toHaveText('서쪽 모래톱');
 
   // Read the actual world canvas, excluding the weather/HUD, over a run of rendered frames.
   const surfFrames = () =>

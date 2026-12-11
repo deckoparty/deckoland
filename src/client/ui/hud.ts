@@ -1586,20 +1586,20 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     el('wallet').textContent = String(game.state.coins);
     el('coinCount').textContent = String(game.state.coins);
-    const district = game.p.y < 0 ? '북쪽 숲' : game.p.y > 970 ? '남쪽 해안' : game.p.x < 0 ? '과수원' : '강변';
-    el('where').textContent = game.places[near ?? '']?.label ?? district;
-    el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';
+    const { season, day } = sky.calendar;
+    const dateLabel = `${SEASON_NAMES[season]} ${day}일`;
+    const seasonLabel = el('seasonLabel');
+    if (seasonLabel.textContent !== dateLabel) seasonLabel.textContent = dateLabel;
     const wx =
       sky.weather === 'clear' && (sky.time === 'night' || sky.time === 'midnight' || sky.time === 'dawn')
         ? 'moon'
         : sky.weather;
-    if (el('weatherIcon').dataset.wx !== wx) el('weatherIcon').dataset.wx = wx;
-    el('clock').textContent = TIME_NAMES[sky.time];
-    el('clock').title = `마을 시각 ${twoDigits(sky.calendar.hour)}:${twoDigits(sky.calendar.minute)}`;
-    el('seasonLabel').textContent =
-      sky.season === sky.calendar.season
-        ? `${SEASON_NAMES[sky.calendar.season]} ${sky.calendar.day}일`
-        : `${SEASON_NAMES[sky.season]} 미리보기`;
+    const icon = el('weatherIcon');
+    if (icon.dataset.wx !== wx) icon.dataset.wx = wx;
+    const forecastButton = buttonEl('forecastButton');
+    const forecastLabel = `${dateLabel}, ${WEATHER_LABEL[sky.weather]}. 일주일 날씨 예보 열기`;
+    if (forecastButton.getAttribute('aria-label') !== forecastLabel)
+      forecastButton.setAttribute('aria-label', forecastLabel);
     const stage = el('stage');
     if (stage.dataset.time !== sky.time) stage.dataset.time = sky.time;
     if (stage.dataset.season !== sky.season) stage.dataset.season = sky.season;

@@ -88,8 +88,6 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
   // samples it, independent of the world's periodic HUD repaint.
   const separation = await page.evaluate(() => {
     document.querySelector('#coinCount')!.textContent = '99999';
-    document.querySelector('#where')!.textContent = '마을 선착장';
-    document.querySelector('#weatherLabel')!.textContent = '비가 내림';
     document.querySelector('#seasonLabel')!.textContent = '겨울 28일';
     const weather = document.querySelector('#forecastButton')!;
     const wallet = document.querySelector('#coinChip')!;
@@ -108,3 +106,59 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
   await forecast.click();
   await expect(page.locator('[data-panel="forecast"]')).toBeVisible();
 });
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [1280, 800],
+] as const) {
+  test(`HUD shows just weather and the date at ${width}px, while the sky conveys time`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setFixedTime(new Date('2026-06-02T03:00:00Z'));
+    await startVillage(page);
+    if (width === 390) {
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-top', '47px');
+        document.documentElement.style.setProperty('--safe-bottom', '34px');
+      });
+    }
+    const forecast = page.locator('#forecastButton');
+    const skyColor = () =>
+      page.locator('#weather').evaluate((canvas: HTMLCanvasElement) => {
+        const ctx = canvas.getContext('2d')!;
+        return Array.from(ctx.getImageData(Math.round(canvas.width / 2), Math.round(canvas.height / 2), 1, 1).data);
+      });
+    const setSky = async (time: 'day' | 'night') => {
+      await page.locator('#menuToggle').click();
+      await page.locator('#settings').click();
+      await page.locator('#set-weather').selectOption('clear');
+      await page.locator('#set-time').selectOption(time);
+      await page.locator('#closeModal').click();
+      await expect(page.locator('#stage')).toHaveAttribute('data-time', time);
+    };
+
+    await setSky('day');
+    await expect(forecast).toHaveText(/^\s*(봄|여름|가을|겨울) \d+일\s*$/);
+    await expect(forecast).toHaveAccessibleName(/^(봄|여름|가을|겨울) \d+일, 맑음\. 일주일 날씨 예보 열기$/);
+    await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'clear');
+    await expect(forecast.locator('[title]')).toHaveCount(0);
+    expect(await forecast.getAttribute('title')).toBeNull();
+    expect((await target(forecast)).height).toBeGreaterThanOrEqual(44);
+    expect((await target(forecast)).y).toBeGreaterThanOrEqual(width === 390 ? 47 : 0);
+    const dateLabel = (await forecast.textContent())!.trim();
+    const dayColor = await skyColor();
+    await page.screenshot({ path: info.outputPath('day.png') });
+
+    await setSky('night');
+    await expect(forecast).toHaveText(dateLabel);
+    await expect(forecast).toHaveAccessibleName(/맑음\. 일주일 날씨 예보 열기$/);
+    await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'moon');
+    const nightColor = await skyColor();
+    expect(nightColor[3]!).toBeGreaterThan(dayColor[3]! + 25);
+    await page.screenshot({ path: info.outputPath('night.png') });
+
+    await forecast.click();
+    await expect(page.locator('#forecastDays li')).toHaveCount(7);
+  });
+}
