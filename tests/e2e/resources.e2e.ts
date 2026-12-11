@@ -15,7 +15,7 @@ async function walk(page: Page, spot: { x: number; y: number }): Promise<void> {
   );
 }
 
-test('buy, equip and gather two materials without removing old trees @smoke', async ({ page }) => {
+test('buy, equip and gather two materials without removing old trees @smoke', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const map = { version: 2, seed: '12345678'.repeat(4) } as const;
   const id = '0123456789abcdef0123456789abcdef';
@@ -56,10 +56,25 @@ test('buy, equip and gather two materials without removing old trees @smoke', as
   await page.locator('#closeModal').click();
 
   await walk(page, { x: rock.x, y: rock.y + 28 });
+  const held = () => page.evaluate(() => window.deckoTest.avatar()?.held);
+  const toolPhoto = async (label: string) => {
+    const frame = await page.evaluate(() => {
+      const { p, cam, scale } = window.deckoTest.get();
+      return { x: (p.x - cam!.x) * scale, y: (p.y - cam!.y) * scale };
+    });
+    await page.screenshot({
+      path: info.outputPath(`${label}.png`),
+      clip: { x: Math.round(frame.x - 85), y: Math.round(frame.y - 90), width: 170, height: 110 },
+    });
+  };
   await page.keyboard.press('1');
   expect(await page.evaluate(() => window.deckoTest.get().tool)).toBe('pickaxe');
+  await expect.poll(held).toMatchObject({ tool: 'held-pickaxe' });
+  await toolPhoto('resting-pickaxe');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().pocket.stone)).toBe(2);
+  await toolPhoto('strike-pickaxe');
   await page.keyboard.press('e');
   await expect(page.locator('#note')).toContainText('잠시 뒤');
 
@@ -69,6 +84,30 @@ test('buy, equip and gather two materials without removing old trees @smoke', as
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().pocket.wood)).toBe(2);
   expect(await page.evaluate((q) => window.deckoTest.objectAt(q), tree)).toBe('apple');
+
+  await walk(page, { x: 1265, y: 530 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const [key, direction, behind, axis, sign] of [
+    ['ArrowRight', 'east', false, 'x', 1],
+    ['ArrowDown', 'south', false, 'y', 1],
+    ['ArrowLeft', 'west', false, 'x', -1],
+    ['ArrowUp', 'north', true, 'y', -1],
+  ] as const) {
+    const initial = await page.evaluate((a) => window.deckoTest.get().p[a], axis);
+    await page.keyboard.down(key);
+    await expect
+      .poll(async () => sign * ((await page.evaluate((a) => window.deckoTest.get().p[a], axis)) - initial), {
+        intervals: [25],
+      })
+      .toBeGreaterThan(5);
+    await expect.poll(held).toMatchObject({ tool: 'held-axe', behind });
+    await toolPhoto(`${direction}-moving-axe`);
+    await page.keyboard.up(key);
+    await expect.poll(held).toMatchObject({ tool: 'held-axe', behind });
+    await toolPhoto(`${direction}-resting-axe`);
+  }
+  await page.keyboard.press('3');
+  await expect.poll(held).toBeNull();
   await page.locator('#islandBagButton').click();
   await expect(item('wood')).toHaveAccessibleName(/목재, 2개/);
   await expect(item('stone')).toHaveAccessibleName(/돌, 2개/);
