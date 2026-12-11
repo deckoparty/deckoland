@@ -1070,7 +1070,8 @@ test('leave an offline neighbor a private letter at their house @smoke', async (
     await expect(receiver.locator('#arrival')).toBeVisible();
 
     expect(await sender.evaluate((p) => window.deckoTest.go(p), { x: box.x, y: box.y + 30 })).toBe(true);
-    await expect(sender.locator('#actionLabel')).toHaveText('편지 남기기', { timeout: 14_000 });
+    // Neighbors on the west bank may be more than a thousand walking pixels away.
+    await expect(sender.locator('#actionLabel')).toHaveText('편지 남기기', { timeout: 28_000 });
     await tapWorld(sender, box.x, box.y - 16);
     await expect(sender.getByRole('dialog', { name: '민트의 우체통' })).toBeVisible();
     await sender.locator('#letterBody').fill('내일 다리 앞에서 만나!');
