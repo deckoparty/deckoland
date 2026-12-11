@@ -117,6 +117,15 @@ export class Input {
         this.keys.add(k);
         game.route = [];
         game.target = null;
+      } else if (
+        e.code === 'Space' &&
+        !e.repeat &&
+        !composing &&
+        target?.tagName !== 'BUTTON' &&
+        game.jumpTarget() !== undefined
+      ) {
+        e.preventDefault();
+        game.jump();
       } else if (k === 'e' && !e.repeat) {
         e.preventDefault();
         this.actions.act();

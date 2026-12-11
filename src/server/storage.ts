@@ -87,6 +87,20 @@ const profileSchema = z.object({
   affection: z.number().min(0).max(MAX_STAT).catch(50),
   hunger: z.number().min(0).max(MAX_STAT).catch(70),
   growthAt: z.number().nonnegative().catch(0),
+  elevationDebits: z
+    .array(
+      z.object({
+        actorId: z.string().max(64),
+        sequence: z.number().int().positive(),
+        from: z.number().int().nonnegative(),
+        to: z.number().int().nonnegative(),
+        x: z.number(),
+        y: z.number(),
+      }),
+    )
+    .max(12)
+    .optional()
+    .catch(undefined),
   walkAt: z.number().nonnegative().catch(0),
   homePaidAt: z.number().int().nonnegative().catch(0),
   receipts: z.array(receiptSchema),

@@ -36,6 +36,8 @@ export interface Receipt {
 }
 
 export interface Profile extends Growth {
+  /** Latest successful debits for recently active WebSocket actor IDs. */
+  elevationDebits?: { actorId: string; sequence: number; from: number; to: number; x: number; y: number }[];
   /** Retained from old saves; never affects the current income or protocol. */
   career?: number;
   hash: string;

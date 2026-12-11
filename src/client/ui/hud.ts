@@ -1007,6 +1007,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
+  const elevationJump = document.createElement('button');
+  elevationJump.type = 'button';
+  elevationJump.className = 'world-chip primary-action';
+  elevationJump.textContent = '뛰어넘기';
+  elevationJump.setAttribute('aria-keyshortcuts', 'Space');
+  elevationJump.hidden = true;
+  elevationJump.onclick = () => {
+    focusCanvas();
+    game.jump();
+  };
+  buttonEl('go').before(elevationJump);
   buttonEl('deckoIdentityTab').onclick = () => {
     if (game.modal !== 'profile') openPanel('profile');
     buttonEl('deckoIdentityTab').focus();
@@ -1249,6 +1260,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   // ---- throttled readout ----
   function refresh(sky: Sky): void {
     start.ready();
+    elevationJump.hidden = game.jumpTarget() === undefined;
     syncChat();
     const near = game.near();
     if (game.friendChat && game.netStatus === 'online' && el('chatStatus').textContent) {

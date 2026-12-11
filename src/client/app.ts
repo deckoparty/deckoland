@@ -12,6 +12,8 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
+import { createElevationMovement, elevationOf } from '../shared/elevation-movement';
+import { applyElevationMove } from '../shared/elevation-traversal';
 import {
   CAST_RANGE,
   type Catches,
@@ -36,7 +38,8 @@ import {
   type Tool,
   treeObject,
 } from '../shared/gardening';
-import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '../shared/growth';
+import { CELL_H, CELL_W } from '../shared/grid';
+import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth, viewGrowth } from '../shared/growth';
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
@@ -236,6 +239,9 @@ export class Game {
   friendChat = false;
   tool: Tool = 'hand';
   heading: Point = { x: 0, y: 1 };
+  private elevationSequence = 0;
+  jumpPending = false;
+  private jumpRetry = 0;
   /** Seconds since the scene started; drives animation. */
   t = 0;
   toastUntil = 0;
@@ -754,7 +760,8 @@ export class Game {
       this.notice('먼저 집에서 나와 주세요.');
       return false;
     }
-    this.route = plan(this.p, goal, (x, y) => this.isClear(x, y));
+    const movement = this.elevationMovement();
+    this.route = plan(this.p, goal, (x, y) => this.isClear(x, y), movement?.segment);
     this.target = this.route.length ? { goal, action } : null;
     if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어요.');
     return !!this.route.length;
@@ -1117,13 +1124,121 @@ export class Game {
     if (this.friendChat) this.queued = 0;
   }
 
+  elevationMovement() {
+    const elevation = elevationOf(this.layout.terrain);
+    return elevation && createElevationMovement(elevation, this.state.ground, (x, y) => this.isClear(x, y));
+  }
+
+  jumpTarget(): number | undefined {
+    if (
+      this.jumpPending ||
+      this.riding ||
+      this.indoors ||
+      this.arriving ||
+      this.modal ||
+      this.friendChat ||
+      (this.owner && this.netStatus !== 'online')
+    )
+      return;
+    const movement = this.elevationMovement();
+    if (!movement) return;
+    const from = cellAt(this.p);
+    if (from < 0) return;
+    const center = cellCenter(from);
+    const horizontal = Math.abs(this.heading.x) >= Math.abs(this.heading.y);
+    const dx = horizontal ? Math.sign(this.heading.x) : 0;
+    const dy = horizontal ? 0 : Math.sign(this.heading.y);
+    const to = cellAt({ x: center.x + dx * CELL_W, y: center.y + dy * CELL_H });
+    if (to < 0) return;
+    if (!movement.jumpLanding(this.p, from, to)) return;
+    return to;
+  }
+
+  resetElevationConnection(): void {
+    this.elevationSequence = 0;
+    this.jumpPending = false;
+    window.clearTimeout(this.jumpRetry);
+  }
+
+  correctElevationPosition(x: number, y: number): void {
+    if (!elevationOf(this.layout.terrain) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.p = { x, y };
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+  }
+
+  receiveElevationJump(sequence: number, ok: boolean, x: number, y: number, hunger: number): void {
+    if (!this.jumpPending || sequence !== this.elevationSequence || !Number.isFinite(hunger)) return;
+    this.jumpPending = false;
+    window.clearTimeout(this.jumpRetry);
+    this.correctElevationPosition(x, y);
+    this.state.hunger = hunger;
+    if (ok) this.sound.beep(398, 0.08);
+    else this.notice('지금은 뛰어넘을 수 없어요.');
+  }
+
+  jump(): void {
+    const to = this.jumpTarget();
+    const movement = this.elevationMovement();
+    if (to === undefined || !movement) return;
+    this.cancelFishing();
+    this.resetIdle();
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+    const from = cellAt(this.p);
+    const sequence = ++this.elevationSequence;
+    if (this.owner) {
+      this.publish(true);
+      this.jumpPending = true;
+      const packet = { type: 'elevation-jump', from, to, sequence };
+      const socket = this.socket;
+      this.send(packet);
+      // Re-send the exact immutable request, not a second jump. A missing reply
+      // reconnects rather than guessing the server sequence or charging locally.
+      const retry = (remaining: number): void => {
+        this.jumpRetry = window.setTimeout(() => {
+          if (!this.jumpPending || socket !== this.socket) return;
+          if (remaining === 0) {
+            socket?.close();
+            return;
+          }
+          this.send(packet);
+          retry(remaining - 1);
+        }, 750);
+      };
+      retry(2);
+      return;
+    }
+    const growth = viewGrowth(this.state, this.worldNow());
+    const result = applyElevationMove(
+      { cell: from, hunger: growth.hunger, lastSequence: sequence - 1 },
+      { sequence, from, to, mode: 'jump' },
+      movement.lookup,
+      movement.findStair,
+    );
+    if (!result.result.ok) {
+      this.notice('배가 고파서 뛰기 어려워요. 계단으로 내려갈 수 있어요.');
+      return;
+    }
+    this.state.hunger = result.state.hunger;
+    this.state.growthAt = growth.growthAt;
+    this.state.affection = growth.affection;
+    const landing = cellCenter(to);
+    this.correctElevationPosition(landing.x, landing.y);
+    this.sound.beep(398, 0.08);
+    this.save();
+  }
+
   /** Shares my position and look; packets are throttled and deduplicated. */
   publish(force = false): void {
-    if (!this.owner || this.indoors) return;
+    if (!this.owner || this.indoors || this.jumpPending) return;
+    const coordinate = elevationOf(this.layout.terrain) ? (n: number) => Math.round(n * 10) / 10 : Math.round;
     const packet = JSON.stringify({
       type: 'move',
-      x: Math.round(this.p.x),
-      y: Math.round(this.p.y),
+      x: coordinate(this.p.x),
+      y: coordinate(this.p.y),
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
     });
