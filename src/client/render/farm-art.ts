@@ -11,10 +11,22 @@ export class FarmPainter {
   private day = Number.NaN;
   private readonly ground: Phaser.GameObjects.Graphics;
   private readonly cursor: Phaser.GameObjects.Graphics;
+  private readonly status: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene) {
     this.ground = scene.add.graphics().setDepth(-9986);
     this.cursor = scene.add.graphics().setDepth(-9985);
+    this.status = scene.add
+      .text(0, 0, '', {
+        fontFamily: 'inherit',
+        fontSize: '13px',
+        color: '#fff5df',
+        backgroundColor: '#3e523ce6',
+        padding: { x: 7, y: 4 },
+      })
+      .setDepth(5900)
+      .setOrigin(0.5, 1)
+      .setVisible(false);
   }
 
   paint(game: Game, pointer: Point | null): void {
@@ -82,11 +94,28 @@ export class FarmPainter {
       }
     }
     this.cursor.clear();
-    if (!game.farmSelection || game.indoors || game.modal || game.arriving || game.friendChat) return;
-    const index = pointer ? cellAt(pointer) : game.aimCell();
-    if (!game.layout.garden.editableCell(index)) return;
+    if (game.indoors || game.modal || game.arriving || game.friendChat) {
+      this.status.setVisible(false);
+      return;
+    }
+    const aimed = game.aimCell();
+    const hovered = pointer ? cellAt(pointer) : -1;
+    const index = hovered >= 0 ? hovered : aimed;
+    if (!game.layout.garden.editableCell(index)) {
+      this.status.setVisible(false);
+      return;
+    }
     const { x, y } = cellCenter(index);
-    if (game.farmSelection.op === 'place-sprinkler') {
+    const crop = farm?.crops[index];
+    const nearby = Math.hypot(game.p.x - x, game.p.y - y) < 74;
+    this.status.setVisible(!!crop && nearby);
+    if (crop && nearby) {
+      const readout = game.farmLabel(index);
+      if (this.status.text !== readout) this.status.setText(readout);
+      this.status.setPosition(x, y - 28);
+    }
+    if (!nearby || !game.farmCanAct(index)) return;
+    if (game.farmSelection?.op === 'place-sprinkler') {
       this.cursor
         .fillStyle(0xa4dbde, 0.13)
         .fillRoundedRect(x - CELL_W * 1.5, y - CELL_H * 1.5, CELL_W * 3, CELL_H * 3, 11);

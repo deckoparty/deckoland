@@ -723,6 +723,10 @@ export class Game {
     return !!this.route.length;
   }
 
+  get bagGrid(): boolean {
+    return this.gearMode || this.state.pocket.farm !== undefined;
+  }
+
   get gearMode(): boolean {
     return hasIslandFinish(this.layout.recipe);
   }
@@ -748,15 +752,39 @@ export class Game {
 
   chooseFarm(op: FarmOp, crop?: CropId): void {
     if (this.indoors || this.arriving) return;
+    if (this.riding) this.toggleCart();
     this.equip('hand');
+    this.route = [];
+    this.target = null;
     this.farmSelection = { op, crop };
   }
 
-  farmActionAt(index = this.aimCell()): { op: FarmOp; crop?: CropId } | null {
+  farmActionAt(index = this.aimCell(), allowDiscard = true): { op: FarmOp; crop?: CropId } | null {
     if (this.farmSelection) return this.farmSelection;
     if (this.tool !== 'hand' || !this.state.ground.farm) return null;
+    if (this.state.ground.farm.sprinklers[index]?.owner === this.slot) return { op: 'lift-sprinkler' };
     const progress = farmStatus(this.state.ground.farm, index, this.worldNow(), farmWeather);
-    return progress?.ready ? { op: 'reap' } : null;
+    if (progress?.ready) return { op: 'reap' };
+    return allowDiscard && progress?.dormant && this.state.ground.farm.crops[index]?.owner === this.slot
+      ? { op: 'discard' }
+      : null;
+  }
+
+  farmCanAct(index = this.aimCell(), ignoreReach = false): boolean {
+    const choice = this.farmActionAt(index);
+    if (!choice || index < 0) return false;
+    return farmAction(
+      this.layout.garden,
+      { ...this.state.ground },
+      { ...this.state.pocket },
+      ignoreReach ? cellCenter(index) : this.p,
+      this.netStatus === 'solo' ? 0 : this.slot,
+      this.worldNow(),
+      farmWeather,
+      choice.op,
+      index,
+      choice.crop,
+    ).ok;
   }
 
   farmLabel(index = this.aimCell()): string {
@@ -870,11 +898,13 @@ export class Game {
   /** Returns true if the user's tap selected a tool action instead of ordinary walking. */
   tapLand(point: Point): boolean {
     const farmCell = cellAt(point);
-    const farmChoice = this.farmActionAt(farmCell);
+    const farmChoice = this.farmActionAt(farmCell, false);
     if (farmChoice) {
+      if (this.farmSelection && !this.layout.garden.editableCell(farmCell)) return false;
       const spot = farmCell >= 0 ? cellCenter(farmCell) : point;
       if (this.distanceTo(spot) <= REACH) this.tendFarm(farmCell, farmChoice);
       else {
+        if (!this.farmCanAct(farmCell, true)) return false;
         const distance = this.distanceTo(spot);
         const stand = {
           x: spot.x + ((this.p.x - spot.x) * 38) / distance,
