@@ -101,6 +101,7 @@ test('coastal furniture can be placed, saved, and lifted, keeping old pocket cou
     axes: 0,
     pickaxes: 0,
     carts: 0,
+    chameleons: 0,
     stone: 0,
     wood: 0,
   });

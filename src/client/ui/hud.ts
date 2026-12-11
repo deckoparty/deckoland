@@ -19,6 +19,7 @@ import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import { previewPrefix } from '../preview-mode';
 import { cartPreview } from '../render/cart-art';
+import { petPreview } from '../render/pet-art';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
 import { loadObject, storeObject } from '../world-library';
@@ -249,6 +250,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const slotsPicker = el('bagSlots');
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
+  const bagPetAction = buttonEl('bagPetAction');
   const quickRowLabel = document.createElement('span');
   quickRowLabel.className = 'inventory-quick-label';
   quickRowLabel.textContent = '빠른 슬롯';
@@ -358,6 +360,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         return;
       } else moving = -1;
       drawSlots();
+      if (event.detail === 0 && !event.shiftKey && slots[moving] === 'chameleon') bagPetAction.focus();
     };
     slotsPicker.append(cell.button);
     return cell;
@@ -522,6 +525,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       canvas.width = 128;
       canvas.height = 84;
       if (item === 'cart') cartPreview(canvas);
+      else if (item === 'chameleon') petPreview(canvas);
       else if (item.startsWith('farm:produce:')) drawFarmProduceIcon(canvas, item.slice(13) as CropId);
       else if (item.startsWith('farm:'))
         drawFarmShopIcon(canvas, item.split(':').at(-1) as NonNullable<ShopItem['farmItem']>);
@@ -541,12 +545,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         outside
           ? item === 'cart'
             ? game.riding
-            : i === activeSlot &&
-              (farmItemChoice(item)
-                ? !!game.farmSelection
-                : item
-                  ? itemTool(item) === game.tool
-                  : game.tool === 'hand' && !game.farmSelection)
+            : item === 'chameleon'
+              ? game.petShown
+              : i === activeSlot &&
+                (farmItemChoice(item)
+                  ? !!game.farmSelection
+                  : item
+                    ? itemTool(item) === game.tool
+                    : game.tool === 'hand' && !game.farmSelection)
           : i === moving,
       ),
     );
@@ -564,7 +570,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     for (const b of legacyBarButtons) b.hidden = show;
     buttonEl('bagButton').hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
-    if (!show) return;
+    if (!show) {
+      bagPetAction.hidden = true;
+      return;
+    }
     readSlots();
     for (const [i, cell] of hotbar.entries()) {
       drawCell(cell, i, true);
@@ -583,7 +592,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawCell(cell, absolute, false);
     }
     const picked = moving >= 0 ? slots[moving] : null;
-    const hint = picked ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : APP_MODE ? '물건을 누르면 쓸 수 있어요.' : '';
+    bagPetAction.hidden = picked !== 'chameleon';
+    if (!bagPetAction.hidden) bagPetAction.textContent = game.petShown ? '가방에서 쉬기' : '함께 다니기';
+    const hint =
+      picked && picked !== 'chameleon'
+        ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.`
+        : APP_MODE
+          ? '물건을 누르면 쓸 수 있어요.'
+          : '';
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
@@ -614,6 +630,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawSlots();
       return;
     }
+    if (slots[index] === 'chameleon') return void togglePet();
     game.farmSelection = null;
     if (slots[index] === 'cart') return void toggleCart();
     const tool = itemTool(slots[index]);
@@ -649,6 +666,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   function drawBagArt(): void {
     cartPreview(document.querySelector<HTMLCanvasElement>('#bagCart canvas')!);
+    if (game.ownsPet && !game.bagGrid) petPreview(document.querySelector<HTMLCanvasElement>('#bagChameleon canvas')!);
     for (const button of toolButtons) {
       const canvas = button.querySelector('canvas');
       if (canvas && button.dataset.tool) painter.itemPreview(canvas, button.dataset.tool);
@@ -678,6 +696,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const cart = buttonEl('bagCart');
     cart.hidden = !game.ownsCart;
     cart.setAttribute('aria-pressed', String(game.riding));
+    const pet = buttonEl('bagChameleon');
+    pet.hidden = !game.ownsPet;
+    pet.setAttribute('aria-pressed', String(game.petShown));
     for (const tool of ['axe', 'pickaxe'] as const) {
       const button = document.querySelector<HTMLButtonElement>(`.bag-legacy [data-tool="${tool}"]`);
       if (button) button.hidden = !game.canEquip(tool);
@@ -765,6 +786,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           c.height = 84;
           c.setAttribute('aria-hidden', 'true');
           if (item.id === 'cart') cartPreview(c);
+          else if (item.id === 'chameleon') petPreview(c);
           else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
           else if (item.art) painter.itemPreview(c, item.art);
           else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
@@ -1130,6 +1152,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     focusCanvas();
     drawSlots();
   }
+  /** The chameleon hops on or off from its quick slot or bag cell; play goes back to the world. */
+  function togglePet(): void {
+    if (game.modal === 'bag') closePanel();
+    game.togglePet();
+    focusCanvas();
+    drawSlots();
+  }
   input = new Input(game, {
     act,
     equip,
@@ -1228,6 +1257,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('bagCart').onclick = toggleCart;
+  buttonEl('bagChameleon').onclick = bagPetAction.onclick = togglePet;
   buttonEl('hutLeave').onclick = leaveHut;
   buttonEl('wave').onclick = () => {
     if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;

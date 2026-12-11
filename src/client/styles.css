@@ -3769,6 +3769,11 @@ html.app #appDock svg {
   pointer-events: auto;
   font: inherit;
 }
+.bag-pet-action {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+}
 .pocket-pages {
   margin: 0.55rem auto 0;
   display: flex;

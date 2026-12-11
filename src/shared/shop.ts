@@ -1,6 +1,7 @@
 import { CART_PRICE, POT_PRICE } from './content';
 import { CROP_IDS, CROPS, type CropId, emptyFarmPocket, FARM_CAN_PRICE, FARM_SPRINKLER_PRICE } from './farming';
 import type { Gear } from './gear';
+import { PET_PRICE } from './pet';
 import type { Pocket } from './pocket';
 import { islandSeason, SEASON_NAMES } from './seasons';
 
@@ -38,6 +39,15 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     once: true,
     pocket: 'carts',
     note: '페달을 밟아 더 빨리 다녀요',
+  },
+  {
+    id: 'chameleon',
+    name: '아기 카멜레온',
+    price: PET_PRICE,
+    qty: 1,
+    once: true,
+    pocket: 'chameleons',
+    note: '머리 위에서 색이 바뀌어요',
   },
 ];
 
