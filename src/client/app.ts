@@ -32,6 +32,8 @@ import {
   type GroundState,
   groundSchema,
   type LandAction,
+  type OutdoorConnector,
+  outdoorAt,
   REACH,
   type Tool,
   treeObject,
@@ -48,6 +50,7 @@ import {
   newMapRecipe,
   upgradeMap,
 } from '../shared/map-recipe';
+import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandSeason, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
@@ -200,6 +203,8 @@ export class Game {
   private view = { ...viewSettings(loadObject(LEGACY_SOLO)), ...viewSettings(loadObject(VIEW_KEY)) };
   state: Profile = this.freshState();
   layout = loadLayout();
+  outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
+  outdoorConnector?: OutdoorConnector;
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
@@ -296,6 +301,7 @@ export class Game {
     const next = loadLayout(recipe, this.layout);
     if (next === this.layout) return;
     this.layout = next;
+    this.cancelOutdoor();
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
@@ -304,6 +310,7 @@ export class Game {
 
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     this.riding = false;
+    this.cancelOutdoor();
     const { ground, plots, pocket, messages, map, ...other } = loadObject(soloKey(id));
     const loaded = groundSchema.safeParse(ground);
     const savedPocket = pocketSchema.safeParse(pocket);
@@ -714,6 +721,111 @@ export class Game {
     this.target = null;
   }
 
+  chooseOutdoor(id: OutdoorId | null): void {
+    if (this.indoors || this.arriving || (id && !this.state.pocket.outdoor?.[id])) return;
+    if (this.riding) this.toggleCart();
+    this.equip('hand');
+    this.route = [];
+    this.target = null;
+    this.outdoorMode = { id, rotation: 0, index: null };
+  }
+
+  cancelOutdoor(): void {
+    this.outdoorMode = null;
+  }
+
+  rotateOutdoor(): void {
+    if (!this.outdoorMode?.id) return;
+    this.outdoorMode.rotation = ((this.outdoorMode.rotation + 1) % 4) as OutdoorRotation;
+  }
+
+  outdoorTarget(index = this.outdoorMode?.index ?? this.aimCell()) {
+    const mode = this.outdoorMode;
+    if (!mode) return;
+    const placed = mode.id ? undefined : outdoorAt(this.state.ground, index);
+    const item = mode.id ? { id: mode.id, anchor: index, rotation: mode.rotation, ownerId: String(this.slot) } : placed;
+    return {
+      index,
+      item,
+      name: item ? outdoorSpec(item.id)!.name : '거두기',
+      cells: item ? (outdoorPlacementCells(item) ?? []) : index >= 0 ? [index] : [],
+      op: mode.id ? 'place-outdoor' : 'lift-outdoor',
+    };
+  }
+
+  private outdoorRules(target: NonNullable<ReturnType<Game['outdoorTarget']>>, preview: boolean) {
+    const ground = preview ? { ...this.state.ground } : this.state.ground;
+    const pocket = preview ? { ...this.state.pocket } : this.state.pocket;
+    const occupants = [...this.peers.values()].flatMap((p) =>
+      p.busy || p.x === undefined || p.y === undefined ? [] : [{ x: p.x, y: p.y }],
+    );
+    return this.layout.garden.tendOutdoor(
+      ground,
+      pocket,
+      this.p,
+      this.netStatus === 'solo' ? '0' : String(this.slot),
+      target.op,
+      target.index,
+      target.item?.id,
+      target.item?.rotation,
+      occupants,
+      this.outdoorConnector,
+    );
+  }
+
+  outdoorAwaiting(target = this.outdoorTarget()): boolean {
+    return !!target && this.actionPending.has(`tend:${target.op}:${target.index}`);
+  }
+
+  outdoorFeedback(target = this.outdoorTarget()): string {
+    if (!target) return '';
+    if (!target.item) return '거둘 물건이 놓인 칸을 골라 주세요.';
+    if (this.netStatus !== 'solo' && this.netStatus !== 'online') return '마을에 연결된 뒤 다시 시도해 주세요.';
+    if (this.outdoorAwaiting(target)) return '마을에 확인하고 있어요.';
+    const check = this.outdoorRules(target, true);
+    return check.ok ? '' : check.message;
+  }
+
+  commitOutdoor(): void {
+    if (!this.outdoorMode || this.indoors || this.modal || this.arriving) return;
+    const target = this.outdoorTarget();
+    if (!target) return;
+    const error = this.outdoorFeedback(target);
+    if (error) return void this.notice(error);
+    this.route = [];
+    this.target = null;
+    if (this.netStatus !== 'solo') {
+      this.locationAction('tend', {
+        op: target.op,
+        index: target.index,
+        kind: target.item?.id,
+        rotation: target.item?.rotation,
+      });
+      return;
+    }
+    const result = this.outdoorRules(target, false);
+    if (result.ok) {
+      this.state.ground = { ...this.state.ground };
+      this.sound.beep(target.op === 'place-outdoor' ? 450 : 510, 0.07);
+      this.save();
+      this.cancelOutdoor();
+    }
+    this.notice(result.message);
+  }
+
+  outdoorRest(index: number): boolean {
+    if (this.tool !== 'hand' || this.modal || this.indoors || this.outdoorMode) return false;
+    const item = outdoorAt(this.state.ground, index);
+    if (!item || outdoorSpec(item.id)?.use !== 'seat') return false;
+    const spot = cellCenter(index);
+    if (this.distanceTo(spot) > REACH) return false;
+    this.route = [];
+    this.target = null;
+    this.restAt = this.t;
+    this.notice('여기서 잠깐 쉬어 가요.');
+    return true;
+  }
+
   aimCell(): number {
     return cellAt({ x: this.p.x + this.heading.x * 39, y: this.p.y + this.heading.y * 39 });
   }
@@ -760,6 +872,23 @@ export class Game {
 
   /** Returns true if the user's tap selected a tool action instead of ordinary walking. */
   tapLand(point: Point): boolean {
+    if (this.outdoorMode) {
+      const index = cellAt(point);
+      this.outdoorMode.index = index;
+      this.route = [];
+      this.target = null;
+      if (index >= 0 && this.distanceTo(point) > REACH) {
+        const spot = cellCenter(index);
+        const bearing = Math.atan2(this.p.y - spot.y, this.p.x - spot.x);
+        for (const offset of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) {
+          const angle = bearing + offset;
+          const stand = { x: spot.x + 52 * Math.cos(angle), y: spot.y + 52 * Math.sin(angle) };
+          if (this.isClear(stand.x, stand.y) && this.go(stand)) break;
+        }
+      }
+      return true;
+    }
+    if (this.outdoorRest(cellAt(point))) return true;
     if (this.tool === 'rod') {
       if (this.state.fishing) {
         this.reel();
@@ -859,6 +988,12 @@ export class Game {
   resourceSwing?: { at: number; point: Point };
 
   tended(op: string, index: number): void {
+    if (op === 'place-outdoor' || op === 'lift-outdoor') {
+      const target = this.outdoorTarget();
+      if (target?.op === op && target.index === index) this.cancelOutdoor();
+      this.sound.beep(op === 'place-outdoor' ? 450 : 510, 0.07);
+      return;
+    }
     const p = cellCenter(index);
     const resource = gatherKind(op);
     if (resource) {
@@ -965,6 +1100,8 @@ export class Game {
       return;
     }
     if (key === undefined && !this.state.start) {
+      if (this.outdoorMode) return void this.commitOutdoor();
+      if (this.outdoorRest(this.aimCell())) return;
       if (this.tool === 'rod') {
         if (this.state.fishing) this.reel();
         else {

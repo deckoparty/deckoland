@@ -6,6 +6,7 @@ import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing'
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { incomeRate, nextCareer } from '../../shared/income';
+import { OUTDOOR_CATALOG, OUTDOOR_GROUPS, outdoorSpec } from '../../shared/outdoor-catalog';
 import { islandDate, KST, SEASON_NAMES, validSeason } from '../../shared/seasons';
 import { shopItems, shopOwned } from '../../shared/shop';
 import { googleSignIn } from '../account';
@@ -488,53 +489,133 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     drawSlots();
   }
 
+  let outdoorBagSignature = '';
+  function drawOutdoorBag(): void {
+    const owned = game.state.pocket.outdoor;
+    const hasPlaced = Object.values(game.state.ground.outdoor ?? {}).some((item) => item.ownerId === String(game.slot));
+    const signature = JSON.stringify([owned, hasPlaced]);
+    if (signature === outdoorBagSignature) return;
+    outdoorBagSignature = signature;
+    const items = OUTDOOR_CATALOG.filter(({ id }) => (owned?.[id] ?? 0) > 0);
+    el('outdoorBag').hidden = !items.length && !hasPlaced;
+    buttonEl('outdoorLift').hidden = !hasPlaced;
+    el('outdoorStock').replaceChildren(
+      ...items.map(({ id, name }) => {
+        const li = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.outdoorItem = id;
+        button.textContent = `${name} · ${owned?.[id]}개`;
+        button.onclick = () => {
+          closePanel();
+          game.chooseOutdoor(id);
+          drawOutdoorControls();
+        };
+        li.append(button);
+        return li;
+      }),
+    );
+  }
+
+  buttonEl('outdoorLift').onclick = () => {
+    closePanel();
+    game.chooseOutdoor(null);
+    drawOutdoorControls();
+  };
+  function drawOutdoorControls(): void {
+    const mode = game.outdoorMode;
+    const panel = el('outdoorControls');
+    panel.hidden = !mode || game.indoors || game.modal !== null || game.arriving || game.friendChat;
+    if (!mode || panel.hidden) return;
+    const target = game.outdoorTarget();
+    const text = game.outdoorFeedback(target);
+    const name = el('outdoorCurrent');
+    name.textContent = target?.name ?? '마을 배치';
+    const hint = el('outdoorHint');
+    const heading = ['북쪽', '동쪽', '남쪽', '서쪽'][mode.rotation];
+    const label = text || (mode.id ? `${heading} · 놓을 수 있어요.` : '가방에 다시 넣을 수 있어요.');
+    if (hint.textContent !== label) hint.textContent = label;
+    buttonEl('outdoorRotate').hidden = !mode.id;
+    const confirm = buttonEl('outdoorConfirm');
+    confirm.textContent = mode.id ? '놓기' : '거두기';
+    confirm.disabled = !!text;
+  }
+  buttonEl('outdoorCancel').onclick = () => {
+    game.cancelOutdoor();
+    drawOutdoorControls();
+    focusCanvas();
+  };
+  buttonEl('outdoorRotate').onclick = () => {
+    game.rotateOutdoor();
+    drawOutdoorControls();
+  };
+  buttonEl('outdoorConfirm').onclick = () => {
+    game.commitOutdoor();
+    drawOutdoorControls();
+    focusCanvas();
+  };
+
+  const shopSection = selectEl('outdoorShop');
+  for (const [id, name] of [['general', '기본 물건'], ...OUTDOOR_GROUPS] as const) {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = name;
+    shopSection.append(option);
+  }
+  shopSection.onchange = () => drawShop();
+
   // Shop shelves: rebuilt when coins or stock change, so a purchase updates prices and counts in place.
   let shopSignature = '';
   function drawShop(): void {
     const { coins, pocket, bought, potted } = game.state;
-    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode]);
+    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode, shopSection.value]);
     el('shopCoins').textContent = String(coins);
     if (signature === shopSignature) return;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.buy;
     shopSignature = signature;
     el('shopItems').replaceChildren(
-      ...shopItems(game.gearMode).map((item) => {
-        const li = document.createElement('li');
-        let art: HTMLElement;
-        if (item.tool) {
-          art = document.createElement('span');
-          art.className = 'shop-tool-art';
-          art.innerHTML = toolArt(item.tool);
-        } else {
-          const c = document.createElement('canvas');
-          c.width = 128;
-          c.height = 84;
-          c.setAttribute('aria-hidden', 'true');
-          if (item.id === 'cart') cartPreview(c);
-          else if (item.art) painter.itemPreview(c, item.art);
-          else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
-          else drawShopIcon(c, item.id);
-          art = c;
-        }
-        const name = document.createElement('strong');
-        name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
-        const note = document.createElement('span');
-        const have = shopOwned(item, pocket, bought, potted);
-        note.textContent = item.note;
-        const owned = document.createElement('b');
-        owned.textContent = `×${have}`;
-        owned.title = `가진 것 ${have}`;
-        const buy = document.createElement('button');
-        buy.type = 'button';
-        buy.dataset.buy = item.id;
-        const soldOut = item.pocket === 'pot' ? bought || potted : (!!item.tool || !!item.once) && have > 0;
-        buy.disabled = soldOut || coins < item.price;
-        buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
-        buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
-        buy.onclick = () => game.buy(item.id);
-        li.append(owned, art, name, note, buy);
-        return li;
-      }),
+      ...shopItems(game.gearMode)
+        .filter((item) =>
+          item.outdoorId ? outdoorSpec(item.outdoorId)?.group === shopSection.value : shopSection.value === 'general',
+        )
+        .map((item) => {
+          const li = document.createElement('li');
+          let art: HTMLElement;
+          if (item.tool) {
+            art = document.createElement('span');
+            art.className = 'shop-tool-art';
+            art.innerHTML = toolArt(item.tool);
+          } else {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 84;
+            c.setAttribute('aria-hidden', 'true');
+            if (item.id === 'cart') cartPreview(c);
+            else if (item.outdoorId) painter.itemPreview(c, item.id);
+            else if (item.art) painter.itemPreview(c, item.art);
+            else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
+            else drawShopIcon(c, item.id);
+            art = c;
+          }
+          const name = document.createElement('strong');
+          name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
+          const note = document.createElement('span');
+          const have = shopOwned(item, pocket, bought, potted);
+          note.textContent = item.note;
+          const owned = document.createElement('b');
+          owned.textContent = `×${have}`;
+          owned.title = `가진 것 ${have}`;
+          const buy = document.createElement('button');
+          buy.type = 'button';
+          buy.dataset.buy = item.id;
+          const soldOut = item.pocket === 'pot' ? bought || potted : (!!item.tool || !!item.once) && have > 0;
+          buy.disabled = soldOut || coins < item.price;
+          buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
+          buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
+          buy.onclick = () => game.buy(item.id);
+          li.append(owned, art, name, note, buy);
+          return li;
+        }),
     );
     if (focused) document.querySelector<HTMLElement>(`[data-buy="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -647,6 +728,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   function openPanel(name: ModalName): void {
     if (__IOS_SOLO__ && (name === 'share' || name === 'residents' || name === 'harbor' || name === 'mail')) return;
     input.clear();
+    game.cancelOutdoor();
     game.cancelFishing();
     game.route = [];
     game.target = null;
@@ -674,6 +756,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (name === 'bag') {
       drawBagArt();
       drawBag();
+      drawOutdoorBag();
     }
     if (name === 'map') paintMap(canvasEl('fullMap'), game, true);
     if (name === 'shop') {
@@ -1233,13 +1316,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
-    buttonEl('go').hidden = !label || game.indoors || game.friendChat;
+    buttonEl('go').hidden = !label || game.indoors || game.friendChat || !!game.outdoorMode;
+    drawOutdoorControls();
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
     paintMap(canvasEl('miniMap'), game, false);
     if (game.modal === 'map') paintMap(canvasEl('fullMap'), game, true);
-    if (game.modal === 'bag') drawBag();
+    if (game.modal === 'bag') {
+      drawBag();
+      drawOutdoorBag();
+    }
     if (game.modal === 'shop') drawShop();
 
     buttonEl('wave').hidden =

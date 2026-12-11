@@ -2,6 +2,7 @@
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
 import { CART_SPEED } from '../../shared/content';
+import { CELL_H, CELL_W, cellCenter } from '../../shared/grid';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
 import { type Point, villageMap } from '../../shared/village';
@@ -82,6 +83,8 @@ export class VillageScene extends Phaser.Scene {
   private snapView = true;
   private density = 1;
   private garden!: GardenPainter;
+  private outdoorHighlight!: Phaser.GameObjects.Graphics;
+  private outdoorKey = '';
   private art!: ActorArt;
   private grab: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private spring = 0;
@@ -163,6 +166,7 @@ export class VillageScene extends Phaser.Scene {
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
     });
     this.garden = new GardenPainter(this);
+    this.outdoorHighlight = this.add.graphics().setDepth(FOCUS_DEPTH - 2);
     this.postboxes = villageMap.homes.map((home) => {
       const box = houseMailbox(home.door);
       return this.add
@@ -227,6 +231,7 @@ export class VillageScene extends Phaser.Scene {
         event.button ||
         this.grab ||
         this.app.tool !== 'hand' ||
+        this.app.outdoorMode ||
         this.app.indoors ||
         this.app.arriving ||
         this.app.modal ||
@@ -286,6 +291,7 @@ export class VillageScene extends Phaser.Scene {
   private tap(g: Point): void {
     const game = this.app;
     if (game.modal || game.indoors || game.arriving) return;
+    if (game.outdoorMode) return void game.tapLand(g);
     if (
       g.x >= HARBOR_BOAT.x &&
       g.x <= HARBOR_BOAT.x + HARBOR_BOAT.w &&
@@ -839,6 +845,40 @@ export class VillageScene extends Phaser.Scene {
     g.restore();
   }
 
+  private paintOutdoor(): void {
+    const game = this.app;
+    const g = this.outdoorHighlight;
+    const target = !game.indoors && !game.modal && !game.arriving ? game.outdoorTarget() : undefined;
+    if (!target) {
+      this.outdoorKey = '';
+      g.clear().setVisible(false);
+      return;
+    }
+    const key = `${target.index}:${target.item?.id}:${target.item?.rotation}:${Math.round(game.p.x)}:${Math.round(game.p.y)}:${game.worldState?.rev}:${game.state.pocket.outdoor?.[target.item?.id ?? 'lantern']}`;
+    if (key === this.outdoorKey && game.netStatus === 'solo') return;
+    this.outdoorKey = key;
+    g.clear().setVisible(true);
+    const error = game.outdoorFeedback(target);
+    const color = error ? 0xd5896e : 0xf4efb0;
+    for (const id of target.cells) {
+      const { x, y } = cellCenter(id);
+      g.fillStyle(color, 0.28).lineStyle(2, color, 0.94);
+      g.fillRoundedRect(x - CELL_W / 2 + 2, y - CELL_H / 2 + 2, CELL_W - 4, CELL_H - 4, 7);
+      g.strokeRoundedRect(x - CELL_W / 2 + 2, y - CELL_H / 2 + 2, CELL_W - 4, CELL_H - 4, 7);
+    }
+    if (!target.item || !game.outdoorMode?.id) return;
+    const { x, y } = cellCenter(target.index);
+    const angle = ((target.item.rotation - 1) * Math.PI) / 2;
+    g.fillStyle(color, 0.94).fillTriangle(
+      x + 11 * Math.cos(angle),
+      y + 11 * Math.sin(angle),
+      x + 7 * Math.cos(angle + 2.3),
+      y + 7 * Math.sin(angle + 2.3),
+      x + 7 * Math.cos(angle - 2.3),
+      y + 7 * Math.sin(angle - 2.3),
+    );
+  }
+
   private paint(dt: number, at: number): void {
     const game = this.app;
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
@@ -860,6 +900,7 @@ export class VillageScene extends Phaser.Scene {
           }
         : null,
     );
+    this.paintOutdoor();
     for (const [i, decor] of this.decorations.entries()) {
       const mine = i === game.slot;
       const occupied = game.homeSlots.includes(i);
