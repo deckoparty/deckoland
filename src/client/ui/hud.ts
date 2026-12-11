@@ -1217,7 +1217,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (el('weatherIcon').dataset.wx !== wx) el('weatherIcon').dataset.wx = wx;
     el('clock').textContent = TIME_NAMES[sky.time];
     el('clock').title = `마을 시각 ${twoDigits(sky.calendar.hour)}:${twoDigits(sky.calendar.minute)}`;
-    el('seasonLabel').textContent = `${SEASON_NAMES[sky.calendar.season]} ${sky.calendar.day}일`;
+    el('seasonLabel').textContent =
+      sky.season === sky.calendar.season
+        ? `${SEASON_NAMES[sky.calendar.season]} ${sky.calendar.day}일`
+        : `${SEASON_NAMES[sky.season]} 미리보기`;
     const stage = el('stage');
     if (stage.dataset.time !== sky.time) stage.dataset.time = sky.time;
     if (stage.dataset.season !== sky.season) stage.dataset.season = sky.season;
