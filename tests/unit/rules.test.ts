@@ -16,6 +16,7 @@ import { FOCUS_MS, GROW_MS } from '../../src/shared/content';
 import { castLine, FISH } from '../../src/shared/fishing';
 import { cellAt, groundKind } from '../../src/shared/gardening';
 import { INCOME_MINUTE_MS } from '../../src/shared/income';
+import { ISLAND_DAY_MS, islandDayStart } from '../../src/shared/seasons';
 import { ACTION_PLACES, HOME_SPOTS, POT_SPOTS } from '../../src/shared/village';
 
 function playerAt(x: number, y: number, coins = 8): { user: User; space: Space } {
@@ -178,7 +179,7 @@ describe('village rules', () => {
   test('shared catches use the server sky and hooked tile, ignoring client species and weather', () => {
     const { user, space } = playerAt(510, 1290);
     const shore = { x: 510, y: 1375 };
-    const now = Date.parse('2026-12-10T18:00:00+09:00');
+    const now = islandDayStart(1) + (ISLAND_DAY_MS * 18) / 24;
     const exact = castLine({ x: 510, y: 1290 }, shore, now)!;
     expect(
       act(user, space, 'cast', now, { ...shore, weather: 'rain', time: 'morning', species: 'catfish' }).result.ok,

@@ -11,6 +11,8 @@ import {
   fishWeights,
   reelLine,
 } from '../../src/shared/fishing';
+import { resolveSky } from '../../src/shared/island-sky';
+import { ISLAND_DAY_MS, islandDayStart } from '../../src/shared/seasons';
 import { legacyWalkable } from '../../src/shared/walkable';
 
 test('the line lands, gives one or two false taps, and catches only on a real bite', () => {
@@ -98,10 +100,20 @@ test('habitat, time and weather independently change probabilities and compose w
   const from = { x: 510, y: 1290 };
   const to = { x: 510, y: 1375 };
   const count = (sky: typeof rain | typeof day) =>
-    Array.from({ length: 3000 }, (_, i) => castLine(from, to, 1733922600000 + i * 41, legacyWalkable, sky)).filter(
+    Array.from({ length: 3000 }, (_, i) => castLine(from, to, islandDayStart(0) + i * 41, legacyWalkable, sky)).filter(
       (line) => line?.species === 'shark',
     ).length;
   expect(count(rain)).toBeGreaterThan(count(day) * 1.55);
+});
+
+test('the canonical game clock supplies a distinct midnight catch preference', () => {
+  const midnight = islandDayStart(0) + ISLAND_DAY_MS / 24;
+  const midday = islandDayStart(0) + ISLAND_DAY_MS / 2;
+  expect(resolveSky(midnight).time).toBe('midnight');
+  expect(resolveSky(midday).time).toBe('day');
+  const sea = fishHabitat({ x: 510, y: 1375 })!;
+  const shark = (epoch: number) => fishWeights(sea, resolveSky(epoch)).find(({ id }) => id === 'shark')!.weight;
+  expect(shark(midnight)).toBeGreaterThan(shark(midday));
 });
 
 test('old saves and in-flight legacy fish retain their IDs, counts and generic total', () => {

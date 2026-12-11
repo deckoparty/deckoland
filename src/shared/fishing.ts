@@ -113,7 +113,7 @@ const preferences: Record<FishId, FishPreference> = {
   catfish: {
     base: 17,
     zone: { 'pond-center': 1.55, 'pond-edge': 0.85 },
-    time: { night: 1.75 },
+    time: { night: 1.55, midnight: 1.75 },
     weather: { rain: 1.7 },
   },
   perch: { base: 20, zone: { 'pond-center': 1.45 }, time: { morning: 1.4 }, weather: { snow: 1.2 } },
@@ -122,7 +122,12 @@ const preferences: Record<FishId, FishPreference> = {
   clownfish: { base: 16, zone: { shallows: 2.0, 'open-shore': 0.55 }, time: { day: 1.35 }, weather: { clear: 1.35 } },
   tuna: { base: 12, zone: { shallows: 0.55, 'open-shore': 1.85 }, time: { morning: 1.4 }, weather: { rain: 1.3 } },
   marlin: { base: 10, zone: { shallows: 0.5, 'open-shore': 1.8 }, time: { day: 1.5 } },
-  shark: { base: 8, zone: { shallows: 0.5, 'open-shore': 1.65 }, time: { night: 1.55 }, weather: { rain: 1.35 } },
+  shark: {
+    base: 8,
+    zone: { shallows: 0.5, 'open-shore': 1.65 },
+    time: { night: 1.55, midnight: 1.75 },
+    weather: { rain: 1.35 },
+  },
   whale: { base: 6, zone: { shallows: 0.45, 'open-shore': 1.7 }, time: { dawn: 1.65 }, weather: { snow: 1.4 } },
 };
 

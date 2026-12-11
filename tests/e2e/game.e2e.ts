@@ -508,9 +508,12 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   // The bobber is interactive in the bite window.
   const before = await page.evaluate(() => window.deckoTest.get().scale);
   // The clock is pinned only for this real cast/reel; world movement and input stay real.
-  await page.evaluate((epoch) => {
-    Date.now = () => epoch;
-  }, Date.parse('2026-12-11T12:00:11.198+09:00'));
+  await page.evaluate(
+    (epoch) => {
+      Date.now = () => epoch;
+    },
+    islandDayStart(0) + ISLAND_DAY_MS / 2 + 3308,
+  );
   await tapWorld(page, 510, 1350);
   await page.waitForFunction(() => window.deckoTest.get().fishing, null, { timeout: 7000 });
   expect(await page.evaluate(() => window.deckoTest.get().fishing)).toMatchObject({ species: 'clownfish' });
