@@ -36,6 +36,38 @@ only when GitHub reports no queue.
 GitHub's built-in workflow token does not normally trigger workflow runs from
 its own actions; `merge_group` is not a documented exception.
 
+### Native REST canary using the existing base workflow token
+
+For the first test, set `DECKOLAND_QUEUE_NATIVE_CANARY_PRS` to the numbers of
+two harmless PRs, one same-repository and one trusted fork. Then set
+`DECKOLAND_MERGE_MODE=queue-native`. With no canary allowlist, this mode does
+not enqueue anything. Use the literal `*` only after both automatic canaries
+have passed and general intake is intended. Drafts, conflicts, changed heads,
+untrusted forks, held PRs, and stacked PRs are not eligible.
+
+The default-branch workflow requests only the native queue action for the
+exact successful CI head, with no rule bypass. It does not run PR code or
+download artifacts. An accepted async request is pending; an enqueued result
+is not a merge. Observe a new `merge_group` CI with required `check` on the
+queue ref, then confirm the PR was merged through that group and that actual
+`main` received its own push CI. Invoke no manual queue command for these
+canaries. If GitHub rejects the API call, or a queued PR fails to trigger
+real merge-group CI, restore `queue-manual`. Do not dispatch a fake group
+check or weaken the rules. An already queued canary may need separate
+removal during rollback.
+
+The workflow polls the existing API request for a bounded time. It does not
+retry the write on HTTP errors, reschedule failed groups, or dispatch CI after
+an enqueue. This prevents recurring retries from re-enqueueing the same
+failed group. The REST contract documents base repository Contents write for
+GitHub App installation tokens, so a separately authorized repository-only
+App using the same native REST action is a fallback if the built-in token
+cannot produce real merge-group events.
+
+- [GitHub REST native queue admission](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10#merge-a-pull-request-asynchronously)
+
+### Existing App GraphQL route
+
 1. Register or authorize an App dedicated to `deckoparty/deckoland` and
    install it for **this repository only**. Start with repository **Pull
    requests: Read and write** (plus GitHub's automatic **Metadata: Read**).

@@ -5,6 +5,8 @@ import { IDLE_SLEEP_MS, IDLE_WALK_HOME_MS } from '../../src/shared/content';
 import { HARBOR, HARBOR_BOAT } from '../../src/shared/island';
 import { houseMailbox } from '../../src/shared/mail';
 
+import { ISLAND_DAY_MS, islandDayStart, SEASON_DAYS } from '../../src/shared/seasons';
+
 const MEADOW = { w: 192, h: 192 };
 
 test('village forecast follows the active weather setting and returns focus to the world', async ({ page }) => {
@@ -22,6 +24,33 @@ test('village forecast follows the active weather setting and returns focus to t
   await page.click('#closeModal');
   await page.click('#forecastButton');
   await expect(page.locator('#forecastDays li').filter({ hasText: '눈' })).toHaveCount(7);
+});
+
+test('the village clock visibly crosses dawn, midnight and a season boundary', async ({ page }) => {
+  const start = islandDayStart(SEASON_DAYS - 1);
+  const clockAt = async (hour: number, minute = 0) => {
+    await page.clock.setFixedTime(start + ((hour * 60 + minute) * ISLAND_DAY_MS) / 1440);
+  };
+  await clockAt(3, 59);
+  await boot(page, '/?test');
+  for (const [hour, phase] of [
+    [3, '심야'],
+    [4, '새벽'],
+    [7, '아침'],
+    [11, '정오'],
+    [17, '황혼'],
+    [20, '밤'],
+  ] as const) {
+    await clockAt(hour + 0.25);
+    await expect(page.locator('#clock')).toHaveText(phase);
+  }
+  await expect(page.locator('#seasonLabel')).toHaveText('봄 28일');
+  await clockAt(24);
+  await expect(page.locator('#clock')).toHaveText('심야');
+  await expect(page.locator('#seasonLabel')).toHaveText('여름 1일');
+  await page.click('#forecastButton');
+  await expect(page.locator('#forecastNote')).toHaveText('1년 차 여름 1일 · 심야 00:00');
+  await expect(page.locator('#forecastDays li').nth(1)).toContainText('여름 2일');
 });
 
 async function boot(page: Page, url: string): Promise<void> {
@@ -262,10 +291,18 @@ test('shared idle Decko walks home before showing work without coins or public c
 });
 
 test('shared space: two players meet, chat and see the same ground edits', async ({ browser }, testInfo) => {
-  const first = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const second = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  test.setTimeout(120_000);
+  const first = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Asia/Seoul' });
+  const second = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    timezoneId: 'America/Los_Angeles',
+  });
   const a = await first.newPage();
   const b = await second.newPage();
+  await b.addInitScript((offset) => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + offset;
+  }, 4 * ISLAND_DAY_MS);
   await boot(a, '/?test&intro');
   await a.click('#arrival-new');
   await a.fill('#world-name', '봄 강변');
@@ -283,6 +320,8 @@ test('shared space: two players meet, chat and see the same ground edits', async
   expect(await b.evaluate(() => window.deckoTest.get().slot)).toBe(1);
   await expect.poll(() => a.evaluate(() => window.deckoTest.get().peers.map((p) => p.name))).toEqual(['민트']);
   await expect(a.locator('#spaceCount')).toHaveText('2/6');
+
+  await expect(b.locator('#seasonLabel')).toHaveText((await a.locator('#seasonLabel').textContent())!);
 
   // Player two walks from the orchard to player one's door and waves.
   expect(await b.evaluate(() => window.deckoTest.go({ x: 470, y: 440 }))).toBe(true);

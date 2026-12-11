@@ -13,6 +13,8 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
+import { farmAction } from '../shared/farm-action';
+import { farmWeather } from '../shared/farm-weather';
 import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
@@ -369,6 +371,27 @@ export function applyAction(
         profile.fishing = null;
         mark('');
         break;
+      case 'farm': {
+        const { x, y } = user.player;
+        if (x == null || y == null || !walking.clear(x, y) || garden.blockedByObject(space.ground, x, y)) break;
+        const outcome = farmAction(
+          garden,
+          space.ground,
+          profile.pocket,
+          { x, y },
+          profile.slot,
+          now,
+          farmWeather,
+          m.op,
+          m.index,
+          m.kind,
+        );
+        if (outcome.ok) {
+          if (m.op === 'reap') profile.harvest++;
+          mark(outcome.message, true);
+        } else message = outcome.message;
+        break;
+      }
       case 'tend': {
         if (typeof m.op !== 'string') break;
         const resource = gatherKind(m.op);
@@ -519,7 +542,7 @@ export function applyAction(
           message = '상점에서 살 수 있어요.';
           break;
         }
-        const sale = buyItem(profile, m.op, hasIslandFinish(space.map));
+        const sale = buyItem(profile, m.op, hasIslandFinish(space.map), now);
         if (!sale.ok) {
           message = sale.message;
           break;

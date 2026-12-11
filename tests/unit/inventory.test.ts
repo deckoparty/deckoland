@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { arrangeBag, decodeBag, itemCount, itemTool } from '../../src/client/ui/inventory';
+import { arrangeBag, decodeBag, farmItemChoice, itemCount, itemTool } from '../../src/client/ui/inventory';
+import { CROP_IDS } from '../../src/shared/farming';
 import { canSpend, pocketSchema, starterPocket } from '../../src/shared/pocket';
 import { buyItem } from '../../src/shared/shop';
 
@@ -34,4 +35,27 @@ test('a newly bought cart takes the first free quick slot so it can be ridden ri
   expect(bag.indexOf('cart')).toBe(0);
   expect(bag.indexOf('seeds')).toBeGreaterThanOrEqual(5);
   expect(itemTool('cart')).toBeNull();
+});
+
+test('named farm stacks use the same bag and spill to pages without moving selected shortcuts', () => {
+  const state = {
+    pocket: starterPocket(false),
+    harvest: 2,
+    fruit: 3,
+    fish: 4,
+    bought: true,
+    potted: false,
+  };
+  Object.assign(state.pocket, { axes: 1, pickaxes: 1, hoes: 1, pathKits: 1, rods: 1, carts: 1, stone: 1, wood: 1 });
+  const all = Object.fromEntries(CROP_IDS.map((id) => [id, 1]));
+  state.pocket.farm = { seeds: all, produce: all, can: true, sprinklers: 2 };
+  const bag = arrangeBag(decodeBag(['rod', 'farm:can', null, 'axe']), (key) => itemCount(state, key));
+  expect(bag.slice(0, 5)).toEqual(['rod', 'farm:can', 'cart', 'axe', null]);
+  expect(bag.filter(Boolean)).toHaveLength(46);
+  expect(bag).toContain('farm:seed:turnip');
+  expect(bag).toContain('farm:produce:turnip');
+  expect(decodeBag(bag)).toEqual(bag);
+  expect(farmItemChoice('farm:seed:turnip')).toEqual({ op: 'sow', crop: 'turnip' });
+  expect(farmItemChoice('farm:produce:turnip')).toBeUndefined();
+  expect(itemCount(state, 'farm:sprinkler')).toBe(2);
 });

@@ -6,12 +6,17 @@ on:
     paths:
       - ".github/workflows/desktop-downloads.yml"
       - "scripts/desktop-download-version.ts"
+      - "scripts/desktop-download-cadence.ts"
       - "scripts/build-download-windows.ps1"
       - "scripts/plan-desktop-download.sh"
       - "scripts/publish-desktop-download.sh"
   workflow_run:
     workflows: ["CI"]
     types: [completed]
+  workflow_dispatch:
+  schedule:
+    # Reconcile main's history; queued events may be replaced by GitHub Actions.
+    - cron: "17,47 * * * *"
 
 permissions:
   contents: read
@@ -26,10 +31,11 @@ jobs:
       github.repository == 'deckoparty/deckoland' &&
       (github.event_name == 'pull_request' || (vars.DESKTOP_DOWNLOADS_ENABLED == 'true' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_branch == 'main' &&
-      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
-      github.event.workflow_run.conclusion == 'success'))
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -41,10 +47,12 @@ jobs:
       base: ${{ steps.plan.outputs.base }}
       base_sha: ${{ steps.plan.outputs.base_sha }}
       sha: ${{ steps.plan.outputs.sha }}
+      ci_run: ${{ steps.plan.outputs.ci_run }}
+      ci_attempt: ${{ steps.plan.outputs.ci_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -53,9 +61,6 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          DOWNLOAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          DOWNLOAD_CI_RUN: ${{ github.event.workflow_run.id }}
-          DOWNLOAD_CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             # Read-only proof of the real NSIS stamp path; never reaches publish.
@@ -67,9 +72,14 @@ jobs:
               echo "base=pr-build-only"
               echo "base_sha=$GITHUB_SHA"
               echo "sha=$GITHUB_SHA"
+              echo "ci_run=pr-build-only"
+              echo "ci_attempt=0"
             } >> "$GITHUB_OUTPUT"
           else
-            scripts/plan-desktop-download.sh
+            selected="$(scripts/plan-desktop-download.sh)"
+            if [[ -n "$selected" ]]; then
+              jq -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$selected" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
   windows:
@@ -80,25 +90,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
+          path: policy
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           ref: ${{ needs.plan.outputs.sha }}
+          path: source
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: .bun-version
+          bun-version-file: source/.bun-version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .nvmrc
+          node-version-file: source/.nvmrc
           package-manager-cache: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          workspaces: source/src-tauri -> target
           key: windows-download
       - run: bun install --frozen-lockfile
+        working-directory: source
       - name: Stamp and verify the isolated unsigned installer
         shell: pwsh
+        working-directory: source
         env:
           DECKOLAND_UPDATER_PUBLIC_KEY: ""
           DOWNLOAD_SHA: ${{ needs.plan.outputs.sha }}
@@ -106,7 +124,9 @@ jobs:
           DOWNLOAD_SOURCE_VERSION: ${{ needs.plan.outputs.source }}
           DOWNLOAD_BASE_TAG: ${{ needs.plan.outputs.base }}
           DOWNLOAD_BASE_SHA: ${{ needs.plan.outputs.base_sha }}
-        run: ./scripts/build-download-windows.ps1
+          DOWNLOAD_CI_RUN: ${{ needs.plan.outputs.ci_run }}
+          DOWNLOAD_CI_ATTEMPT: ${{ needs.plan.outputs.ci_attempt }}
+        run: ../policy/scripts/build-download-windows.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deckoland-download-windows-${{ needs.plan.outputs.sha }}
@@ -115,17 +135,21 @@ jobs:
           retention-days: 14
 
   publish:
-    if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
+    if: >-
+      (github.event_name == 'workflow_run' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected && vars.DESKTOP_DOWNLOADS_ENABLED == 'true' && needs.plan.outputs.version != ''
     needs: [plan, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: desktop-downloads
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -144,4 +168,6 @@ jobs:
           DOWNLOAD_BASE_TAG: ${{ needs.plan.outputs.base }}
           DOWNLOAD_BASE_SHA: ${{ needs.plan.outputs.base_sha }}
           DOWNLOAD_BUILD_RUN: ${{ github.run_id }}
+          DOWNLOAD_CI_RUN: ${{ needs.plan.outputs.ci_run }}
+          DOWNLOAD_CI_ATTEMPT: ${{ needs.plan.outputs.ci_attempt }}
         run: scripts/publish-desktop-download.sh release

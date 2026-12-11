@@ -3509,29 +3509,37 @@ html.app #focusRoom {
   right: var(--edge-right);
   transform: none;
   margin: 0;
-  padding: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
-html.app :is(#focus, #app-village) {
+/* The walk has no button: drag the sitting Decko out of the window (E also works). The button stays for screen readers only. */
+html.app #focus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html.app #app-village {
   display: grid;
   grid-column: auto;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 58px;
+  height: 58px;
   min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
   cursor: pointer;
 }
-html.app #focus {
-  background: var(--leaf);
-  color: #fff;
-}
-html.app #app-village {
-  background: var(--paper-2);
-  color: var(--ink);
-}
-html.app :is(#focus, #app-village) svg {
+html.app #app-village svg {
   width: 28px;
   height: 28px;
   fill: none;
@@ -3543,7 +3551,7 @@ html.app :is(#focus, #app-village) svg {
 html.app #appGrowth {
   top: auto;
   bottom: calc(var(--edge-bottom) + 6px);
-  width: calc(100% - var(--edge-left) - var(--edge-right) - 126px);
+  width: calc(100% - var(--edge-left) - var(--edge-right) - 78px);
   min-height: 70px;
   gap: 12px;
   padding: 8px 16px 8px 14px;
@@ -3615,7 +3623,7 @@ html.app #app-village:focus-visible {
   transform: translateX(20px);
 }
 
-/* Night mode: warm paper turns into dusk ink, the meadow and the village go dark, windows stay lit. */
+/* Dark mode changes the interface and the room backdrop, not the island's actual time. */
 html.dark {
   color-scheme: dark;
   color: #f1e8d4;
@@ -3643,10 +3651,6 @@ html.dark .title-screen {
     radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
-}
-/* The weather layer carries the overcast haze; at night it must not lift the sky back to grey. */
-html.dark #weather {
-  filter: brightness(0.4);
 }
 
 .app-rename {
@@ -3899,4 +3903,41 @@ body[data-hut] #stage #note {
   #hutLeave kbd {
     display: none;
   }
+}
+
+.held-farm {
+  max-width: min(290px, 80vw);
+  margin: 0 auto 4px;
+  background: #f2e8ce;
+  color: #4b543d;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.held-farm {
+  min-height: 44px;
+  border: 0;
+  pointer-events: auto;
+  font: inherit;
+}
+.pocket-pages {
+  margin: 0.55rem auto 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
+}
+.pocket-pages button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.7rem;
+  border: 1px solid #c7bc94;
+  background: #f6ead3;
+  color: #4b543d;
+  font: inherit;
+}
+.pocket-pages button:disabled {
+  opacity: 0.45;
 }
