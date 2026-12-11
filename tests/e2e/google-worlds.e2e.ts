@@ -133,3 +133,62 @@ test('returns to the proven guest after Google sign-in before connecting the acc
     await fresh.close();
   }
 });
+
+test('a Google session cannot claim a legacy resident without the old passkey', async ({ browser, baseURL }) => {
+  const key = process.env.DECKO_TEST_ACCOUNT_KEY;
+  test.skip(!key, 'Run the separate local Google fixture browser test.');
+  const cookie = await new SignJWT({ sub: crypto.randomUUID().replaceAll('-', '').repeat(2) })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('deckoland')
+    .setAudience('session')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(new TextEncoder().encode(key));
+  const context = await browser.newContext({ baseURL });
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await page.route('**/api/account', (route) =>
+      route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
+    );
+    await page.goto('/');
+    await page.getByRole('button', { name: '월드 목록', exact: true }).click();
+    await page.locator('#arrival-new').click();
+    await page.locator('#world-name').fill('복구 마을');
+    await page.locator('#arrival-name').fill('복구 주민');
+    await page.locator('#world-submit').click();
+    await expect(page.locator('#arrival')).toBeHidden();
+    await menu(page, '내 덱코');
+    await page.getByRole('button', { name: '패스키 등록' }).click();
+    await expect(page.getByRole('button', { name: '패스키 바꾸기' })).toBeEnabled();
+    const room = await page.evaluate(() => {
+      const saved = Object.keys(JSON.parse(localStorage.getItem('deckoland-worlds') ?? '{}'))[0];
+      localStorage.clear();
+      return saved;
+    });
+    expect(room).toMatch(/^[a-f0-9]{32}$/);
+    await page.unroute('**/api/account');
+    await context.addCookies([{ url: baseURL!, name: 'deckoland-session', value: cookie, httpOnly: true }]);
+    await page.goto(`/?login=link#space=${room}`);
+    await expect(page.getByRole('button', { name: '패스키로 입장' })).toBeVisible();
+    expect((await (await page.request.get('/api/account')).json()).worlds).toEqual([]);
+    await page.getByRole('button', { name: '패스키로 입장' }).click();
+    await expect(page.locator('#profileName')).toHaveValue('복구 주민');
+    expect((await (await page.request.get('/api/account')).json()).worlds).toEqual([]);
+    await page.locator('#profileGoogle').click();
+    await expect(page.locator('#profileGoogleStatus')).toHaveText('Google 계정에 연결됐어요.');
+  } finally {
+    await context.close();
+  }
+});

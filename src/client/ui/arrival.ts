@@ -480,8 +480,10 @@ export function arrival(
   }
 
   buttonEl('arrival-resume').onclick = () => showPasskey(inviteCode(code.value), buttonEl('arrival-resume'));
-  buttonEl('arrival-resume-back').onclick = () =>
+  buttonEl('arrival-resume-back').onclick = () => {
+    linkRoom = undefined;
     showLibrary(passkeyReturn?.classList.contains('world-row') ? undefined : passkeyReturn);
+  };
   passkey.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
