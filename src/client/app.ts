@@ -61,7 +61,7 @@ import {
 import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
-import { islandSeason, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
+import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
 import { buyItem, withObject } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
@@ -858,7 +858,7 @@ export class Game {
       const name = CROPS[crop.id].name;
       if (mode?.op === 'discard') return `${name} · 작물 걷어내기`;
       if (progress.ready) return `${name} · 수확 가능`;
-      if (progress.dormant) return `${name} · 제철을 기다려요`;
+      if (progress.dormant) return `${name} · ${SEASON_NAMES[CROPS[crop.id].season]}에 다시 자라요`;
       return (
         name +
         ' · ' +
