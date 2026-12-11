@@ -78,7 +78,6 @@ export function arrival(
   let terrainsDrawn = false;
   let villageStep = false;
   let previewSeed = '';
-  let paintedSeed = '';
   const viewport = window.visualViewport;
   const ACCESSORY_NAMES: Array<[string, string]> = [
     ['none', '없음'],
@@ -412,8 +411,8 @@ export function arrival(
       caption.textContent = preset.name;
       if (preset.recipe) {
         const miniature = document.createElement('canvas');
-        miniature.width = 152;
-        miniature.height = 84;
+        miniature.width = 328;
+        miniature.height = 174;
         miniature.setAttribute('aria-hidden', 'true');
         label.append(radio, miniature, caption);
         paintTerrainPreview(miniature, preset.recipe, true);
@@ -459,8 +458,10 @@ export function arrival(
     el('arrival-accessory-field').hidden = next.mode !== 'solo';
     if (next.mode === 'solo') {
       drawTerrains();
-      const defaultIsland = el('arrival-terrains').querySelector<HTMLInputElement>('input[value=""]');
-      if (defaultIsland) defaultIsland.checked = true;
+      const choices = el('arrival-terrains').querySelectorAll<HTMLInputElement>('input');
+      // Focus a real map to begin with, without giving every newcomer the same layout.
+      const index = Number.parseInt(previewSeed.slice(-1), 16) % TERRAIN_PRESETS.length;
+      if (choices[index]) choices[index].checked = true;
     }
     ticket.classList.add('setup');
     delete ticket.dataset.setupStep;
@@ -477,7 +478,7 @@ export function arrival(
       if (next.mode === 'solo') {
         villageStep = true;
         ticket.dataset.setupStep = 'village';
-        paintVillage();
+        updateVillageChoice();
       }
       buttonEl('world-submit').hidden = false;
       adjustViewport();
@@ -515,14 +516,9 @@ export function arrival(
     );
   }
 
-  function paintVillage(): void {
+  function updateVillageChoice(): void {
     const selected = form.querySelector<HTMLInputElement>('input[name="arrival-terrain"]:checked')?.value;
     const preset = TERRAIN_PRESETS.find((candidate) => candidate.recipe.seed === selected);
-    const recipe = selectedRecipe();
-    if (recipe && recipe.seed !== paintedSeed) {
-      paintTerrainPreview(canvasEl('sp-village'), recipe);
-      paintedSeed = recipe.seed;
-    }
     el('setup-caption').textContent = preset?.name ?? '처음 보는 섬';
   }
 
@@ -543,7 +539,7 @@ export function arrival(
     const submit = buttonEl('world-submit');
     submit.hidden = !isVillage;
     submit.textContent = '마을로 들어가기';
-    if (isVillage) paintVillage();
+    if (isVillage) updateVillageChoice();
     else repaint();
     content.scrollTop = 0;
     adjustViewport();
@@ -561,7 +557,7 @@ export function arrival(
   }
   buttonEl('arrival-next').onclick = nextFirstStep;
   buttonEl('arrival-avatar-back').onclick = () => setFirstStep(false);
-  el('arrival-terrains').addEventListener('change', paintVillage);
+  el('arrival-terrains').addEventListener('change', updateVillageChoice);
 
   let passkeyReturn: HTMLElement | undefined;
   function showPasskey(room = '', trigger?: HTMLElement): void {
@@ -610,7 +606,6 @@ export function arrival(
   });
   title.addEventListener('input', () => {
     title.setCustomValidity('');
-    if (villageStep) paintVillage();
   });
   code.addEventListener('input', () => {
     code.removeAttribute('aria-invalid');

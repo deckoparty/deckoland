@@ -8,7 +8,7 @@ const sizes = [
   ['wide', 1440, 900, false],
 ] as const;
 
-async function assertFits(page: Page): Promise<void> {
+async function assertFits(page: Page, avatarOnly = true): Promise<void> {
   const measure = () =>
     page.locator('#arrival').evaluate((dialog) => {
       const card = dialog.querySelector('.arrival-content')!;
@@ -28,7 +28,7 @@ async function assertFits(page: Page): Promise<void> {
     });
   await expect.poll(async () => (await measure()).fits, { timeout: 3000 }).toBe(true);
   const result = await measure();
-  expect(result.preview).toBeGreaterThan(60);
+  if (avatarOnly) expect(result.preview).toBeGreaterThan(60);
   expect(result.pageScroll).toBe(0);
 }
 
@@ -43,6 +43,7 @@ for (const [id, width, height, touch] of sizes) {
     try {
       const page = await context.newPage();
       await page.goto(`/?test&title${id === 'desktop-app' ? '&app' : ''}`);
+      await expect(page.locator('#title-start')).toBeFocused();
       await page.locator('#title-start').press('Enter');
       const avatar = page.locator('#arrival[data-setup-step="avatar"]');
       await expect(avatar).toBeVisible();
@@ -73,21 +74,21 @@ for (const [id, width, height, touch] of sizes) {
       await avatar.locator('#arrival-next').click();
       const village = page.locator('#arrival[data-setup-step="village"]');
       await expect(village).toBeVisible();
-      await expect(village.locator('#sp-village')).toBeVisible();
+      const maps = village.locator('#arrival-terrains canvas');
+      await expect(maps).toHaveCount(4);
+      expect(
+        new Set(await maps.evaluateAll((canvases) => canvases.map((c) => (c as HTMLCanvasElement).toDataURL()))).size,
+      ).toBe(4);
       await expect(village.locator('#arrival-name')).toBeHidden();
       await expect(village.getByRole('group', { name: '살고 싶은 섬' })).toBeInViewport();
       await expect(page.locator('#arrival details, #arrival summary')).toHaveCount(0);
-      const before = await village.locator('#sp-village').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
       const nextIsland = village.getByRole('radio', { name: '폭포가 흐르는 섬', exact: true });
       if (touch) await nextIsland.tap();
       else await nextIsland.check();
       await expect(nextIsland).toBeChecked();
-      await expect
-        .poll(() => village.locator('#sp-village').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()))
-        .not.toBe(before);
       await village.locator('#world-name').fill('모래별 마을');
       await expect(village.locator('#setup-caption')).toHaveText('폭포가 흐르는 섬');
-      await assertFits(page);
+      await assertFits(page, false);
       if (process.env.DECKO_ARRIVAL_CAPTURES)
         await page.screenshot({ path: `${process.env.DECKO_ARRIVAL_CAPTURES}/${id}-village.png` });
       await village.locator('#arrival-avatar-back').click();

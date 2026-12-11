@@ -28,7 +28,7 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
   await page.screenshot({ path: info.outputPath('character.png') });
   await page.locator('#arrival-name').fill('새싹');
   await page.locator('#arrival-next').click();
-  await expect(page.locator('#sp-village')).toBeVisible();
+  await expect(page.locator('#arrival-terrains canvas').first()).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(title).toBeHidden();

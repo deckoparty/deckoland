@@ -965,7 +965,7 @@ export class VillageScene extends Phaser.Scene {
       game.sound.beep(125, 0.04);
     }
 
-    const quiet = this.quiet();
+    const quiet = game.arriving || this.quiet();
     if (!quiet && this.lastMoveHit && this.wallGap > 0.095 && this.bumpAge > 0.2) {
       this.bumpAge = 0;
       this.bumpDirection = Math.abs(game.heading.x) > 0.3 ? game.heading.x : 0;

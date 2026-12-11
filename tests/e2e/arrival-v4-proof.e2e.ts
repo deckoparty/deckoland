@@ -6,6 +6,7 @@ for (const preset of TERRAIN_PRESETS) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?test&title');
+    await expect(page.locator('#title-start')).toBeFocused();
     await page.locator('#title-start').press('Enter');
     await page.locator('#arrival-name').fill('하늬');
     await page.locator('#arrival-next').click();
