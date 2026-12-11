@@ -5,11 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="./pet.css" />
     <title>작은 덱코</title>
+    <script src="./pet.js" defer></script>
   </head>
   <body>
-    <main aria-label="데스크톱 친구">
-      <button type="button" aria-label="덱코에게 인사하기"><span aria-hidden="true"></span></button>
+    <main class="pet-home" aria-label="작은 덱코의 집">
+      <div class="pet-room">
+        <span class="pet-window" aria-hidden="true"></span>
+        <button type="button" aria-label="덱코에게 인사하기">
+          <span class="pet-sprite" aria-hidden="true"></span>
+          <svg class="pet-heart" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+            <path d="M10 17.2 3.6 11a4.2 4.2 0 0 1 5.9-6l.5.6.5-.6a4.2 4.2 0 0 1 5.9 6z" />
+          </svg>
+        </button>
+      </div>
       <p>작은 덱코</p>
+      <span class="pet-status" role="status"></span>
     </main>
   </body>
 </html>

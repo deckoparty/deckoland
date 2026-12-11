@@ -13,17 +13,58 @@ body {
   text-align: center;
 }
 
-main p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  font-weight: 650;
+.pet-home {
+  width: min(100%, 158px);
+  padding: 8px 9px 7px;
+  box-sizing: border-box;
 }
 
-main button {
+.pet-home p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pet-room {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  height: 100px;
+  overflow: hidden;
+  border: 1px solid #c1a983;
+  border-radius: 12px;
+  background: linear-gradient(#f2e4c3 0 75%, #cda77b 75% 78%, #e5c395 78% 100%);
+  box-shadow: inset 0 2px #fffae8a0;
+}
+
+.pet-room::before {
+  position: absolute;
+  inset: 78% 0 0;
+  background: repeating-linear-gradient(0deg, transparent 0 6px, #a17b592c 6px 7px);
+  content: "";
+}
+
+.pet-window {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  width: 29px;
+  height: 23px;
+  border: 2px solid #c89970;
+  border-radius: 7px 7px 4px 4px;
+  background:
+    linear-gradient(90deg, transparent 47%, #e7bc91 47% 53%, transparent 53%),
+    linear-gradient(0deg, #9cb88e 16%, #acd1c9 16% 100%);
+  box-shadow: inset 0 0 0 2px #fdf0c8;
+  pointer-events: none;
+}
+
+.pet-room button {
   position: relative;
   display: block;
-  width: 114px;
-  height: 108px;
+  width: 109px;
+  height: 87px;
   padding: 0;
   appearance: none;
   background: transparent;
@@ -31,45 +72,90 @@ main button {
   cursor: pointer;
 }
 
-main button::before {
+.pet-room button::before {
   position: absolute;
-  bottom: 12px;
-  left: 26px;
-  width: 61px;
-  height: 9px;
+  bottom: 6px;
+  left: 25px;
+  width: 59px;
+  height: 8px;
   border-radius: 50%;
-  background: #88935e2e;
+  background: #88685035;
   content: "";
 }
 
-main button span {
+.pet-sprite {
   position: absolute;
-  top: 19px;
-  left: 0;
-  width: 113px;
-  height: 83px;
-  background: url("./pet-decko.webp") no-repeat -10px -19px / 135px auto;
-  transform-origin: 50% 95%;
+  top: 8px;
+  left: 4px;
+  width: 100px;
+  height: 75px;
+  background: url("./pet-decko.webp") no-repeat -8px -15px / 116px auto;
+  transform-origin: center 92%;
 }
 
-main button:focus-visible {
-  border-radius: 16px;
+.pet-room button:focus-visible {
+  border-radius: 12px;
   outline: 2px solid #4f7556;
-  outline-offset: 4px;
+  outline-offset: -3px;
+}
+
+.pet-heart {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  opacity: 0;
+  fill: #d96861;
+  stroke: #fff3d8;
+  stroke-width: 1.2px;
+  pointer-events: none;
+}
+
+.pet-home[data-greeting] .pet-heart {
+  opacity: 1;
+}
+
+.pet-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  main button span {
-    transition: transform 170ms ease-out;
+  .pet-sprite {
+    transition: transform 150ms ease-out;
   }
 
-  main button:hover span,
-  main button:focus-visible span {
-    transform: translateY(-2px) rotate(-4deg);
+  .pet-room button:hover .pet-sprite,
+  .pet-room button:focus-visible .pet-sprite {
+    transform: translateY(-2px) rotate(-3deg);
   }
 
-  main button:active span {
-    transform: scaleY(0.9);
+  .pet-room button:active .pet-sprite {
+    transform: scaleY(0.92);
+  }
+
+  .pet-home[data-greeting] .pet-sprite {
+    animation: pet-hello 320ms ease-out;
+  }
+
+  .pet-home[data-greeting] .pet-heart {
+    animation: pet-heart-pop 320ms ease-out;
+  }
+
+  @keyframes pet-hello {
+    45% {
+      transform: translateY(-6px) rotate(4deg);
+    }
+  }
+
+  @keyframes pet-heart-pop {
+    from {
+      opacity: 0;
+      transform: translateY(5px) scale(0.75);
+    }
   }
 }
 
