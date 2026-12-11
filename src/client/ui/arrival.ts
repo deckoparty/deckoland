@@ -79,7 +79,6 @@ export function arrival(
   let previewSeed = '';
   let paintedSeed = '';
   const viewport = window.visualViewport;
-  const advanced = buttonEl('arrival-advanced');
   const ACCESSORY_NAMES: Array<[string, string]> = [
     ['none', '없음'],
     ['leaf', '새싹'],
@@ -402,33 +401,25 @@ export function arrival(
     if (terrainsDrawn) return;
     terrainsDrawn = true;
     const picker = el('arrival-terrains');
-    for (const [i, preset] of TERRAIN_PRESETS.entries()) {
+    for (const preset of [...TERRAIN_PRESETS, { seed: '', name: '처음 보는 섬' }]) {
       const label = document.createElement('label');
       const radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'arrival-terrain';
       radio.value = preset.seed;
-      const canvas = document.createElement('canvas');
-      canvas.width = 240;
-      canvas.height = 136;
-      canvas.setAttribute('aria-hidden', 'true');
-      label.append(radio, canvas, preset.name);
+      const caption = document.createElement('span');
+      caption.textContent = preset.name;
+      if (preset.seed) {
+        const miniature = document.createElement('canvas');
+        miniature.width = 152;
+        miniature.height = 84;
+        miniature.setAttribute('aria-hidden', 'true');
+        label.append(radio, miniature, caption);
+        paintTerrainPreview(miniature, { version: 3, seed: preset.seed }, true);
+      } else label.append(radio, caption);
       picker.append(label);
-      setTimeout(() => paintTerrainPreview(canvas, preset.seed), i * 40);
     }
   }
-
-  function toggleAdvanced(open: boolean): void {
-    ticket.classList.toggle('advanced', open);
-    advanced.setAttribute('aria-expanded', String(open));
-    el('terrain-field').hidden = !open;
-    if (open) drawTerrains();
-    else for (const radio of el('arrival-terrains').querySelectorAll<HTMLInputElement>('input')) radio.checked = false;
-    el('arrival-accessories').closest('fieldset')!.hidden = !open;
-    if (!open && villageStep) paintVillage();
-  }
-
-  advanced.onclick = () => toggleAdvanced(advanced.getAttribute('aria-expanded') !== 'true');
 
   function configure(next: Task): void {
     if (__IOS_SOLO__ && next.mode !== 'solo') return;
@@ -438,7 +429,7 @@ export function arrival(
     }
     task = next;
     villageStep = false;
-    previewSeed = firstRun ? newWorldId() : '';
+    previewSeed = next.mode === 'solo' ? newWorldId() : '';
     const identity = game.library.identity;
     library.hidden = true;
     form.hidden = false;
@@ -463,9 +454,13 @@ export function arrival(
     (radios.find((option) => option.value === identity?.kind) ?? radios[0])!.checked = true;
     repaint();
     status.textContent = '';
-    // Keep the first run to name and color; village name, shape and terrain are optional.
-    advanced.hidden = next.mode !== 'solo';
-    toggleAdvanced(false);
+    el('terrain-field').hidden = next.mode !== 'solo' || firstRun;
+    el('arrival-accessory-field').hidden = next.mode !== 'solo';
+    if (next.mode === 'solo') {
+      drawTerrains();
+      const defaultIsland = el('arrival-terrains').querySelector<HTMLInputElement>('input[value=""]');
+      if (defaultIsland) defaultIsland.checked = true;
+    }
     ticket.classList.add('setup');
     delete ticket.dataset.setupStep;
     ticket.classList.toggle('simple', firstRun);
@@ -478,6 +473,11 @@ export function arrival(
     } else {
       el('arrival-step').hidden = true;
       el('avatar-identity-fields').hidden = false;
+      if (next.mode === 'solo') {
+        villageStep = true;
+        ticket.dataset.setupStep = 'village';
+        paintVillage();
+      }
       buttonEl('world-submit').hidden = false;
       adjustViewport();
       (next.mode === 'join' ? name : title).focus({ preventScroll: true });
@@ -511,10 +511,10 @@ export function arrival(
     const preset = TERRAIN_PRESETS.find((candidate) => candidate.seed === selected);
     const seed = selected || previewSeed;
     if (seed && seed !== paintedSeed) {
-      paintTerrainPreview(canvasEl('sp-village'), seed, 'arrival');
+      paintTerrainPreview(canvasEl('sp-village'), { version: 3, seed });
       paintedSeed = seed;
     }
-    el('setup-caption').textContent = preset?.name ?? `${title.value.trim() || '내 마을'} · 섬 둘러보기`;
+    el('setup-caption').textContent = preset?.name ?? '처음 보는 섬';
   }
 
   function setFirstStep(isVillage: boolean): void {
@@ -528,7 +528,7 @@ export function arrival(
     title.required = isVillage;
     el('avatar-identity-fields').hidden = isVillage;
     el('world-title-field').hidden = !isVillage;
-    advanced.hidden = !isVillage;
+    el('terrain-field').hidden = !isVillage;
     buttonEl('arrival-next').hidden = isVillage;
     buttonEl('arrival-avatar-back').hidden = !isVillage;
     const submit = buttonEl('world-submit');
@@ -601,7 +601,7 @@ export function arrival(
   });
   title.addEventListener('input', () => {
     title.setCustomValidity('');
-    if (firstRun && villageStep) paintVillage();
+    if (villageStep) paintVillage();
   });
   code.addEventListener('input', () => {
     code.removeAttribute('aria-invalid');
@@ -625,15 +625,12 @@ export function arrival(
     const identity = { name: player, kind, color: dye.value };
     game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
-      const useAdvanced = advanced.getAttribute('aria-expanded') === 'true';
-      const seed = useAdvanced
-        ? form.querySelector<HTMLInputElement>('input[name="arrival-terrain"]:checked')?.value
-        : undefined;
-      const selectedSeed = seed || (firstRun ? previewSeed : undefined);
+      const seed = form.querySelector<HTMLInputElement>('input[name="arrival-terrain"]:checked')?.value;
+      const selectedSeed = seed || previewSeed;
       const saved = game.openSolo(
         newWorldId(),
         worldName,
-        { ...identity, accessory: useAdvanced ? accessory() : 'none' },
+        { ...identity, accessory: accessory() },
         selectedSeed ? { version: 3, seed: selectedSeed } : undefined,
       );
       finish();

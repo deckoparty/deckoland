@@ -19,17 +19,13 @@ export function deckoColor(mount: HTMLElement, changed: (color: string) => void)
 
   const swatches = document.createElement('div');
   swatches.className = 'decko-swatches';
-  const details = document.createElement('details');
-  const toggle = document.createElement('summary');
-  toggle.textContent = '직접 고르기';
   const custom = document.createElement('label');
   custom.className = 'decko-custom-color';
-  custom.textContent = '내 색';
+  custom.textContent = '직접 고르기';
   const picker = document.createElement('input');
   picker.type = 'color';
   picker.id = `${mount.id}-custom`;
   custom.append(picker);
-  details.append(toggle, custom);
 
   const choices = colors.map(([name, color]) => {
     const label = document.createElement('label');
@@ -47,7 +43,6 @@ export function deckoColor(mount: HTMLElement, changed: (color: string) => void)
     radio.onchange = () => {
       if (!radio.checked) return;
       update(color);
-      details.open = false;
       changed(color);
     };
     return { name, radio };
@@ -63,7 +58,7 @@ export function deckoColor(mount: HTMLElement, changed: (color: string) => void)
     update(picker.value);
     changed(picker.value);
   };
-  field.append(legend, swatches, details);
+  field.append(legend, swatches, custom);
   mount.replaceChildren(field);
 
   return {
@@ -71,7 +66,6 @@ export function deckoColor(mount: HTMLElement, changed: (color: string) => void)
       return picker.value;
     },
     reset(color: string) {
-      details.open = false;
       update(color);
     },
   };

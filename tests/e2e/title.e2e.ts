@@ -20,7 +20,7 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
   await expect(page.locator('#arrival-identity')).toBeVisible();
   // Character first: the next scene asks where to settle.
   await expect(page.locator('#world-title-field')).toBeHidden();
-  await expect(page.locator('#arrival-avatars')).toBeHidden();
+  await expect(page.locator('#arrival-avatars')).toBeVisible();
   await expect(page.locator('#arrival-color')).toBeVisible();
   await expect(page.locator('#terrain-field')).toBeHidden();
   await expect(page.locator('#arrival-back')).toBeHidden();
@@ -102,9 +102,8 @@ test('the optional first-run settings keep the land preset and custom village na
   await expect(page.locator('#arrival-name')).toBeFocused();
   await page.locator('#arrival-name').fill('새싹');
   await page.locator('#arrival-next').click();
-  await page.getByRole('button', { name: '마을 자세히 설정' }).click();
   await expect(page.locator('#terrain-field')).toBeVisible();
-  await expect(page.locator('#arrival-terrains input')).toHaveCount(TERRAIN_PRESETS.length);
+  await expect(page.locator('#arrival-terrains input')).toHaveCount(TERRAIN_PRESETS.length + 1);
   const preset = TERRAIN_PRESETS[2];
   await page.getByRole('radio', { name: preset.name, exact: true }).check();
   await page.locator('#world-name').fill('노을 마을');
@@ -127,10 +126,10 @@ test('the compact app preview opens and resumes directly inside the house', asyn
   await expect(start).toBeFocused();
   await expect(start).toHaveCSS('outline-style', 'solid');
   await start.click();
-  await expect(page.locator('#arrival-advanced')).toBeHidden();
+  await expect(page.locator('#terrain-field')).toBeHidden();
   await page.locator('#arrival-name').fill('새싹');
   await page.locator('#arrival-next').click();
-  await expect(page.locator('#arrival-advanced')).toBeVisible();
+  await expect(page.locator('#terrain-field')).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#focusRoom')).toBeVisible();
   await expect(page.locator('#focus')).toHaveAttribute('aria-label', '산책가기');

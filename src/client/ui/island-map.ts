@@ -1,18 +1,11 @@
+import { CELL_H, CELL_W, cellCenter } from '../../shared/grid';
 import { type Point, villageMap } from '../../shared/village';
-import { BRIDGE_LANDING } from '../../shared/walkable';
 import type { Game } from '../app';
-import { A_TERRAIN_INK, WINTER_TERRAIN_INK } from '../render/a-surfaces';
-
-const bounds = villageMap.bounds;
-
-function fit(w: number, h: number) {
-  const scale = Math.min((w - 12) / bounds.w, (h - 12) / bounds.h);
-  return { scale, x: (w - bounds.w * scale) / 2 - bounds.x * scale, y: (h - bounds.h * scale) / 2 - bounds.y * scale };
-}
+import { overviewFit, paintOverviewBridge, paintOverviewTerrain } from './overview-terrain';
 
 export function mapClick(canvas: HTMLCanvasElement, event: MouseEvent): Point {
   const rect = canvas.getBoundingClientRect();
-  const view = fit(canvas.width, canvas.height);
+  const view = overviewFit(canvas.width, canvas.height);
   return {
     x: (((event.clientX - rect.left) * canvas.width) / rect.width - view.x) / view.scale,
     y: (((event.clientY - rect.top) * canvas.height) / rect.height - view.y) / view.scale,
@@ -22,70 +15,26 @@ export function mapClick(canvas: HTMLCanvasElement, event: MouseEvent): Point {
 export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): void {
   const c = canvas.getContext('2d')!;
   const winter = game.season === 'winter';
-  const ink = winter ? WINTER_TERRAIN_INK : A_TERRAIN_INK;
-  const { grid, shore, pond: lake, river, places } = game.layout.terrain;
+  const { places } = game.layout.terrain;
   const { width, height } = canvas;
-  const view = fit(width, height);
+  const view = overviewFit(width, height);
   const at = (p: Point) => ({ x: view.x + p.x * view.scale, y: view.y + p.y * view.scale });
-  const polygon = (points: readonly Point[], color: string) => {
-    c.fillStyle = color;
-    c.beginPath();
-    for (const [i, p] of points.entries()) {
-      const q = at(p);
-      if (i) c.lineTo(q.x, q.y);
-      else c.moveTo(q.x, q.y);
-    }
-    c.closePath();
-    c.fill();
-  };
-  const trace = (rings: readonly (readonly Point[])[]) => {
-    c.beginPath();
-    for (const ring of rings) {
-      for (const [i, p] of ring.entries()) {
-        const q = at(p);
-        if (i) c.lineTo(q.x, q.y);
-        else c.moveTo(q.x, q.y);
-      }
-      c.closePath();
-    }
-  };
-  c.fillStyle = grid || winter ? ink.water : '#83afb3';
+  c.fillStyle = winter ? '#759fb0' : '#609fa6';
   c.fillRect(0, 0, width, height);
-  if (grid) {
-    trace(grid.land.rings);
-    c.fillStyle = ink.grass;
-    c.fill('evenodd');
-  } else polygon(shore, winter ? ink.grass : '#b6c594');
+  paintOverviewTerrain(c, game.layout.terrain, view, { winter, bold: full });
   if (full) {
-    c.strokeStyle = winter ? '#d7e2da' : '#e4d7b6';
-    c.lineWidth = 3;
-    c.stroke();
-  }
-  c.save();
-  c.clip('evenodd');
-  if (grid) {
-    trace(grid.beach.rings);
-    c.fillStyle = ink.sand;
-    c.fill('evenodd');
-    c.fillStyle = ink.water;
-    for (const shape of [grid.river, grid.pond]) {
-      trace(shape.rings);
-      c.fill('evenodd');
+    const ground = game.state.ground;
+    c.fillStyle = '#dcc08d';
+    const w = CELL_W * view.scale;
+    const h = CELL_H * view.scale;
+    for (const key in ground.cells) {
+      if (game.layout.garden.groundKind(ground, +key, 0) !== 'path') continue;
+      const p = at(cellCenter(+key));
+      // The rectangles share edges so adjacent actual paths form one calm trace.
+      c.fillRect(p.x - w / 2, p.y - h / 2, w + 0.4, h + 0.4);
     }
-  } else {
-    polygon(river, winter ? ink.water : '#81a9af');
-    const pond = at(lake);
-    c.fillStyle = winter ? ink.water : '#81a9af';
-    c.beginPath();
-    c.ellipse(pond.x, pond.y, lake.rx * view.scale, lake.ry * view.scale, 0, 0, Math.PI * 2);
-    c.fill();
   }
-  c.restore();
-  const bridge = at(BRIDGE_LANDING);
-  const depth = BRIDGE_LANDING.h * view.scale;
-  const mark = Math.max(depth, full ? 4 : 2);
-  c.fillStyle = '#766b53';
-  c.fillRect(bridge.x, bridge.y + (depth - mark) / 2, BRIDGE_LANDING.w * view.scale, mark);
+  paintOverviewBridge(c, view, full);
   for (const slot of game.homeSlots) {
     const p = at(villageMap.homes[slot]!.door);
     const n = full ? 9 : 4;

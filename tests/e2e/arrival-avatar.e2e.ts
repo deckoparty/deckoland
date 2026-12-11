@@ -75,8 +75,18 @@ for (const [id, width, height, touch] of sizes) {
       await expect(village).toBeVisible();
       await expect(village.locator('#sp-village')).toBeVisible();
       await expect(village.locator('#arrival-name')).toBeHidden();
+      await expect(village.getByRole('group', { name: '살고 싶은 섬' })).toBeInViewport();
+      await expect(page.locator('#arrival details, #arrival summary')).toHaveCount(0);
+      const before = await village.locator('#sp-village').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+      const nextIsland = village.getByRole('radio', { name: '동쪽 물길', exact: true });
+      if (touch) await nextIsland.tap();
+      else await nextIsland.check();
+      await expect(nextIsland).toBeChecked();
+      await expect
+        .poll(() => village.locator('#sp-village').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()))
+        .not.toBe(before);
       await village.locator('#world-name').fill('모래별 마을');
-      await expect(village.locator('#setup-caption')).toContainText('모래별 마을');
+      await expect(village.locator('#setup-caption')).toHaveText('동쪽 물길');
       await assertFits(page);
       if (process.env.DECKO_ARRIVAL_CAPTURES)
         await page.screenshot({ path: `${process.env.DECKO_ARRIVAL_CAPTURES}/${id}-village.png` });
@@ -136,6 +146,11 @@ test('gamepad can select a color, advance, and return without losing the selecti
   await avatar.locator('#arrival-next').focus();
   await press(0);
   await expect(page.locator('#arrival[data-setup-step="village"]')).toBeVisible();
+  const options = page.locator('#arrival-terrains input');
+  await options.first().focus();
+  await press(15);
+  await expect(options.nth(1)).toBeChecked();
+  await expect(options.nth(1)).toBeFocused();
   await press(1);
   await expect(avatar).toBeVisible();
   await expect(color).toBeChecked();

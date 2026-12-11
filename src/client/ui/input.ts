@@ -237,7 +237,7 @@ export class Input {
       const setup = document.querySelector<HTMLDialogElement>('#arrival.setup[open]');
       this.gamePad = null;
       if (setup) {
-        const controls = Array.from(setup.querySelectorAll<HTMLElement>('button, input, summary')).filter(
+        const controls = Array.from(setup.querySelectorAll<HTMLElement>('button, input')).filter(
           (el) => el.getClientRects().length > 0 && !el.matches(':disabled'),
         );
         const active = document.activeElement;
@@ -245,6 +245,16 @@ export class Input {
         else if (pressed(0) && active instanceof HTMLElement && controls.includes(active)) {
           if (active.matches('input:not([type="radio"], [type="color"])')) active.focus();
           else active.click();
+        } else if (
+          active instanceof HTMLInputElement &&
+          active.name === 'arrival-terrain' &&
+          (pressed(14) || pressed(15))
+        ) {
+          const choices = controls.filter((el) => el instanceof HTMLInputElement && el.name === active.name);
+          const index = choices.indexOf(active);
+          const next = choices[(index + (pressed(15) ? 1 : -1) + choices.length) % choices.length];
+          next?.focus();
+          next?.click();
         } else if (controls.length && (pressed(12) || pressed(13) || pressed(14) || pressed(15))) {
           const i = controls.indexOf(active as HTMLElement);
           const forward = pressed(13) || pressed(15);

@@ -807,27 +807,20 @@ button {
   transform: translateY(-1px) rotate(45deg);
   filter: drop-shadow(0 0 1px #fff8e9);
 }
-.decko-colors details {
-  font-size: 13px;
-  color: var(--forest);
-}
-.decko-colors summary {
-  width: fit-content;
-  min-height: 44px;
-  line-height: 44px;
-  border-radius: 5px;
-  padding-inline: 3px;
-  cursor: pointer;
-}
 .decko-colors label.decko-custom-color {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-block: 2px 8px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--forest);
+  cursor: pointer;
 }
 .decko-custom-color input[type="color"] {
-  width: 62px;
-  padding: 4px;
+  width: 52px;
+  height: 44px;
+  padding: 6px;
   cursor: pointer;
 }
 #go.bite {
@@ -2796,10 +2789,8 @@ html.dark #arrival.setup[open] {
 #arrival.setup .decko-colors legend span {
   color: var(--setup-jade);
 }
-#arrival.setup .decko-colors summary {
+#arrival.setup .decko-colors .decko-custom-color {
   color: var(--setup-jade);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 #arrival.setup .decko-swatches {
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2841,29 +2832,84 @@ html.dark #arrival.setup[open] {
 .arrival-confirm:hover {
   background: #1c533c;
 }
-#arrival.setup #arrival-advanced {
-  width: fit-content;
-  min-height: 44px;
-  color: var(--setup-jade);
-}
-#arrival.simple:not(.advanced) .join-avatars,
-#arrival[data-setup-step="avatar"] :is(.join-avatars, #terrain-field) {
+#arrival.simple[data-setup-step="village"] .join-avatars {
   display: none;
 }
+#arrival.setup .join-avatars .avatar-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#arrival.setup .join-avatars .avatar-options label {
+  min-height: 44px;
+  font-size: 11px;
+  padding: 2px;
+}
+#arrival.setup .join-avatars .avatar-options canvas {
+  width: 36px;
+  height: 26px;
+}
+#terrain-field {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#terrain-field legend {
+  padding: 0;
+  margin-bottom: 3px;
+  font-weight: 750;
+  font-size: 13px;
+  color: var(--setup-jade);
+}
 .terrain-options {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 8px;
 }
 .terrain-options label {
-  min-height: 0;
-  padding: 4px 4px 7px;
-  border-radius: 12px;
-  font-size: 13px;
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 2px 3px 5px;
+  border-radius: 7px;
+  border-bottom: 2px solid #82663538;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(11px, 2.8vw, 13px);
   font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
 }
-.avatar-options.terrain-options canvas {
-  max-width: none;
-  border-radius: 9px;
+.terrain-options canvas {
+  width: min(100%, 78px);
+  height: 33px;
+  object-fit: contain;
+}
+.terrain-options label:not(:has(canvas)) {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  width: fit-content;
+  padding-inline: 9px;
+}
+.terrain-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.terrain-options label:has(:checked) {
+  background: #457c5120;
+  color: var(--setup-jade);
+  border-color: var(--setup-jade);
+}
+.terrain-options label:has(:focus-visible) {
+  outline: 2px solid var(--setup-jade);
+  outline-offset: -2px;
 }
 #arrival.setup .setup-preview {
   position: relative;
@@ -2950,6 +2996,192 @@ html.dark #arrival.setup[open] {
   #arrival.setup #arrival-identity {
     gap: 7px;
     margin-top: 8px;
+  }
+}
+
+/* Arrival is a stage and a dock, not a card over the game. The map and
+   avatar stay in the scene; a short viewport only scrolls the prop tray. */
+#arrival.setup[data-setup-step][open] {
+  --setup-paper: #f2dfb1;
+  --setup-ink: #fff2cb;
+  --setup-jade: #e1eab0;
+  --setup-foot: calc(max(var(--safe-bottom), 10px) + 53px);
+  padding-bottom: var(--setup-foot);
+  gap: clamp(14px, 4vw, 68px);
+  background:
+    linear-gradient(90deg, transparent 19%, #203f3280 62%, #1d382ce8),
+    radial-gradient(ellipse at 27% 43%, #fbe7ad91, #d9ddb02a 48%, transparent 70%);
+}
+#arrival.setup[data-setup-step] .arrival-content {
+  color: var(--setup-ink);
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  max-height: 100%;
+  padding: 8px 4px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #e0d9a26b transparent;
+}
+#arrival.setup[data-setup-step] .arrival-content h1 {
+  text-shadow: 0 2px #213c2c;
+  font-weight: 850;
+}
+#arrival.setup[data-setup-step] .arrival-step {
+  color: #e5e3a8;
+  margin-block: 4px 0;
+}
+#arrival.setup[data-setup-step] #arrival-identity {
+  gap: clamp(5px, 1.3vh, 12px);
+  margin-top: 9px;
+}
+#arrival.setup[data-setup-step] .arrival-nameplate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+#arrival.setup[data-setup-step] .arrival-nameplate input {
+  flex: 1 1 100px;
+  width: min(100%, 240px);
+  max-width: 240px;
+  min-width: 0;
+  min-height: 44px;
+  color: #352d20;
+  background: #f5e7be;
+  border: 1px solid #b99d6a;
+  border-radius: 8px;
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 -3px #d2b67c,
+    0 2px #152d25;
+}
+#arrival.setup[data-setup-step] :is(.decko-colors, .join-avatars) legend {
+  font-size: 12px;
+  margin-bottom: 2px;
+  font-weight: 750;
+}
+#arrival.setup[data-setup-step] .decko-colors {
+  width: min(100%, 350px);
+}
+#arrival.setup[data-setup-step] .decko-custom-color {
+  justify-content: flex-start;
+  min-height: 44px;
+  margin: -4px 0 0;
+}
+#arrival.setup[data-setup-step] .decko-custom-color input {
+  background-color: #eddfb6;
+  border: 1px solid #aa9167;
+  border-radius: 8px;
+}
+#arrival.setup[data-setup-step] .arrival-actions {
+  position: absolute;
+  z-index: 2;
+  inset: auto max(var(--safe-right), 14px) max(var(--safe-bottom), 10px) max(var(--safe-left), 14px);
+  margin: 0;
+  min-height: 44px;
+  gap: 12px;
+  align-items: center;
+}
+#arrival.setup[data-setup-step] .arrival-actions .textbtn {
+  color: var(--setup-ink);
+  background: #182d25;
+  border: 1px solid #d1d08c54;
+  padding-inline: 14px;
+  border-radius: 22px;
+}
+#arrival.setup[data-setup-step] .arrival-actions .arrival-confirm {
+  min-height: 44px;
+  color: #272c1d;
+  background: #f5df9f;
+  padding-inline: 14px;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 -3px #d6b873,
+    0 3px 0 #14271f;
+}
+#arrival.setup[data-setup-step] .join-avatars :is(.avatar-options, .chip-options) label {
+  color: #463b27;
+  background: #eee0b8;
+  border-color: transparent;
+  border-radius: 8px;
+}
+#arrival.setup[data-setup-step] .join-avatars label:has(:checked) {
+  background: #eff2bf;
+  border-color: #e7ea97;
+  box-shadow: inset 0 -3px #a8b378;
+}
+#arrival.setup[data-setup-step] .chip-options label {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-grid;
+  place-items: center;
+}
+#arrival.setup[data-setup-step] .terrain-options {
+  gap: 4px 6px;
+}
+#arrival.setup[data-setup-step] .terrain-options label {
+  color: #f7ebc7;
+  background: #263f30;
+  border: 1px solid #70846980;
+  box-shadow: inset 0 -2px #172f23;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 8px;
+  padding-block: 2px 4px;
+}
+#arrival.setup[data-setup-step] .terrain-options label:has(:checked) {
+  color: #3d3825;
+  background: #f5e4b4;
+  border-color: #f9eaa9;
+  box-shadow: inset 0 -3px #b8b17a;
+}
+#arrival.setup[data-setup-step]
+  :where(label:not(.arrival-nameplate):has(:focus-visible), button:focus-visible, input:focus-visible) {
+  outline: 2px solid #fff2b1;
+  outline-offset: 2px;
+}
+#arrival.setup[data-setup-step] .setup-preview {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+}
+#arrival.setup[data-setup-step] .setup-caption {
+  width: fit-content;
+  max-width: min(100%, 390px);
+  margin-inline: auto;
+  padding: 3px 13px 4px;
+  border: 1px solid #fff8d95e;
+  border-radius: 14px;
+  background: #193e30a3;
+  font-size: clamp(12px, 2vw, 17px);
+  line-height: 1.2;
+  text-shadow: none;
+}
+#arrival.setup[data-setup-step="avatar"] .setup-caption {
+  display: none;
+}
+@media (max-width: 520px) {
+  #arrival.setup[data-setup-step][open] {
+    grid-template: minmax(70px, 1fr) minmax(0, auto) / minmax(0, 1fr);
+    gap: 5px;
+    background:
+      linear-gradient(0deg, #19352cfb 0%, #1b382de0 36%, #29473791 65%, transparent 86%),
+      radial-gradient(ellipse at 49% 21%, #f9e9b782, #d9ddb029 44%, transparent 75%);
+  }
+  #arrival.setup[data-setup-step] .arrival-content {
+    max-height: calc(var(--setup-viewport, 100dvh) - var(--setup-top) - var(--setup-foot) - 75px);
+  }
+}
+@media (min-width: 521px) {
+  #arrival.setup[data-setup-step] .arrival-actions {
+    inset-inline: max(var(--safe-left), 8vw) max(var(--safe-right), 8vw);
+  }
+}
+@media (max-height: 410px) {
+  #arrival.setup[data-setup-step] .arrival-content h1 {
+    font-size: 22px;
+  }
+  #arrival.setup[data-setup-step] .terrain-options canvas {
+    height: 22px;
   }
 }
 
