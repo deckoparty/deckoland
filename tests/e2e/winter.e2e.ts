@@ -55,8 +55,10 @@ test('winter ground, world-space snowfall and walking marks are independent of w
   page,
 }, info) => {
   await openSavedIsland(page);
-  await expect(page.locator('#seasonLabel')).toHaveText(/^겨울(?: \d+일| 미리보기)$/);
-  await expect(page.locator('#weatherLabel')).toHaveText('맑음');
+  const date = page.locator('#seasonLabel');
+  await expect(date).toHaveText(/^(봄|여름|가을|겨울) \d+일$/);
+  const calendarDay = (await date.textContent())!;
+  await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'clear');
   const field = async () =>
     page.evaluate(() => {
       const { cam, scale } = window.deckoTest.get();
@@ -91,7 +93,7 @@ test('winter ground, world-space snowfall and walking marks are independent of w
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().snowPrints)).toBe(0);
 
   await settings(page, { weather: 'snow' });
-  await expect(page.locator('#weatherLabel')).toHaveText('눈');
+  await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'snow');
   await expect.poll(() => snowPixels(page)).toBeGreaterThan(0);
   const camX = await page.evaluate(() => window.deckoTest.get().cam!.x);
   await page.keyboard.down('ArrowRight');
@@ -103,7 +105,8 @@ test('winter ground, world-space snowfall and walking marks are independent of w
 
   await settings(page, { season: 'summer' });
   await expect(page.locator('#stage')).toHaveAttribute('data-season', 'summer');
-  await expect(page.locator('#weatherLabel')).toHaveText('눈'); // Manual snowfall does not turn the ground into winter.
+  await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'snow'); // Manual snowfall does not turn the ground into winter.
+  await expect(date).toHaveText(calendarDay);
   expect(await geometry()).toEqual(before);
   await page.reload();
   await page.getByRole('button', { name: title, exact: true }).press('Enter');

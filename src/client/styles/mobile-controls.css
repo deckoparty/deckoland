@@ -70,39 +70,20 @@ html.app #appSettingsPanel :is(#appSettingsClose, .app-tabs button) {
     position: static;
   }
   #stage .world-header .world-readout {
-    min-inline-size: 0;
-    min-block-size: 44px;
-    grid-template-columns: auto minmax(0, 1fr);
+    min-inline-size: 44px;
   }
   #stage .world-header .world-shortcuts {
     flex: none;
-  }
-  #stage .world-header #where {
-    overflow-wrap: anywhere;
-  }
-  #stage .world-header .world-readout > span:not(.wx) {
-    min-inline-size: 0;
-    flex-wrap: wrap;
-    row-gap: 2px;
-    overflow-wrap: anywhere;
   }
 }
 
 @media (max-width: 360px) {
   #stage .world-header .world-readout {
-    column-gap: 4px;
-    padding: 6px 7px;
+    gap: 4px;
+    padding-inline: 5px 7px;
   }
   #stage .world-header .world-readout .wx {
-    grid-row: 1;
-    inline-size: 27px;
-    block-size: 27px;
-  }
-  #stage .world-header .world-readout > span:not(.wx) {
-    grid-column: 1 / -1;
-    column-gap: 4px;
-  }
-  #stage .world-header .readout-dot {
-    display: none;
+    inline-size: 23px;
+    block-size: 23px;
   }
 }
