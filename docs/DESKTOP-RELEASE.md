@@ -19,7 +19,7 @@ Decko의 매 병합 패치 버전 증가와 달리, 덱코랜드는 **검토하�
 
 ## 일반 GitHub 다운로드 (인앱 업데이트와 별도)
 
-`DESKTOP_DOWNLOADS_ENABLED=true`를 승인한 경우에만 **Publish desktop GitHub downloads**가 작동합니다. 쓰기 작업은 보호된 main만 허용하는 `desktop-downloads` 환경에서 실행합니다. 현재 main의 실제 CI와 운영 배포 작업이 성공했고, 마지막 공개 버전 이후 데스크톱 소스나 빌드 입력이 바뀌었을 때만 동작합니다. 같은 커밋이나 문서·워크플로만 바뀐 커밋에는 발행하지 않습니다. 기존 릴리즈에 `latest.json`이 있으면 이 경로로 Latest를 변경하지 않습니다. 서명 업데이트 환경과 키는 공유하지 않습니다.
+`DESKTOP_DOWNLOADS_ENABLED=true`를 승인한 경우에만 **Publish desktop GitHub downloads**가 작동합니다. 쓰기 작업은 보호된 main만 허용하는 `desktop-downloads` 환경에서 실행합니다. 이 기능이 main에 들어간 시점 이후의 실제 PR 병합 커밋을 첫 부모 기록에서 읽어 오래된 순서로 하나씩 처리합니다. 문서만 바꾼 PR도 포함합니다. 각 커밋 자체의 보호된 main CI 집계 검사가 성공해야 하지만, 웹 운영 배포 성공을 요구하지는 않습니다. CI 완료 때 실행되며 예약 실행과 수동 실행으로 누락된 호출을 복구합니다. 같은 커밋은 중복 발행하지 않고, 더 새 버전을 공개한 뒤 이전 빌드가 Latest를 덮을 수 없습니다. 병합 큐가 중간 PR 커밋의 정확한 main CI를 생략했다면 그 커밋을 추측으로 배포하지 않습니다. 작업 로그에 PR 번호와 SHA를 남기고 정확한 검사가 확인될 때까지 뒤 버전도 대기합니다. 기존 릴리즈에 `latest.json`이 있으면 이 경로로 Latest를 변경하지 않습니다. 서명 업데이트 환경과 키는 공유하지 않습니다.
 
 빌드 번호는 검토된 소스 버전과 GitHub 태그·릴리즈 중 가장 높은 정식 SemVer의 다음 패치입니다. 태그는 검토된 소스 커밋을 가리킵니다. CI는 별도 체크아웃에서 `bun scripts/desktop-download-version.ts stamp <sourceVersion> <desktopVersion>`으로 package/Cargo/Cargo.lock/Tauri의 데스크톱 버전을 맞춘 뒤 빌드합니다. main이나 iOS 버전은 수정하지 않습니다. 같은 바이너리 버전을 재현하려면 태그를 체크아웃하고 `BUILD-INFO.json`의 두 버전으로 위 명령을 실행하세요. 소스와 설치 파일 체크섬은 릴리즈에 포함됩니다.
 

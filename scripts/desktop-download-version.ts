@@ -53,13 +53,13 @@ export function stampCargo(cargo: string, lock: string, source: string, version:
 }
 
 if (import.meta.main) {
-  const [operation, first, second] = process.argv.slice(2);
+  const [operation, first, second, explicitSource] = process.argv.slice(2);
   const packageFile = 'package.json';
   const packageJson = await Bun.file(packageFile).json();
   if (operation === 'plan' && first && second) {
     const tags = (await readFile(first, 'utf8')).split('\n').filter(Boolean);
     const pages = JSON.parse(await readFile(second, 'utf8')) as ReleaseRecord[][];
-    console.log(JSON.stringify(planDesktopVersion(packageJson.version, tags, pages.flat())));
+    console.log(JSON.stringify(planDesktopVersion(explicitSource ?? packageJson.version, tags, pages.flat())));
   } else if (operation === 'stamp' && first && second && semver.test(first) && semver.test(second)) {
     const confFile = 'src-tauri/tauri.conf.json';
     const conf = await Bun.file(confFile).json();
