@@ -159,7 +159,6 @@ jobs:
         # GITHUB_TOKEN merges do not trigger push workflows.
         run: gh workflow run ci.yml --ref main
 
-
   enqueue:
     # This default-branch-only job cannot merge directly and never checks out,
     # downloads, or runs anything from the candidate PR.
