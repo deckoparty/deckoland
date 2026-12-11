@@ -1174,6 +1174,8 @@ export class Game {
     window.clearTimeout(this.jumpRetry);
     this.correctElevationPosition(x, y);
     this.state.hunger = hunger;
+    // The authoritative reply is already settled to server time; do not decay it twice.
+    this.state.growthAt = this.worldNow();
     if (ok) this.sound.beep(398, 0.08);
     else this.notice('지금은 뛰어넘을 수 없어요.');
   }
