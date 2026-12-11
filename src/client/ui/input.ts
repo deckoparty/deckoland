@@ -77,7 +77,10 @@ export class Input {
       if (e.key === 'Escape') {
         if (composing) return;
         if (game.modal) this.actions.closePanel();
-        else if (game.friendChat) {
+        else if (game.farmSelection) {
+          e.preventDefault();
+          game.farmSelection = null;
+        } else if (game.friendChat) {
           e.preventDefault();
           this.actions.toggleChat();
         } else if (game.tool !== 'hand' && !e.repeat) game.equip('hand');
@@ -111,6 +114,7 @@ export class Input {
         this.actions.act();
       } else if (!e.repeat && !game.indoors && /^[1-7]$/.test(k)) {
         e.preventDefault();
+        game.farmSelection = null;
         if (game.gearMode) this.actions.useSlot(Number(k) - 1);
         else this.actions.equip(TOOLS[Number(k) - 1]!);
       } else if (!e.repeat && !game.indoors && k === 'q') {

@@ -68,6 +68,9 @@
         </button>
         <div class="tool-control">
           <span id="equipped">맨손</span>
+          <div id="farmAim" class="farm-aim" hidden>
+            <span id="farmStatus"></span><button id="farmCancel" type="button" aria-label="텃밭 도구 내려놓기" aria-keyshortcuts="Escape">×</button>
+          </div>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
             <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
             <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
@@ -333,6 +336,11 @@
                 <div hidden><dt>돌</dt><dd id="bagStone">0</dd></div>
               </dl>
             </div>
+            <section id="farmBag" class="farm-pocket" aria-labelledby="farmPocketTitle" hidden>
+              <h3 id="farmPocketTitle">텃밭</h3>
+              <div id="farmTools" class="farm-tools" aria-label="텃밭 도구"></div>
+              <ul id="freshProduce" aria-label="수확한 계절 작물"></ul>
+            </section>
             <details id="fishingJournal" class="fishing-journal" hidden>
               <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
               <ul id="fishingCatches" aria-label="잡은 물고기"></ul>
