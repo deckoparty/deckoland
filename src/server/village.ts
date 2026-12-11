@@ -712,7 +712,14 @@ export class VillageSpace extends DurableObject<VillageEnv> {
         delete player.sleeping;
         user.profile.elevationDebits = [
           ...(user.profile.elevationDebits ?? []).filter((entry) => entry.actorId !== player.id).slice(-11),
-          { actorId: player.id, ...intent, x: landing.x, y: landing.y },
+          {
+            actorId: player.id,
+            sequence: intent.sequence,
+            from: intent.from,
+            to: intent.to,
+            x: landing.x,
+            y: landing.y,
+          },
         ];
         this.store.write(space);
         this.share({ type: 'presence', ...presence(user, time) }, ws);
