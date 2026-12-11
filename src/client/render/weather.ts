@@ -1,7 +1,15 @@
 // Viewport-only atmosphere: sky tint, rain and snow on a transparent canvas.
 // It never touches the world or input; the clock and forecast only decide what to draw.
 
-const SEQUENCE = ['clear', 'rain', 'clear', 'snow', 'rain', 'clear'] as const;
+import { islandDay, islandHour, islandNoon, islandSeason, type Season, type SeasonSetting } from '../../shared/seasons';
+import { flakes, snowLayers } from './snowfall';
+
+const SEQUENCE = {
+  spring: ['clear', 'rain', 'clear', 'clear', 'rain', 'clear'],
+  summer: ['clear', 'rain', 'rain', 'clear', 'rain', 'clear'],
+  autumn: ['clear', 'rain', 'clear', 'clear', 'clear', 'clear'],
+  winter: ['clear', 'snow', 'clear', 'snow', 'clear', 'clear'],
+} as const;
 const TIMES = ['dawn', 'morning', 'day', 'evening', 'night'] as const;
 const WEATHER = ['clear', 'rain', 'snow'] as const;
 
@@ -13,6 +21,7 @@ export type WeatherSetting = 'auto' | WeatherKind;
 export interface Sky {
   weather: WeatherKind;
   time: TimeOfDay;
+  season: Season;
 }
 
 /** How much of the camera's travel each of the three particle layers follows (far to near). */
@@ -20,23 +29,30 @@ const DEPTH = [0.55, 0.8, 1] as const;
 const wrap = (n: number, m: number) => ((n % m) + m) % m;
 const lerp = (a: number, b: number, n: number) => a + (b - a) * n;
 
-/** A local calendar day identifies the same forecast and actual automatic weather. */
-function dayWeather(date: Date): WeatherKind {
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-  return SEQUENCE[wrap(day * 7 + Math.floor(day / 5), SEQUENCE.length)]!;
+function dayWeather(day: number, season: Season): WeatherKind {
+  const sequence = SEQUENCE[season];
+  return sequence[wrap(day * 7 + Math.floor(day / 5), sequence.length)]!;
 }
 
-export function forecast(now = Date.now(), weather: WeatherSetting = 'auto'): { date: Date; weather: WeatherKind }[] {
-  const today = new Date(now);
+export function forecast(now = Date.now(), weather: WeatherSetting = 'auto', season: SeasonSetting = 'auto') {
+  const today = islandDay(now);
   return Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, 12);
-    return { date, weather: weather === 'auto' ? dayWeather(date) : weather };
+    const day = today + i;
+    const date = islandNoon(day);
+    return {
+      date,
+      weather: weather === 'auto' ? dayWeather(day, islandSeason(date.getTime(), season)) : weather,
+    };
   });
 }
 
-/** Auto mode follows the device clock and a deterministic daily village forecast. */
-export function resolveSky(now = Date.now(), options: { time?: TimeSetting; weather?: WeatherSetting } = {}): Sky {
-  const hour = new Date(now).getHours();
+/** The same KST clock drives the island's season, hour and daily weather. */
+export function resolveSky(
+  now = Date.now(),
+  options: { time?: TimeSetting; weather?: WeatherSetting; season?: SeasonSetting } = {},
+): Sky {
+  const hour = islandHour(now);
+  const season = islandSeason(now, options.season);
   const time = TIMES.includes(options.time as TimeOfDay)
     ? (options.time as TimeOfDay)
     : hour >= 5 && hour < 7
@@ -50,8 +66,8 @@ export function resolveSky(now = Date.now(), options: { time?: TimeSetting; weat
             : 'night';
   const weather = WEATHER.includes(options.weather as WeatherKind)
     ? (options.weather as WeatherKind)
-    : dayWeather(new Date(now));
-  return { weather, time };
+    : dayWeather(islandDay(now), season);
+  return { weather, time, season };
 }
 
 export class Atmosphere {
@@ -86,19 +102,21 @@ export class Atmosphere {
     options: {
       time?: TimeSetting;
       weather?: WeatherSetting;
+      season?: SeasonSetting;
+      worldNow?: number;
       reducedMotion?: boolean;
-      /** Camera position in screen pixels, so rain and snow stay in the world instead of riding the camera. */
-      scroll?: { x: number; y: number };
+      view?: { x: number; y: number; zoom: number };
     } = {},
   ): Sky {
     const givenEpoch = Number.isFinite(nowMs) && nowMs > 1e11;
-    const wall = givenEpoch ? nowMs : Date.now();
+    const wall = options.worldNow ?? (givenEpoch ? nowMs : Date.now());
     const frame = givenEpoch ? nowMs : Number.isFinite(nowMs) ? nowMs : performance.now();
-    const { weather, time } = resolveSky(wall, options);
+    const sky = resolveSky(wall, options);
+    const { weather, time, season } = sky;
     const reduced = options.reducedMotion ?? !!this.reducedQuery?.matches;
-    if (!this.ctx) return { weather, time };
+    if (!this.ctx) return sky;
 
-    const key = `${weather}/${time}/${reduced}`;
+    const key = `${weather}/${time}/${season}/${reduced}`;
     const changed = key !== this.lastKey;
     const resized = this.size(frame, changed || frame < this.lastPaint);
     // A clear frozen overlay needs no repaint, and weather is drawn at about 30 Hz.
@@ -107,18 +125,19 @@ export class Atmosphere {
       !resized &&
       (weather === 'clear' || reduced || (frame - this.lastPaint >= 0 && frame - this.lastPaint < 30))
     ) {
-      return { weather, time };
+      return sky;
     }
     this.lastKey = key;
     this.lastPaint = frame;
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.sky(time, weather);
     const t = reduced ? 0 : wrap(frame / 1000, 10007);
-    const sx = reduced ? 0 : (options.scroll?.x ?? 0);
-    const sy = reduced ? 0 : (options.scroll?.y ?? 0);
+    const view = options.view ?? { x: 0, y: 0, zoom: 1 };
+    const sx = reduced ? 0 : view.x * view.zoom;
+    const sy = reduced ? 0 : view.y * view.zoom;
     if (weather === 'rain') this.rain(t, reduced, sx, sy);
-    if (weather === 'snow') this.snow(t, reduced, sx, sy);
-    return { weather, time };
+    if (weather === 'snow' && !reduced) this.snow(frame / 1000, view);
+    return sky;
   }
 
   private size(frame: number, force: boolean): boolean {
@@ -168,7 +187,7 @@ export class Atmosphere {
       this.wash(g);
     }
     if (weather === 'rain') this.wash('rgba(70,110,140,.09)');
-    if (weather === 'snow') this.wash('rgba(214,234,246,.19)');
+    if (weather === 'snow') this.wash('rgba(216,232,243,.075)');
   }
 
   // Nearer layers slide further as the camera walks, which gives rain and snow real depth.
@@ -194,23 +213,16 @@ export class Atmosphere {
     }
   }
 
-  private snow(t: number, reduced: boolean, sx: number, sy: number): void {
+  private snow(t: number, view: { x: number; y: number; zoom: number }): void {
     const ctx = this.ctx!;
-    const { w, h } = this;
-    for (let layer = 0; layer < 3; layer++) {
+    const frame = { ...view, width: this.w, height: this.h };
+    for (const [index, layer] of snowLayers.entries()) {
       ctx.beginPath();
-      for (let i = layer; i < this.motes.length; i += 3) {
-        if (reduced && i % 4) continue;
-        const p = this.motes[i]!;
-        const r = lerp(0.85, 2.5, p.s);
-        const x =
-          wrap(p.x * (w + 24) + Math.sin(p.o * 18 + t * 0.8) * 15 + t * (5 + 11 * p.v) - sx * DEPTH[layer]!, w + 24) -
-          12;
-        const y = wrap(p.y * (h + 24) + t * (17 + 34 * p.v) - sy * DEPTH[layer]!, h + 24) - 12;
+      flakes(index, frame, t, (x, y, r) => {
         ctx.moveTo(x + r, y);
         ctx.arc(x, y, r, 0, Math.PI * 2);
-      }
-      ctx.fillStyle = ['rgba(251,254,255,.44)', 'rgba(245,252,255,.62)', 'rgba(255,255,255,.90)'][layer]!;
+      });
+      ctx.fillStyle = `rgba(255,253,244,${layer.opacity})`;
       ctx.fill();
     }
   }

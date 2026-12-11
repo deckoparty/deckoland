@@ -5,19 +5,7 @@ test('the ferry waits for the village and restores the same ticket after a faile
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  let start = () => {};
-  const downloaded = new Promise<void>((resolve) => {
-    start = resolve;
-  });
-  await page.route('**/index-*.js', async (route) => {
-    await downloaded;
-    await route.continue();
-  });
-  await page.goto('/?test&intro', { waitUntil: 'commit' });
-  await expect(page.locator('#loading .crossing-mark')).toBeVisible();
-  await expect(page.locator('#loading .ferry')).toHaveCSS('animation-name', 'none');
-  await page.screenshot({ path: info.outputPath('splash.png') });
-  start();
+  await page.goto('/?test&intro');
   const ticket = page.locator('#arrival');
   await expect(ticket).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();

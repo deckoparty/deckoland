@@ -73,6 +73,39 @@ function roof(g: CanvasRenderingContext2D, base: string, edge: string): void {
   g.restore();
 }
 
+/** Lay curved snow over the existing roof; the eave and its original paint still show. */
+export function paintARoofSnow(g: CanvasRenderingContext2D, w: number, h: number): void {
+  g.save();
+  g.scale(w / 190, h / 150);
+  const cap = (color: string, drop: number) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(31, 57 + drop);
+    g.quadraticCurveTo(40, 42, 48, 29);
+    g.quadraticCurveTo(51, 24, 60, 26);
+    g.quadraticCurveTo(98, 29, 136, 25);
+    g.quadraticCurveTo(143, 25, 147, 32);
+    g.quadraticCurveTo(154, 43, 164, 57 + drop);
+    g.quadraticCurveTo(161, 61 + drop, 149, 58 + drop);
+    g.quadraticCurveTo(137, 55 + drop, 125, 60 + drop);
+    g.quadraticCurveTo(117, 62 + drop, 103, 59 + drop);
+    g.quadraticCurveTo(86, 54 + drop, 75, 60 + drop);
+    g.quadraticCurveTo(65, 62 + drop, 52, 57 + drop);
+    g.quadraticCurveTo(39, 54 + drop, 31, 57 + drop);
+    g.fill();
+  };
+  cap('#bacccb', 3.5);
+  cap('#edf1e7', 0);
+  g.strokeStyle = '#fbfaf0b0';
+  g.lineWidth = 1.7;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(60, 33);
+  g.quadraticCurveTo(104, 38, 135, 32);
+  g.stroke();
+  g.restore();
+}
+
 /** The cast shadow belongs to the ground, not the depth-sorted facade. */
 export function paintAHouseShadow(g: CanvasRenderingContext2D, w: number, h: number): void {
   g.save();

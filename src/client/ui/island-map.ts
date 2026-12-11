@@ -1,7 +1,7 @@
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import type { Game } from '../app';
-import { A_TERRAIN_INK as ink } from '../render/a-surfaces';
+import { A_TERRAIN_INK, WINTER_TERRAIN_INK } from '../render/a-surfaces';
 
 const bounds = villageMap.bounds;
 
@@ -21,6 +21,8 @@ export function mapClick(canvas: HTMLCanvasElement, event: MouseEvent): Point {
 
 export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): void {
   const c = canvas.getContext('2d')!;
+  const winter = game.season === 'winter';
+  const ink = winter ? WINTER_TERRAIN_INK : A_TERRAIN_INK;
   const { grid, shore, pond: lake, river, places } = game.layout.terrain;
   const { width, height } = canvas;
   const view = fit(width, height);
@@ -47,15 +49,15 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
       c.closePath();
     }
   };
-  c.fillStyle = grid ? ink.water : '#83afb3';
+  c.fillStyle = grid || winter ? ink.water : '#83afb3';
   c.fillRect(0, 0, width, height);
   if (grid) {
     trace(grid.land.rings);
     c.fillStyle = ink.grass;
     c.fill('evenodd');
-  } else polygon(shore, '#b6c594');
+  } else polygon(shore, winter ? ink.grass : '#b6c594');
   if (full) {
-    c.strokeStyle = '#e4d7b6';
+    c.strokeStyle = winter ? '#d7e2da' : '#e4d7b6';
     c.lineWidth = 3;
     c.stroke();
   }
@@ -71,9 +73,9 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
       c.fill('evenodd');
     }
   } else {
-    polygon(river, '#81a9af');
+    polygon(river, winter ? ink.water : '#81a9af');
     const pond = at(lake);
-    c.fillStyle = '#81a9af';
+    c.fillStyle = winter ? ink.water : '#81a9af';
     c.beginPath();
     c.ellipse(pond.x, pond.y, lake.rx * view.scale, lake.ry * view.scale, 0, 0, Math.PI * 2);
     c.fill();
@@ -87,7 +89,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   for (const slot of game.homeSlots) {
     const p = at(villageMap.homes[slot]!.door);
     const n = full ? 9 : 4;
-    c.fillStyle = slot === game.slot ? '#f5eed4' : '#647e62';
+    c.fillStyle = slot === game.slot ? (winter ? '#8c765a' : '#f5eed4') : '#647e62';
     c.fillRect(p.x - n * 0.5, p.y - n, n, n);
   }
   if (full) {

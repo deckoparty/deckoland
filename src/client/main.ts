@@ -3,11 +3,15 @@ import Phaser from 'phaser';
 import { cellAt } from '../shared/gardening';
 import { villageMap } from '../shared/village';
 import { Game } from './app';
+import { APP_MODE, DESKTOP } from './desktop';
 import { PropsPainter } from './render/props';
 import { type Client, VillageScene } from './render/scene';
 import { Atmosphere } from './render/weather';
 import { canvasEl, el } from './ui/dom';
 import { createHud } from './ui/hud';
+
+document.documentElement.classList.toggle('app', APP_MODE);
+document.documentElement.classList.toggle('desktop', DESKTOP);
 
 const game = new Game();
 const painter = new PropsPainter();
@@ -19,7 +23,11 @@ const hud = createHud(
   game,
   painter,
   () => scene?.game.canvas.focus({ preventScroll: true }),
-  () => scene?.enter(),
+  () => {
+    scene?.enter();
+    // In the small app window the house is the home screen: go straight in, and stay.
+    if (APP_MODE && !game.indoors) game.act('home');
+  },
 );
 const client: Client = {
   game,
@@ -63,6 +71,8 @@ if (new URLSearchParams(location.search).has('test')) {
         idle: game.idle,
         autoWorking: game.autoWorking,
         tool: game.tool,
+        season: game.season,
+        snowPrints: scene?.inspectSnow() ?? 0,
         waterBursts: game.fx.filter((f) => f.kind === 'water').length,
         peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, autoWorking }) => ({
           id,

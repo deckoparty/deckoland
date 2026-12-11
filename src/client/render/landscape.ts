@@ -9,9 +9,9 @@ import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
 import { paintGridIsland } from './a-grid-art';
-import { paintAHouse, paintAHouseShadow, paintAShop } from './a-house';
+import { paintAHouse, paintAHouseShadow, paintARoofSnow, paintAShop } from './a-house';
 import { paintAPalm } from './a-palm';
-import { paintAShrub } from './a-surfaces';
+import { paintAShrub, paintASurface } from './a-surfaces';
 import { paintATree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
@@ -475,6 +475,10 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
+  private winterFloor?: HTMLCanvasElement;
+  private readonly coast: Rect;
+  private readonly houseCaps: Phaser.GameObjects.Image[] = [];
+  private readonly shopCap?: Phaser.GameObjects.Image;
   private readonly shopBox: Rect;
   private readonly surf: Surf;
   private readonly current: AWaterMotion | null;
@@ -488,21 +492,13 @@ export class Landscape {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly terrain: Terrain,
+    private winter = false,
   ) {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
     const margin = CAMERA_SEA_MARGIN;
-    const coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
-    this.add(
-      'island-floor',
-      coast,
-      GROUND,
-      (g) => {
-        if (terrain.grid) paintGridIsland(g, coast, terrain.grid);
-        else islandFloor(g, coast, this.floor, terrain);
-      },
-      1,
-    );
+    this.coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
+    this.add('island-floor', this.coast, GROUND, (g) => this.drawFloor(g), 1);
     const grid = terrain.grid;
     this.surf = new Surf(
       scene,
@@ -512,13 +508,7 @@ export class Landscape {
     );
     this.current = grid ? new AWaterMotion(scene, grid, GROUND + 1.25) : null;
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
-    const turf = variation.getContext();
-    const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
-    shade.addColorStop(0, '#697d4d24');
-    shade.addColorStop(1, '#697d4d00');
-    turf.fillStyle = shade;
-    turf.fillRect(0, 0, 128, 128);
-    variation.refresh();
+    this.drawTurfShade(variation);
     for (const [x, y, w, h] of [
       [-940, 328, 530, 270],
       [-516, 695, 410, 210],
@@ -707,6 +697,10 @@ export class Landscape {
     this.add('village-shop', shop, footprint.y + footprint.h + 1, (g, w, h) =>
       grid ? paintAShop(g, w, h, ROOFS.blue, shopDoor) : building(g, w, h, shopDoor, 'blue', true),
     );
+    if (grid) {
+      this.shopCap = this.add('snow-shop-roof', shop, footprint.y + footprint.h + 1.01, paintARoofSnow);
+      this.shopCap.setVisible(this.winter);
+    }
     const exteriorBox = (position: Point): Rect => {
       const box = houseBox(position);
       if (!grid) return box;
@@ -719,7 +713,10 @@ export class Landscape {
         grid ? paintAHouse(g, w, h, ROOFS[roof]) : building(g, w, h, 0.68, roof, false),
       );
     }
-    if (grid) this.texture('a-house-shadow', homeBox, paintAHouseShadow);
+    if (grid) {
+      this.texture('a-house-shadow', homeBox, paintAHouseShadow);
+      this.texture('snow-home-roof', homeBox, paintARoofSnow);
+    }
     for (const { slot, door } of villageMap.homes) {
       const box = houseBox(door);
       const image = scene.add
@@ -729,6 +726,14 @@ export class Landscape {
         .setDisplaySize(box.w, box.h)
         .setVisible(false);
       if (grid) {
+        const cap = scene.add
+          .image(box.x, box.y, 'snow-home-roof')
+          .setOrigin(0)
+          .setDepth(door.y - 8.99)
+          .setDisplaySize(box.w, box.h)
+          .setVisible(false);
+        this.houseCaps[slot] = cap;
+        this.images.push(cap);
         const shadow = scene.add
           .image(box.x, box.y, 'a-house-shadow')
           .setOrigin(0)
@@ -741,6 +746,44 @@ export class Landscape {
       this.houses[slot] = image;
       this.images.push(image);
     }
+  }
+
+  private drawFloor(g: CanvasRenderingContext2D): void {
+    if (this.terrain.grid) paintGridIsland(g, this.coast, this.terrain.grid, this.winter);
+    else {
+      if (this.winter && !this.winterFloor) {
+        const sheet = document.createElement('canvas');
+        sheet.width = sheet.height = TILE;
+        paintASurface(sheet.getContext('2d')!, 'grass', TILE, TILE, true);
+        this.winterFloor = sheet;
+      }
+      g.save();
+      islandFloor(g, this.coast, (this.winter && this.winterFloor) || this.floor, this.terrain);
+      g.restore();
+    }
+  }
+
+  private drawTurfShade(texture: Phaser.Textures.CanvasTexture): void {
+    const turf = texture.getContext();
+    turf.clearRect(0, 0, 128, 128);
+    const shade = turf.createRadialGradient(64, 64, 10, 64, 64, 64);
+    shade.addColorStop(0, this.winter ? '#7393a51e' : '#697d4d24');
+    shade.addColorStop(1, '#697d4d00');
+    turf.fillStyle = shade;
+    turf.fillRect(0, 0, 128, 128);
+    texture.refresh();
+  }
+
+  setWinter(winter: boolean): void {
+    if (winter === this.winter) return;
+    this.winter = winter;
+    const texture = this.scene.textures.get('island-floor') as Phaser.Textures.CanvasTexture;
+    const g = texture.getContext();
+    g.clearRect(0, 0, texture.width, texture.height);
+    this.drawFloor(g);
+    texture.refresh();
+    this.drawTurfShade(this.scene.textures.get('turf-tone') as Phaser.Textures.CanvasTexture);
+    this.shopCap?.setVisible(winter);
   }
 
   /** The painted building and its entrance, not the empty grass around its shadow. */
@@ -789,6 +832,7 @@ export class Landscape {
     if (image && image.texture.key !== key) image.setTexture(key);
     image?.setVisible(visible).setAlpha(alpha);
     this.houseShadows[slot]?.setVisible(visible).setAlpha(alpha);
+    this.houseCaps[slot]?.setVisible(visible && this.winter).setAlpha(alpha);
   }
 
   private texture(

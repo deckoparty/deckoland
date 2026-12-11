@@ -6,9 +6,11 @@ import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing'
 import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { incomeRate, nextCareer } from '../../shared/income';
+import { islandDate, KST, SEASON_NAMES, validSeason } from '../../shared/seasons';
 import { shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
+import { APP_MODE, petImage, startWalk } from '../desktop';
 import { isIosApp, shareFromApp, watchAppInvites } from '../mobile';
 import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
@@ -113,7 +115,13 @@ const TOOL_LABEL: Record<Tool, string> = {
   mailbox: '우체통',
 };
 const WEATHER_LABEL: Record<string, string> = { clear: '맑음', rain: '비', snow: '눈' };
-const clockFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+const clockFormat = new Intl.DateTimeFormat('ko-KR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: KST,
+});
+const forecastDay = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', timeZone: KST });
 
 export interface Hud {
   input: Input;
@@ -667,21 +675,21 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (name === 'forecast') {
       el('forecastNote').textContent =
         game.state.weather === 'auto'
-          ? '마을의 가상 날씨예요. 날씨는 매일 바뀌어요.'
-          : '설정에서 고른 날씨가 계속 적용돼요.';
+          ? `마을은 지금 ${SEASON_NAMES[game.season]}이에요. 예보는 한국 날짜를 기준으로 해요.`
+          : '설정에서 고른 날씨가 내 화면에만 계속 적용돼요.';
       const list = el('forecastDays');
       list.replaceChildren();
-      const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short' });
-      for (const [i, day] of forecast(Date.now(), game.state.weather).entries()) {
+      for (const [i, day] of forecast(game.worldNow(), game.state.weather, game.state.season).entries()) {
         const item = document.createElement('li');
-        const dow = day.date.getDay();
+        const local = islandDate(day.date.getTime());
+        const dow = local.getUTCDay();
         item.className = [i === 0 ? 'today' : '', dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''].filter(Boolean).join(' ');
         const when = document.createElement('span');
         when.className = 'fc-when';
         const name = document.createElement('b');
-        name.textContent = i === 0 ? '오늘' : weekday.format(day.date);
+        name.textContent = i === 0 ? '오늘' : forecastDay.format(day.date);
         const date = document.createElement('small');
-        date.textContent = `${day.date.getMonth() + 1}/${day.date.getDate()}`;
+        date.textContent = `${local.getUTCMonth() + 1}/${local.getUTCDate()}`;
         when.append(name, date);
         const icon = document.createElement('span');
         icon.className = 'wx fc-icon';
@@ -722,7 +730,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawShare();
     }
     if (name === 'settings') {
-      for (const k of ['weather', 'time'] as const) selectEl(`set-${k}`).value = game.state[k];
+      for (const k of ['weather', 'time', 'season'] as const) selectEl(`set-${k}`).value = game.state[k];
       inputEl('lowMotion').checked = game.state.lowMotion;
       el('cameraRangeRow').hidden = !game.gearMode;
       selectEl('cameraRange').value = game.state.cameraRange;
@@ -769,7 +777,15 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
   }
 
+  async function walk(): Promise<void> {
+    const kind = game.state.kind;
+    const image = petImage(painter, kind, game.state.accessory, avatarColor(game.state.color, kind));
+    if (!(await startWalk(image, game.state.name || '덱코'))) game.notice('산책은 데스크톱 앱에서 할 수 있어요.');
+  }
+
   const act = (): void => {
+    // In the app window the house is home: the exit button is a walk on the real desktop instead.
+    if (APP_MODE && game.indoors) return void walk();
     if (!game.indoors && !game.modal && !game.friendChat && game.tool === 'hand' && game.near() === 'harbor') {
       game.harborAction?.();
       return;
@@ -888,6 +904,18 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
+  if (APP_MODE) {
+    buttonEl('focus').textContent = '바탕 화면 산책';
+    const village = buttonEl('app-village');
+    village.hidden = false;
+    village.onclick = () => {
+      if (!game.indoors) return;
+      el('stage').classList.add('app-excursion');
+      game.act();
+      syncChat();
+      focusCanvas();
+    };
+  }
   buttonEl('focus').onclick = act;
   buttonEl('career-upgrade').onclick = () => game.improveCareer();
   buttonEl('go').onclick = act;
@@ -973,11 +1001,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       9_000,
     );
   };
-  for (const k of ['weather', 'time'] as const) {
+  for (const k of ['weather', 'time', 'season'] as const) {
     selectEl(`set-${k}`).onchange = () => {
       const value = selectEl(`set-${k}`).value;
       if (k === 'weather') game.state.weather = value as Profile['weather'];
-      else game.state.time = value as Profile['time'];
+      else if (k === 'time') game.state.time = value as Profile['time'];
+      else if (validSeason(value)) game.state.season = value;
       game.saveView();
     };
   }
@@ -1101,7 +1130,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';
     const wx = sky.weather === 'clear' && (sky.time === 'night' || sky.time === 'dawn') ? 'moon' : sky.weather;
     if (el('weatherIcon').dataset.wx !== wx) el('weatherIcon').dataset.wx = wx;
-    el('clock').textContent = clockFormat.format(new Date());
+    el('clock').textContent = clockFormat.format(game.worldNow());
+    el('seasonLabel').textContent = SEASON_NAMES[sky.season];
+    const stage = el('stage');
+    if (stage.dataset.season !== sky.season) stage.dataset.season = sky.season;
+    if (stage.dataset.weather !== sky.weather) stage.dataset.weather = sky.weather;
 
     const land = !game.indoors ? game.landHint() : null;
     const line = game.state.fishing;
