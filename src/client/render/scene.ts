@@ -850,12 +850,14 @@ export class VillageScene extends Phaser.Scene {
     const g = this.outdoorHighlight;
     const target = !game.indoors && !game.modal && !game.arriving ? game.outdoorTarget() : undefined;
     if (!target) {
+      if (this.outdoorKey) g.clear().setVisible(false);
       this.outdoorKey = '';
-      g.clear().setVisible(false);
       return;
     }
-    const key = `${target.index}:${target.item?.id}:${target.item?.rotation}:${Math.round(game.p.x)}:${Math.round(game.p.y)}:${game.worldState?.rev}:${game.state.pocket.outdoor?.[target.item?.id ?? 'lantern']}`;
-    if (key === this.outdoorKey && game.netStatus === 'solo') return;
+    const stock = target.item && game.state.pocket.outdoor?.[target.item.id];
+    const peerTick = game.netStatus === 'solo' ? 0 : Math.floor(game.t * 8);
+    const key = `${target.index}:${target.op}:${target.item?.id}:${target.item?.rotation}:${Math.round(game.p.x)}:${Math.round(game.p.y)}:${game.worldState?.rev}:${stock}:${peerTick}`;
+    if (key === this.outdoorKey) return;
     this.outdoorKey = key;
     g.clear().setVisible(true);
     const error = game.outdoorFeedback(target);

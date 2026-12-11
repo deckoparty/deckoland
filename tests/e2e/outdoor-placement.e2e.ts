@@ -12,7 +12,7 @@ test('buy and place an outdoor item, reload, then pick it up on a phone-sized sc
   });
   try {
     const page = await phone.newPage();
-    const id = 'feed0123456789abcdef0123456789abc';
+    const id = 'feed0123456789abcdef0123456789ab';
     await page.goto('/?test&intro');
     await page.evaluate((worldId) => {
       const map = { version: 2, seed: '12345678'.repeat(4) };
@@ -26,7 +26,7 @@ test('buy and place an outdoor item, reload, then pick it up on a phone-sized sc
     }, id);
     const reopen = async () => {
       await page.reload();
-      await page.getByRole('button', { name: '소풍 마을' }).tap();
+      await page.getByRole('button', { name: '소풍 마을' }).tap({ timeout: 8000 });
       await expect(page.locator('#arrival')).toBeHidden();
     };
     await reopen();
