@@ -245,7 +245,9 @@ export function connect(
       game.publish(true);
       hooks.closePanel();
       if (!resuming)
-        game.notice(persisted ? `${game.worldTitle}에 들어왔어요.` : '이 브라우저에 주민 정보를 저장하지 못했어요.');
+        game.notice(
+          persisted ? `${game.worldTitle}에 오신 걸 환영해요!` : '이 브라우저에 주민 정보를 저장하지 못했어요.',
+        );
     } else if (type === 'mail-unread' || type === 'mail-inbox' || type === 'mail-result') {
       hooks.mail?.(m as unknown as MailResponse);
     } else if (type === 'world') game.world((m.world ?? m) as never);
