@@ -146,7 +146,7 @@ for (const [width, height] of [
     expect(await forecast.getAttribute('title')).toBeNull();
     expect((await target(forecast)).height).toBeGreaterThanOrEqual(44);
     expect((await target(forecast)).y).toBeGreaterThanOrEqual(width === 390 ? 47 : 0);
-    const dateLabel = await forecast.innerText();
+    const dateLabel = (await forecast.textContent())!.trim();
     const dayColor = await skyColor();
     await page.screenshot({ path: info.outputPath('day.png') });
 
