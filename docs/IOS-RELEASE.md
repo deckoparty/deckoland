@@ -36,6 +36,14 @@ iPhone 번들의 HTTPS·WSS 전송과 브라우저 인증은 Apple WebKit/운영
 
 서명된 내부 TestFlight 업로드는 main 웹 배포 성공 뒤 같은 커밋의 iPhone 시뮬레이터 검사를 통과하면 자동 실행한다. PR과 Native app builds 수동 단독 실행에는 서명 권한이 없다. 필요할 때는 main의 iPhone app 워크플로우에서 업로드를 직접 요청할 수 있다. 자동 경로는 CI 실행 번호와 SHA를 대조하고 deploy와 Queue iPhone TestFlight가 모두 성공한 경우에만 서명한다. 두 경로 모두 app-store-production 환경의 main 제한과 환경 변수 IOS_TESTFLIGHT_ENABLED=true가 필요하다. 끄면 자동 실행은 서명을 건너뛴다. 업로드는 한 번에 하나만 진행하고 이미 뒤처진 main 커밋은 올리지 않는다. 환경 시크릿 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64는 해당 배포 팀이 관리한다. 시크릿이 누락되면 값을 노출하지 않고 누락된 이름만 기록하고 번들링 전에 중단한다. 키는 일회용 러너의 임시 경로에서만 사용한다. 필요한 인증서·권한, App Store Connect 앱 레코드 및 최신 계약 동의가 없으면 이 잡은 성공할 수 없다. 기본 업로드 빌드는 TestFlight 내부 테스트 전용이며, 외부 테스터나 App Store에 배포할 수 없다.
 
+### 서명 실패 시 복구
+
+`Choose a certificate to revoke` 또는 `No profiles for 'party.decko.land'`가 나오면 웹 배포를 다시 실행하지 않습니다. iPhone 워크플로의 archive 단계가 Apple 서명에서 중단된 것이며, 같은 설정으로 재시도해도 해결되지 않을 수 있습니다.
+
+1. Apple Developer 팀 관리자와 `party.decko.land`에 쓰는 인증서·프로파일의 소유자와 만료일을 확인합니다. 사용처를 모르는 인증서는 폐기하지 않고, 다른 앱의 프로파일도 재사용하지 않습니다.
+2. 일회용 CI 러너에서 매번 새 인증서를 만들지 않도록 해당 팀의 승인된 배포 인증서와 개인 키, 이 번들 ID의 App Store Connect 프로비저닝 프로파일을 CI에서 재사용하는 방식을 준비합니다. 자격은 `app-store-production` 환경에만 등록하고 PR이나 로그로 옮기지 않습니다.
+3. 설정을 고친 뒤 현재 `main`의 `iPhone app`을 `upload_testflight=true`로 실행합니다. 서명·업로드 성공과 App Store Connect의 내부 테스트 빌드 표시를 모두 확인한 뒤 복구 완료로 기록합니다. 외부 배포는 아래 절차로 따로 진행합니다.
+
 ### External beta builds (manual only)
 
 The first external beta is a separate **offline solo** iPhone bundle. It saves
