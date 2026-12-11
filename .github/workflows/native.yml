@@ -15,6 +15,7 @@ on:
       - "package.json"
       - "capacitor.config.ts"
       - ".bun-version"
+      - ".nvmrc"
       - ".github/workflows/native.yml"
       - ".github/workflows/desktop.yml"
       - ".github/workflows/ios.yml"
