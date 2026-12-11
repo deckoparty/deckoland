@@ -632,11 +632,21 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       if (value.textContent !== String(count)) value.textContent = String(count);
     }
     const { catches } = game.state;
-    const signature = JSON.stringify([fish, ...FISH_IDS.map((id) => catches[id])]);
+    const latest = game.latestCatch;
+    const signature = JSON.stringify([fish, latest, ...FISH_IDS.map((id) => catches[id])]);
     if (signature !== catchSignature) {
       catchSignature = signature;
-      el('fishingJournal').hidden = !fish;
       const entries = FISH_IDS.filter((id) => (catches[id] ?? 0) > 0);
+      if (latest && entries.includes(latest)) {
+        entries.splice(entries.indexOf(latest), 1);
+        entries.unshift(latest);
+      }
+      el('fishingJournalTip').textContent =
+        latest && entries.includes(latest)
+          ? `최근에 잡은 물고기: ${FISH[latest].name}`
+          : fish
+            ? '물가, 날씨, 시간에 따라 다른 물고기가 나타나요.'
+            : '아직 잡은 물고기가 없어요. 낚싯대를 들고 물가에 가 보세요.';
       el('fishingJournalCount').textContent = `${entries.length} / ${FISH_IDS.length}종`;
       const list = el('fishingCatches');
       list.replaceChildren();
@@ -1575,7 +1585,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     for (const b of dockButtons) b.disabled = game.indoors;
     if (game.toastUntil && Date.now() > game.toastUntil) {
-      el('note').textContent = '';
+      const note = el('note');
+      note.textContent = '';
+      note.removeAttribute('data-catch');
       game.toastUntil = 0;
     }
   }

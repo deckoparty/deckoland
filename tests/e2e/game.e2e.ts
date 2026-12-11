@@ -503,15 +503,21 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   await expect(page.locator('#actionLabel')).toHaveText('입질! 낚아채기', { timeout: 9000 });
   await page.screenshot({ path: testInfo.outputPath('shore-bite.png') });
   await page.keyboard.press('e');
+  await expect(page.locator('#note[data-catch]')).toHaveText(
+    /^(고등어|넙치|참돔|흰동가리|참다랑어|청새치|상어|고래) 한 마리를 잡았어요!$/,
+  );
+  const caughtName = (await page.locator('#note[data-catch]').textContent())!.split(' ')[0]!;
   await page.keyboard.press('q');
   await expect(page.locator('#bagFish')).toHaveText('1');
   await page.locator('#fishingJournal summary').click();
-  await expect(page.locator('#fishingCatches')).toContainText(/(고등어|넙치|참돔) · 바다/);
+  await expect(page.locator('#fishingCatches')).toContainText(`${caughtName} · 바다`);
   await page.screenshot({ path: testInfo.outputPath('fishing-journal.png') });
   await page.reload();
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   await page.click('#bagButton');
   await expect(page.locator('#bagFish')).toHaveText('1');
+  await page.locator('#fishingJournal summary').click();
+  await expect(page.locator('#fishingCatches')).toContainText(`${caughtName} · 바다`);
 });
 
 test('shape changes preserve the dye, and dragging a Decko squishes its body without resizing its eyes', async ({
