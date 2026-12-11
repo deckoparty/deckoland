@@ -148,8 +148,9 @@ export class Atmosphere {
     const ctx = this.ctx!;
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.translate((room.x - view.x + room.w * 0.5) * view.zoom, (room.y - view.y + room.h * 0.53) * view.zoom);
-    ctx.scale(room.w * 0.58 * view.zoom, room.h * 0.57 * view.zoom);
+    ctx.translate((room.x - view.x + room.w * 0.57) * view.zoom, (room.y - view.y + room.h * 0.6) * view.zoom);
+    // Keep the clean light inside the cutaway instead of making a halo in the grass.
+    ctx.scale(room.w * 0.38 * view.zoom, room.h * 0.42 * view.zoom);
     const edge = ctx.createRadialGradient(0, 0, 0.46, 0, 0, 1);
     edge.addColorStop(0, cssColor([255, 255, 255, 0.98], room.strength));
     edge.addColorStop(0.63, cssColor([255, 255, 255, 0.92], room.strength));
