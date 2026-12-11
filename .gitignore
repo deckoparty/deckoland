@@ -15,3 +15,10 @@ playwright-report/
 /덱코랜드 - 플레이.html
 
 /덱코랜드 - A안 격자 테스트.html
+
+# Generated native web assets and Xcode cache
+dist-ios/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+**/xcuserdata/

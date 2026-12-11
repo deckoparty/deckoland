@@ -12,12 +12,17 @@ const versionOf = async (name: string) =>
 const [phaserVersion, zodVersion] = await Promise.all([versionOf('phaser'), versionOf('zod')]);
 const args = new Set(process.argv.slice(2));
 const sourcemaps = args.has('--sourcemap');
+const simulatorPort = process.env.DECKO_IOS_TEST_PORT;
+if (simulatorPort && (!/^\d{4,5}$/.test(simulatorPort) || Number(simulatorPort) > 65535))
+  throw new Error('DECKO_IOS_TEST_PORT must be a loopback port');
+
 // `--solo` only refreshes the offline file, leaving dist/ alone (used by the e2e setup while the dev server runs).
 export const SOLO_FILE = '덱코랜드 - 플레이.html';
 export const WEB_OUTDIR = path.join(root, 'dist');
+const IOS_OUTDIR = path.join(root, 'dist-ios');
 
 interface BuildOptions {
-  target: 'web' | 'solo';
+  target: 'web' | 'solo' | 'ios';
   gridPreview?: boolean;
   minify?: boolean;
   sourcemap?: boolean;
@@ -32,12 +37,13 @@ export async function buildClient({
 }: BuildOptions): Promise<BuildOutput> {
   const result = await Bun.build({
     entrypoints: [path.join(root, 'src/client/index.html')],
-    outdir: target === 'web' ? WEB_OUTDIR : undefined,
+    outdir: target === 'ios' ? IOS_OUTDIR : target === 'web' ? WEB_OUTDIR : undefined,
     target: 'browser',
     minify,
     sourcemap: sourcemap ? 'linked' : 'none',
     define: {
       __BUILD_TARGET__: JSON.stringify(target),
+      __IOS_TEST_PORT__: JSON.stringify(target === 'ios' ? (simulatorPort ?? '') : ''),
       __GRID_PREVIEW__: JSON.stringify(gridPreview && target === 'solo'),
       __UPGRADE_SAVED_ISLANDS__: JSON.stringify(process.env.DECKO_KEEP_LEGACY_CLIENT !== '1'),
     },
@@ -115,6 +121,17 @@ async function writeSingleFile(): Promise<number> {
 }
 
 async function main(): Promise<void> {
+  if (args.has('--ios')) {
+    await rm(IOS_OUTDIR, { recursive: true, force: true });
+    await buildClient({ target: 'ios' });
+    const licenses = path.join(IOS_OUTDIR, 'licenses');
+    await mkdir(licenses, { recursive: true });
+    for (const license of ['phaser.txt', 'zod.txt', 'simplewebauthn.txt']) {
+      await copyFile(path.join(root, 'licenses', license), path.join(licenses, license));
+    }
+    console.log('dist-ios/: bundled game for iPhone');
+    return;
+  }
   if (args.has('--a-grid')) {
     const out = '덱코랜드 - A안 격자 테스트.html';
     const preview = await buildClient({ target: 'solo', gridPreview: true });

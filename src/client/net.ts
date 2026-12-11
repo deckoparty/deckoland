@@ -6,11 +6,10 @@ import { mapRecipeSchema } from '../shared/map-recipe';
 import type { ChatEntry, PasskeyMode, Presence, SelfState } from '../shared/protocol';
 import type { Point } from '../shared/village';
 import type { Game, Peer } from './app';
+import { isIosApp, networkOrigin } from './mobile';
 import { passkeyProof } from './passkeys';
 import { el } from './ui/dom';
 import { sharedLabel } from './world-library';
-
-declare const __BUILD_TARGET__: 'web' | 'solo';
 
 export interface NetHooks {
   /** Repaints the chat log after room history changes. */
@@ -78,7 +77,7 @@ export function connect(
     hooks.connectFailed?.(text);
     return;
   }
-  if (location.hostname === 'land.decko.party' && !INVITE_PATTERN.test(room)) {
+  if ((isIosApp || location.hostname === 'land.decko.party') && !INVITE_PATTERN.test(room)) {
     const text = '마을 초대 링크나 32자리 코드를 확인해 주세요.';
     game.notice(text);
     hooks.connectFailed?.(text);
@@ -101,7 +100,7 @@ export function connect(
   const saved = game.library.shared(room);
 
   const ws = new WebSocket(
-    `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/village?room=${encodeURIComponent(room.toLowerCase())}`,
+    `${networkOrigin().replace(/^http/, 'ws')}/village?room=${encodeURIComponent(room.toLowerCase())}`,
   );
   game.socket = ws;
 

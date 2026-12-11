@@ -11,9 +11,14 @@
     "test:unit": "bun test tests/unit",
     "test:e2e": "bunx playwright test",
     "test:e2e:smoke": "bunx playwright test --grep @smoke",
-    "deploy": "bun run build && bunx wrangler deploy"
+    "deploy": "bun run build && bunx wrangler deploy",
+    "build:ios": "bun scripts/build.ts --ios && bunx cap sync ios"
   },
   "dependencies": {
+    "@capacitor/app": "8",
+    "@capacitor/core": "8",
+    "@capacitor/ios": "8",
+    "@capacitor/share": "8",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
     "jose": "^6.3.1",
@@ -22,6 +27,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2",
+    "@capacitor/cli": "8",
     "@playwright/test": "^1.65.2",
     "@types/bun": "^1.4.5",
     "typescript": "7.0.2",

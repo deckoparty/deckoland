@@ -23,6 +23,7 @@ import { INCOME_MINUTE_MS } from '../shared/income';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
 import { CURRENT_ISLAND_VERSION, hasIslandFinish, newMapRecipe, upgradeMap } from '../shared/map-recipe';
+import { allowedVillageOrigin, IOS_ORIGIN } from '../shared/mobile';
 import { keepExistingTools } from '../shared/pocket';
 import {
   type ActionMessage,
@@ -104,7 +105,7 @@ const moveEnvelope = z.object({ type: z.literal('move') }).passthrough();
 const chatEnvelope = z.object({ type: z.literal('chat') }).passthrough();
 const chatFields = z.object({ text: z.string() });
 
-type VillageEnv = Env & AccountEnv & { KEEP_LEGACY_ISLANDS?: string };
+type VillageEnv = Env & AccountEnv & { KEEP_LEGACY_ISLANDS?: string; IOS_SIMULATOR?: string };
 
 export class VillageSpace extends DurableObject<VillageEnv> {
   private readonly store: VillageStore;
@@ -195,7 +196,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const room = roomCode(url.searchParams.get('room'));
     if (!room || url.pathname !== '/village' || !isUpgrade(request))
       return new Response('Invalid upgrade', { status: 400 });
-    if (request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
+    const origin = request.headers.get('origin');
+    if (!allowedVillageOrigin(origin, url, this.env.IOS_SIMULATOR === '1'))
+      return new Response('Forbidden', { status: 403 });
     if (this.ctx.getWebSockets().length >= MAX_PLAYERS + 4) return new Response('Room busy', { status: 503 });
 
     const id = request.headers.get('x-deckoland-account');
@@ -205,7 +208,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     this.ctx.acceptWebSocket(pair[1], ['pending']);
     pair[1].serializeAttachment({
       room,
-      origin: url.origin,
+      origin: origin === IOS_ORIGIN ? undefined : url.origin,
       google,
       joinBy: now() + PENDING_JOIN_MS,
       tokens: TOKEN_BUCKET,

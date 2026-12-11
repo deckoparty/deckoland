@@ -9,6 +9,7 @@ import { incomeRate, nextCareer } from '../../shared/income';
 import { shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
+import { isIosApp, shareFromApp, watchAppInvites } from '../mobile';
 import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import { previewPrefix } from '../preview-mode';
@@ -815,6 +816,19 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     },
   };
   const start = arrival(game, painter, enterWorld, hooks);
+  void watchAppInvites((room) => {
+    if (game.owner || game.soloId) {
+      if (room === game.activeRoom || game.indoors) {
+        game.notice(
+          room === game.activeRoom ? '지금 머물고 있는 마을이에요.' : '집 밖에서 초대 링크를 다시 열어 주세요.',
+        );
+        return;
+      }
+      openPanel('harbor');
+      inputEl('harborCode').value = room;
+    } else start.offerInvite(room);
+  }).catch(() => {});
+
   function travelTo(room: string): void {
     if (room === game.activeRoom) {
       el('harborStatus').textContent = '지금 머물고 있는 마을이에요.';
@@ -1022,12 +1036,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const help = !shared
       ? __BUILD_TARGET__ === 'solo'
         ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'
-        : '이 마을은 이 브라우저에만 저장돼 있어요. 친구를 초대하려면 월드 목록에서 새 공유 마을을 만들어 주세요.'
+        : isIosApp
+          ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
+          : '이 마을은 이 브라우저에만 저장돼 있어요. 친구를 초대하려면 월드 목록에서 새 공유 마을을 만들어 주세요.'
       : game.homeSlots.length >= MAX_PLAYERS
         ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
         : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';
     if (el('shareHelp').textContent !== help) el('shareHelp').textContent = help;
-    buttonEl('systemShare').hidden = typeof navigator.share !== 'function';
+    buttonEl('systemShare').hidden = !isIosApp && typeof navigator.share !== 'function';
   }
 
   function showInviteLink(id: string, link: string): void {
@@ -1052,7 +1068,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('systemShare').onclick = async () => {
     if (!game.owner || !game.activeRoom) return;
     try {
-      await navigator.share({ title: game.worldTitle, url: inviteLink(game.activeRoom) });
+      const url = inviteLink(game.activeRoom);
+      if (isIosApp) await shareFromApp(game.worldTitle, url);
+      else await navigator.share({ title: game.worldTitle, url });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError'))
         await copyInvite('inviteStatus', 'visibleInvite');

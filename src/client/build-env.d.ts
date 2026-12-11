@@ -1,5 +1,5 @@
 // Build-time constants, replaced by `scripts/build.ts` for each output target.
-declare const __BUILD_TARGET__: 'web' | 'solo';
+declare const __BUILD_TARGET__: 'web' | 'solo' | 'ios';
 
 // Bun's bundler turns image imports into hashed URLs; the single-file build inlines them as data URLs.
 declare module '*.webp' {
@@ -80,5 +80,6 @@ interface Window {
   deckoTest: DeckoTestHandle;
 }
 
+declare const __IOS_TEST_PORT__: string;
 declare const __GRID_PREVIEW__: boolean;
 declare const __UPGRADE_SAVED_ISLANDS__: boolean;

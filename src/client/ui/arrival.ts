@@ -1,8 +1,10 @@
 import type { AccountState } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
+import { GAME_ORIGIN } from '../../shared/mobile';
 import { googleSignIn, offlineAccount, readAccount } from '../account';
 import type { Game } from '../app';
+import { isIosApp } from '../mobile';
 import { connect, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import type { PropsPainter } from '../render/props';
@@ -23,7 +25,7 @@ export function inviteCode(raw: string): string {
 }
 
 export function inviteLink(code: string): string {
-  const url = new URL(location.href);
+  const url = new URL(isIosApp ? GAME_ORIGIN : location.href);
   url.search = '';
   url.hash = `space=${code}`;
   return url.href;
@@ -55,6 +57,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   let retryFocus: HTMLElement | null = null;
   let account: AccountState = offlineAccount;
   let accountRequest = 0;
+  let arrivingInvite: string | undefined;
   let pendingAccount: Promise<void> | null = null;
 
   function repaint(): void {
@@ -118,8 +121,8 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   function drawLibrary(): void {
     const soloWorlds = game.library.entries().some((entry) => entry.mode === 'solo');
-    el('worlds-solo-section').hidden = __BUILD_TARGET__ !== 'solo' && !soloWorlds;
-    buttonEl('arrival-solo').hidden = __BUILD_TARGET__ !== 'solo';
+    el('worlds-solo-section').hidden = __BUILD_TARGET__ === 'web' && !soloWorlds;
+    buttonEl('arrival-solo').hidden = __BUILD_TARGET__ === 'web';
     buttonEl('arrival-new').hidden = __BUILD_TARGET__ === 'solo';
     el('worlds-solo-title').hidden = !soloWorlds;
     el('worlds-shared-title').hidden = !game.library.entries().some((entry) => entry.mode === 'shared');
@@ -247,7 +250,12 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     const identity = game.library.identity;
     library.hidden = true;
     form.hidden = false;
-    heading.textContent = next.mode === 'join' ? '마을에 방문하기' : '내 마을 만들기';
+    heading.textContent =
+      next.mode === 'join'
+        ? '마을에 방문하기'
+        : isIosApp && next.mode === 'solo'
+          ? '혼자 마을 만들기'
+          : '내 마을 만들기';
     buttonEl('world-submit').textContent = next.mode === 'join' ? '주민으로 참가' : '마을 만들기';
     el('world-title-field').hidden = next.mode === 'join';
     title.disabled = next.mode === 'join';
@@ -358,6 +366,13 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   return {
     show: showLibrary,
+    offerInvite(room: string) {
+      arrivingInvite = room;
+      if (ready && !busy) {
+        code.value = room;
+        showLibrary(buttonEl('arrival-join'));
+      }
+    },
     visit(room: string) {
       showLibrary();
       arriveByBoat = true;
@@ -372,6 +387,11 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (ready) return;
       ready = true;
       title.maxLength = WORLD_TITLE_MAX_LENGTH;
+      if (isIosApp) {
+        buttonEl('arrival-solo').textContent = '혼자 마을 만들기';
+        buttonEl('arrival-solo').classList.remove('green');
+        buttonEl('arrival-new').textContent = '공유 마을 만들기';
+      }
       for (const kind of PLAYABLE_DECKOS) {
         const label = document.createElement('label');
         const radio = document.createElement('input');
@@ -386,7 +406,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
         options.append(label);
       }
       if (__BUILD_TARGET__ === 'solo') el('worlds-shared-section').hidden = true;
-      const invited = __BUILD_TARGET__ === 'web' ? inviteCode(location.href) : '';
+      const invited = arrivingInvite ?? (__BUILD_TARGET__ === 'web' ? inviteCode(location.href) : '');
       if (params.has('test') && !params.has('intro') && !invited) {
         const position = game.p;
         game.openSolo(LEGACY_SOLO, '내 첫 마을');
