@@ -20,6 +20,7 @@ export const pocketSchema = z.object({
   axes: count.default(0),
   pickaxes: count.default(0),
   carts: count.default(0),
+  chameleons: count.default(0),
   stone: count.default(0),
   wood: count.default(0),
   farm: farmPocketSchema.optional(),
