@@ -107,6 +107,12 @@ tests/e2e/    Playwright 브라우저 테스트
 
 `main` 검사나 도메인 확인이 실패하면 해당 Actions 로그를 보고 수정 PR을 올립니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. `production` 환경은 `main`으로 제한하고, `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`의 권한은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경으로 제한합니다. 자동 도메인 확인은 마을을 만들거나 기존 저장에 접속하지 않습니다. [TestFlight 서명 및 업로드](docs/IOS-RELEASE.md)는 웹 배포와 독립적으로 실패할 수 있습니다.
 
+### PR 작성자가 볼 곳
+
+- 내 PR의 검사 상태는 `gh pr checks <번호> --required --watch`로 봅니다. 실패한 잡을 먼저 확인하고, 실패 원인을 고친 새 커밋을 올립니다. 검사 자체가 실패한 것이 아니라 러너·네트워크 문제였다면 해당 CI를 다시 실행할 수 있습니다.
+- 검사가 통과했는데 병합되지 않으면 `automerge` 실행 요약에서 충돌·보류·포크 승인 여부를 확인합니다. 보류를 해제했지만 새 커밋이 없다면 해당 PR의 CI를 다시 실행합니다. 우회 병합이나 직접 `main` 푸시는 하지 않습니다.
+- 병합 뒤에는 `main` CI의 `deploy` 잡과 공개 [배포 SHA](https://land.decko.party/build-sha.json)를 봅니다. 여러 PR이 연달아 병합됐다면 각 PR이 따로 배포되는 대신 그 변경들을 포함하는 최신 `main`이 배포될 수 있습니다.
+
 ## UI 참고
 
 [동숲](https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Animal-Crossing-New-Horizons-1438623.html#Overview)의 접힌 메뉴와 세계에 드러나는 시간, [스타듀 밸리](https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/)의 분리된 시간·재화·도구, [팔리아](https://palia.com/news/patch-180)의 상황별 말풍선을 참고했습니다. HUD는 날씨 레이어 밖에 두고 채팅은 접히며, 플레이어의 변경은 먼저 세계에서 보입니다.
