@@ -37,7 +37,7 @@ function pondCount(map: TerrainBlueprint) {
 }
 
 test('identical recipe retains a checksum and all original world/grid IDs', () => {
-  const checksums = ['fd927128', '9f8fca62', 'e39c40b3', '48e51ed0'];
+  const checksums = ['41d91ebc', '2faadb4b', '3d6af8df', 'b16b6807'];
   for (const [i, family] of TERRAIN_FAMILIES.entries()) {
     const a = createTerrainBlueprint(seed, family);
     const b = createTerrainBlueprint(seed, family);
@@ -130,5 +130,5 @@ test('legacy recipes and selected existing furniture IDs have not been opted int
     expect(cellAt(cellCenter(id))).toBe(id);
     expect(typeof garden.landAction).toBe('function');
   }
-  expect(mapRecipeSchema.safeParse({ version: 4, seed }).success).toBe(false);
+  expect(mapRecipeSchema.safeParse({ version: 5, seed }).success).toBe(false);
 });

@@ -1,12 +1,14 @@
 // Prototype data contract for a new island recipe. Do not wire it into v1–v3
 // or edit their cells, scenery, walks, save payloads, or recipe defaults.
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
+import { HARBOR } from './island';
 import type { Point } from './map';
-import { seededRandom } from './map-recipe';
+import { seededRandom, TERRAIN_FAMILIES, type TerrainFamily } from './map-recipe';
+
+export { TERRAIN_FAMILIES, type TerrainFamily } from './map-recipe';
+
 import { HOME_SPOTS, villageMap } from './village';
 
-export const TERRAIN_FAMILIES = ['inlet', 'waterfall', 'wetlands', 'peninsula'] as const;
-export type TerrainFamily = (typeof TERRAIN_FAMILIES)[number];
 export type HeightTier = 0 | 1 | 2;
 type Water = 'sea' | 'river' | 'pond';
 
@@ -197,6 +199,7 @@ function anchorIds(): Record<string, number> {
   return Object.fromEntries([
     ...names.map((name) => [name, cellAt(villageMap.places[name]!)]),
     ...HOME_SPOTS.map((spot, index) => [`home-${index}`, cellAt(spot)]),
+    ['harbor', cellAt(HARBOR)],
     ['bridge-west', cell(46, 14)],
     ['bridge-east', cell(52, 14)],
   ]);
@@ -227,6 +230,14 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
   for (let south = 0; south <= 7; south++) {
     protectedGround.add(cell(lookoutX, lookoutY + south));
     protectedGround.add(cell(lookoutX - 1, lookoutY + south));
+  }
+  // Tie the ferry landing to the west-side beach without moving the boat.
+  const [dockX, dockY] = coords(HARBOR);
+  const [beachX, beachY] = coords(villageMap.places.west!);
+  for (let x = dockX; x <= beachX; x++) {
+    for (let y = Math.min(dockY, beachY); y <= Math.max(dockY, beachY); y++) {
+      protectedGround.add(cell(x, y));
+    }
   }
   const drafts = new Map<number, Draft>();
   for (let y = -NORTH_ROWS; y < SOUTH_ROWS; y++) {

@@ -112,9 +112,9 @@ function legacyTrees(): Map<number, GridObject> {
 
 export type Garden = ReturnType<typeof createGarden>;
 
-export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, recipe?: MapRecipe) {
+export function createGarden({ brushesShrub, clear, gardenClear, starterReserved }: Walkable, recipe?: MapRecipe) {
   function workable(p: Point, west: boolean): boolean {
-    if (inRect(BRIDGE_RESERVE, p.x, p.y)) return false;
+    if (inRect(BRIDGE_RESERVE, p.x, p.y) || starterReserved(p.x, p.y)) return false;
     if (
       villageMap.homes.some(
         ({ door, decor }) =>
