@@ -18,25 +18,31 @@ test('tapping the shop on a phone walks to its door and opens the counter @smoke
     await expect(page.locator('#arrival')).toBeHidden();
     await page.locator('#mapButton').tap();
 
-    const approach = 124;
-    const point = await page.locator('#fullMap').evaluate((element, offset) => {
-      const canvas = element as HTMLCanvasElement;
-      const { bounds, places } = window.deckoTest;
+    // The generated meadow can put a tree on any fixed approach. Choose a
+    // reachable stand with clearance on every side, then tap the real map.
+    const map = page.locator('#fullMap');
+    const approach = await map.evaluate((canvas: HTMLCanvasElement) => {
+      const { bounds, places, clear } = window.deckoTest;
       const shop = places.shop!;
+      const goal = [103, 124, 145, 88]
+        .flatMap((dy) => [0, -22, 22, -44, 44].map((dx) => ({ x: shop.x + dx, y: shop.y + dy })))
+        .find(({ x, y }) => [-16, 0, 16].every((dx) => [-16, 0, 16].every((dy) => clear(x + dx, y + dy))));
+      if (!goal) throw new Error('No clear approach in front of this village shop');
       const s = Math.min((canvas.width - 12) / bounds.w, (canvas.height - 12) / bounds.h);
-      const x = (canvas.width - bounds.w * s) / 2 + (shop.x - bounds.x) * s;
-      const y = (canvas.height - bounds.h * s) / 2 + (shop.y + offset - bounds.y) * s;
-      const r = canvas.getBoundingClientRect();
-      return { x: r.left + (x * r.width) / canvas.width, y: r.top + (y * r.height) / canvas.height };
-    }, approach);
-    await page.touchscreen.tap(point.x, point.y);
+      const x = (canvas.width - bounds.w * s) / 2 + (goal.x - bounds.x) * s;
+      const y = (canvas.height - bounds.h * s) / 2 + (goal.y - bounds.y) * s;
+      return {
+        goal,
+        tap: { x: (x * canvas.clientWidth) / canvas.width, y: (y * canvas.clientHeight) / canvas.height },
+      };
+    });
+    await map.tap({ position: approach.tap });
     await page.waitForFunction(
-      (offset) => {
+      ({ x, y }) => {
         const { p, route } = window.deckoTest.get();
-        const shop = window.deckoTest.places.shop!;
-        return route === 0 && Math.hypot(shop.x - p.x, shop.y + offset - p.y) < 25;
+        return route === 0 && Math.hypot(x - p.x, y - p.y) < 25;
       },
-      approach,
+      approach.goal,
       { timeout: 30_000 },
     );
     const distanceFromDoor = () =>
