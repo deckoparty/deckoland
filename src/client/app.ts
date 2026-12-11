@@ -1,9 +1,11 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
 import { gatherKind, type Resource } from '../shared/resources';
 import type { ToolGesture } from './render/held-tool-art';
+
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
+import { CLIMB_NPC, CLIMB_REWARD, type ClimbRun, createClimbRun } from '../shared/climb';
 import {
   COIN_EVERY_MS,
   COINS_PER_TICK,
@@ -13,6 +15,8 @@ import {
   POT_PRICE,
   STARTING_COINS,
 } from '../shared/content';
+import { createElevationMovement, elevationOf } from '../shared/elevation-movement';
+import { applyElevationMove } from '../shared/elevation-traversal';
 import { type FarmOp, farmAction } from '../shared/farm-action';
 import { farmWeather } from '../shared/farm-weather';
 import { CROPS, type CropId, farmStatus } from '../shared/farming';
@@ -38,11 +42,24 @@ import {
   type GroundState,
   groundSchema,
   type LandAction,
+  outdoorAt,
   REACH,
   type Tool,
   treeObject,
 } from '../shared/gardening';
-import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '../shared/growth';
+import { CELL_H, CELL_W } from '../shared/grid';
+import {
+  award,
+  beginWalk,
+  eat,
+  endWalk,
+  type Food,
+  type Growth,
+  loadGrowth,
+  MAX_STAT,
+  newGrowth,
+  viewGrowth,
+} from '../shared/growth';
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
@@ -58,6 +75,7 @@ import {
   upgradeMap,
 } from '../shared/map-recipe';
 import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '../shared/npc-deckos';
+import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
@@ -90,6 +108,7 @@ export type ModalName =
 export type ActionKey =
   | 'rename'
   | 'home-enter'
+  | 'eat'
   | 'walk-start'
   | 'walk-end'
   | 'focus-stop'
@@ -219,6 +238,7 @@ export class Game {
   state: Profile = this.freshState();
   layout = loadLayout();
   farmSelection: { op: FarmOp; crop?: CropId } | null = null;
+  outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
@@ -249,12 +269,18 @@ export class Game {
   petAway = loadObject(PET_KEY).away === true;
   /** The snake-hut chase while I am inside it (solo only, never saved). */
   hut: HutRun | null = null;
+  /** The acorn tree climb while I am on it (solo only, never saved). */
+  climb: ClimbRun | null = null;
   autoWorking = false;
   private homePaidAt = 0;
   private idleSince = performance.now();
   friendChat = false;
   tool: Tool = 'hand';
   heading: Point = { x: 0, y: 1 };
+  private elevationSequence = 0;
+  jumpPending = false;
+  hopVisual?: { from: Point; to: Point; at: number };
+  private jumpRetry = 0;
   /** Seconds since the scene started; drives animation. */
   t = 0;
   toastUntil = 0;
@@ -291,6 +317,8 @@ export class Game {
   harborAction: (() => void) | null = null;
   /** Opens the shop counter (hud.ts); acting at the shop door goes in instead of buying one thing. */
   shopAction: (() => void) | null = null;
+  /** What Dami is saying in its speech bubble, or null when it is quiet. */
+  squirrelTalk: 'ask' | 'rules' | 'solo' | null = null;
   mailAction: ((slot: number | null, dropbox?: number) => void) | null = null;
   unreadLetters = 0;
   readonly sound = new Sound();
@@ -305,6 +333,7 @@ export class Game {
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
     this.places.harbor = { ...HARBOR, label: '선착장' };
     this.places.hut = { ...HUT_DOOR, label: '뱀 오두막' };
+    this.places.climb = { ...CLIMB_NPC, label: '도토리나무' };
     this.places.farm!.label = '들판';
     this.places.trail!.label = '과수원';
     this.places.shop!.label = '상점';
@@ -323,16 +352,21 @@ export class Game {
     if (next === this.layout) return;
     this.layout = next;
     this.farmSelection = null;
+    this.cancelOutdoor();
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
     this.toolGesture = undefined;
+    this.hopVisual = undefined;
   }
 
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     this.riding = false;
     this.hut = null;
+    this.climb = null;
+    this.squirrelTalk = null;
     this.farmSelection = null;
+    this.cancelOutdoor();
     const { ground, plots, pocket, messages, map, career, ...other } = loadObject(soloKey(id));
     const historic = retainedCareer(career);
     const loaded = groundSchema.safeParse(ground);
@@ -413,7 +447,7 @@ export class Game {
 
   /** Riding needs my own cart, the open village and an awake Decko. */
   get canRide(): boolean {
-    return this.ownsCart && !this.arriving && !this.indoors && !this.hut && this.idle === 'awake';
+    return this.ownsCart && !this.arriving && !this.indoors && !this.hut && !this.climb && this.idle === 'awake';
   }
 
   get ownsPet(): boolean {
@@ -437,6 +471,7 @@ export class Game {
   toggleCart(): void {
     if (this.modal || this.arriving || this.indoors) return;
     if (this.hut) return void this.notice('오두막 안에서는 수레를 탈 수 없어요.');
+    if (this.climb) return void this.notice('나무를 오르는 동안에는 수레를 탈 수 없어요.');
     if (!this.ownsCart) return void this.notice('상점에서 수레를 사면 탈 수 있어요.');
     this.riding = !this.riding;
     // Hands go on the pedals: whatever tool was out is put away while riding.
@@ -450,7 +485,7 @@ export class Game {
 
   /** The snake hut is a solo game: shared villages see the door but it stays shut. */
   enterHut(): void {
-    if (this.hut || this.indoors || this.arriving) return;
+    if (this.hut || this.climb || this.indoors || this.arriving) return;
     if (this.owner || !this.soloId) return void this.notice('뱀 오두막은 혼자 마을에서만 열려요.');
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = 'hand';
@@ -486,6 +521,53 @@ export class Game {
     else this.notice('오두막에서 나왔어요.');
   }
 
+  /** The squirrel's tree is a solo game too: in shared villages it only says so. */
+  talkToSquirrel(): void {
+    if (this.hut || this.climb || this.indoors || this.arriving) return;
+    // Talking again while it asks is the same as saying yes.
+    if (this.squirrelTalk === 'ask' || this.squirrelTalk === 'rules') return void this.enterClimb();
+    this.squirrelTalk = this.owner || !this.soloId ? 'solo' : 'ask';
+  }
+
+  /** Dami stops talking when the Decko walks off or anything else takes over the screen. */
+  quietSquirrel(): void {
+    if (!this.squirrelTalk) return;
+    const far = Math.hypot(this.p.x - CLIMB_NPC.x, this.p.y - CLIMB_NPC.y) > 110;
+    if (far || this.modal || this.indoors || this.arriving || this.hut || this.climb || this.friendChat)
+      this.squirrelTalk = null;
+  }
+
+  enterClimb(): void {
+    if (this.hut || this.climb || this.indoors || this.arriving || this.owner || !this.soloId) return;
+    if (this.tool === 'rod') this.cancelFishing();
+    this.tool = 'hand';
+    this.farmSelection = null;
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+    if (this.riding) this.riding = false;
+    this.squirrelTalk = null;
+    this.climb = createClimbRun();
+    this.notice('꼭대기의 황금 도토리까지 올라가요! 쉼터 가지는 중간에 하나뿐이에요.');
+  }
+
+  /** Back down at the squirrel: from the top (reward) or by choice. */
+  leaveClimb(): void {
+    const run = this.climb;
+    if (!run) return;
+    this.climb = null;
+    this.p = this.layout.walking.arrival({ x: CLIMB_NPC.x, y: CLIMB_NPC.y + 14 }, (x, y) => this.isClear(x, y));
+    this.vx = this.vy = 0;
+    if (run.status === 'done') {
+      this.state.coins += CLIMB_REWARD;
+      const gain = award(this.state, 'climb', this.worldNow());
+      this.save();
+      this.sound.beep(880, 0.12);
+      const level = gain.levelUp ? ` 레벨 ${gain.levelUp}이 됐어요!` : '';
+      this.notice(`황금 도토리에 닿았어요! ${CLIMB_REWARD}코인과 경험치 ${gain.xp}을 받았어요.${level}`);
+    } else this.notice('나무에서 내려왔어요. 다람이가 기다리고 있어요.');
+  }
+
   /** Wakes before the input is handled, so the same input can move or act. */
   recordActivity(): void {
     this.resetIdle();
@@ -510,7 +592,7 @@ export class Game {
       this.publish(true);
     }
     // Nobody dozes off with a snake around.
-    if (this.hut) return void this.resetIdle();
+    if (this.hut || this.climb) return void this.resetIdle();
     if (
       heldInput ||
       this.arriving ||
@@ -686,12 +768,58 @@ export class Game {
     this.friendChat = false;
   }
 
+  /** Set by the scene: world point to screen point, so the action bubble can sit next to its object. */
+  screenOf?: (point: Point) => Point;
+
   /** Set by the HUD: the Decko was dragged out of the house window. */
   walkOut?: () => void;
 
   /** Solo play applies growth here; online the server does and the next state carries it back. */
   private grow(event: 'fish' | 'fruit' | 'harvest'): void {
     if (this.netStatus === 'solo') award(this.state, event, this.worldNow());
+  }
+
+  /** Eat one fruit, fish or crop from the bag: the Decko's hunger fills. Returns what to tell the player. */
+  eat(food: Food): string {
+    if (this.state[food] <= 0) return '먹을 게 없어요.';
+    if (this.netStatus !== 'solo') {
+      this.locationAction('eat', { food });
+      return '';
+    }
+    if (viewGrowth(this.state, this.worldNow()).hunger >= MAX_STAT) return '배가 불러서 더 먹을 수 없어요.';
+    const filled = eat(this.state, food, this.worldNow());
+    this.state[food]--;
+    this.save();
+    return `맛있게 먹었어요. 배고픔 +${filled}`;
+  }
+
+  /** A tilled bed close enough to sow, or null: seeds can only be used there. */
+  sowSpot(): LandAction | null {
+    if (this.indoors) return null;
+    const { landAction } = this.layout.garden;
+    const now = this.worldNow();
+    let best: LandAction | null = null;
+    let nearest = REACH + 1;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const index = cellAt({ x: this.p.x + dx * CELL_W, y: this.p.y + dy * CELL_H });
+        if (index < 0) continue;
+        const action = landAction(this.state.ground, 'hand', index, now);
+        const d = this.distanceTo(cellCenter(index));
+        if (action?.op === 'sow' && d < nearest) {
+          best = action;
+          nearest = d;
+        }
+      }
+    return best;
+  }
+
+  /** Sow one seed on the nearest bed; false when there is none within reach. */
+  useSeeds(): boolean {
+    const spot = this.sowSpot();
+    if (!spot) return false;
+    this.tend(spot);
+    return true;
   }
 
   /** The Decko leaves for a walk on the desktop; the time away is what it earns from. */
@@ -798,14 +926,15 @@ export class Game {
       this.notice('먼저 집에서 나와 주세요.');
       return false;
     }
-    this.route = plan(this.p, goal, (x, y) => this.isClear(x, y));
+    const movement = this.elevationMovement();
+    this.route = plan(this.p, goal, (x, y) => this.isClear(x, y), movement?.segment);
     this.target = this.route.length ? { goal, action } : null;
     if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어요.');
     return !!this.route.length;
   }
 
   get bagGrid(): boolean {
-    return this.gearMode || this.state.pocket.farm !== undefined;
+    return this.gearMode || this.state.pocket.farm !== undefined || this.state.pocket.outdoor !== undefined;
   }
 
   get gearMode(): boolean {
@@ -833,6 +962,7 @@ export class Game {
 
   chooseFarm(op: FarmOp, crop?: CropId): void {
     if (this.indoors || this.arriving) return;
+    this.cancelOutdoor();
     if (this.riding) this.toggleCart();
     this.equip('hand');
     this.route = [];
@@ -841,6 +971,7 @@ export class Game {
   }
 
   farmActionAt(index = this.aimCell(), allowDiscard = true): { op: FarmOp; crop?: CropId } | null {
+    if (this.outdoorMode) return null;
     if (this.farmSelection) return this.farmSelection;
     if (this.tool !== 'hand' || !this.state.ground.farm) return null;
     if (this.state.ground.farm.sprinklers[index]?.owner === this.slot) return { op: 'lift-sprinkler' };
@@ -934,6 +1065,113 @@ export class Game {
     this.sound.beep(op === 'water' ? 325 : 470, 0.08);
   }
 
+  chooseOutdoor(id: OutdoorId | null): void {
+    if (this.indoors || this.arriving || (id && !this.state.pocket.outdoor?.[id])) return;
+    this.farmSelection = null;
+    if (this.riding) this.toggleCart();
+    this.equip('hand');
+    this.route = [];
+    this.target = null;
+    this.outdoorMode = { id, rotation: 0, index: null };
+  }
+
+  cancelOutdoor(): void {
+    this.outdoorMode = null;
+  }
+
+  rotateOutdoor(): void {
+    if (!this.outdoorMode?.id) return;
+    this.outdoorMode.rotation = ((this.outdoorMode.rotation + 1) % 4) as OutdoorRotation;
+  }
+
+  outdoorTarget(index = this.outdoorMode?.index ?? this.aimCell()) {
+    const mode = this.outdoorMode;
+    if (!mode) return;
+    const placed = mode.id ? undefined : outdoorAt(this.state.ground, index);
+    const item = mode.id ? { id: mode.id, anchor: index, rotation: mode.rotation, ownerId: String(this.slot) } : placed;
+    return {
+      index,
+      item,
+      name: item ? outdoorSpec(item.id)!.name : '거두기',
+      cells: item ? (outdoorPlacementCells(item) ?? []) : index >= 0 ? [index] : [],
+      op: mode.id ? 'place-outdoor' : 'lift-outdoor',
+    };
+  }
+
+  private outdoorRules(target: NonNullable<ReturnType<Game['outdoorTarget']>>, preview: boolean) {
+    const ground = preview ? { ...this.state.ground } : this.state.ground;
+    const pocket = preview ? { ...this.state.pocket } : this.state.pocket;
+    const occupants = [...this.peers.values()].flatMap((p) =>
+      p.busy || p.x === undefined || p.y === undefined ? [] : [{ x: p.x, y: p.y }],
+    );
+    return this.layout.garden.tendOutdoor(
+      ground,
+      pocket,
+      this.p,
+      this.netStatus === 'solo' ? '0' : String(this.slot),
+      target.op,
+      target.index,
+      target.item?.id,
+      target.item?.rotation,
+      occupants,
+    );
+  }
+
+  outdoorAwaiting(target = this.outdoorTarget()): boolean {
+    return !!target && this.actionPending.has(`tend:${target.op}:${target.index}`);
+  }
+
+  outdoorFeedback(target = this.outdoorTarget()): string {
+    if (!target) return '';
+    if (!target.item) return '거둘 물건이 놓인 칸을 골라 주세요.';
+    if (this.netStatus !== 'solo' && this.netStatus !== 'online') return '마을에 연결된 뒤 다시 시도해 주세요.';
+    if (this.outdoorAwaiting(target)) return '마을에 확인하고 있어요.';
+    const check = this.outdoorRules(target, true);
+    return check.ok ? '' : check.message;
+  }
+
+  commitOutdoor(): void {
+    if (!this.outdoorMode || this.indoors || this.modal || this.arriving) return;
+    const target = this.outdoorTarget();
+    if (!target) return;
+    const error = this.outdoorFeedback(target);
+    if (error) return void this.notice(error);
+    this.route = [];
+    this.target = null;
+    if (this.netStatus !== 'solo') {
+      this.locationAction('tend', {
+        op: target.op,
+        index: target.index,
+        kind: target.item?.id,
+        rotation: target.item?.rotation,
+      });
+      return;
+    }
+    const result = this.outdoorRules(target, false);
+    if (result.ok) {
+      this.state.ground = { ...this.state.ground };
+      this.sound.beep(target.op === 'place-outdoor' ? 450 : 510, 0.07);
+      this.save();
+      this.cancelOutdoor();
+    }
+    this.notice(result.message);
+  }
+
+  outdoorSeat(index = this.aimCell()): boolean {
+    if (this.tool !== 'hand' || this.modal || this.indoors || this.outdoorMode || this.farmSelection) return false;
+    const item = outdoorAt(this.state.ground, index);
+    return !!item && outdoorSpec(item.id)?.use === 'seat' && this.distanceTo(cellCenter(index)) <= REACH;
+  }
+
+  outdoorRest(index: number): boolean {
+    if (!this.outdoorSeat(index)) return false;
+    this.route = [];
+    this.target = null;
+    this.restAt = this.t;
+    this.notice('여기서 잠깐 쉬어 가요.');
+    return true;
+  }
+
   aimCell(): number {
     return cellAt({ x: this.p.x + this.heading.x * 39, y: this.p.y + this.heading.y * 39 });
   }
@@ -998,6 +1236,23 @@ export class Game {
       }
       return true;
     }
+    if (this.outdoorMode) {
+      const index = cellAt(point);
+      this.outdoorMode.index = index;
+      this.route = [];
+      this.target = null;
+      if (index >= 0 && this.distanceTo(point) > REACH) {
+        const spot = cellCenter(index);
+        const bearing = Math.atan2(this.p.y - spot.y, this.p.x - spot.x);
+        for (const offset of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) {
+          const angle = bearing + offset;
+          const stand = { x: spot.x + 52 * Math.cos(angle), y: spot.y + 52 * Math.sin(angle) };
+          if (this.isClear(stand.x, stand.y) && this.go(stand)) break;
+        }
+      }
+      return true;
+    }
+    if (this.outdoorRest(cellAt(point))) return true;
     if (this.tool === 'rod') {
       if (this.state.fishing) {
         this.reel();
@@ -1103,6 +1358,12 @@ export class Game {
   toolGesture?: ToolGesture;
 
   tended(op: string, index: number): void {
+    if (op === 'place-outdoor' || op === 'lift-outdoor') {
+      const target = this.outdoorTarget();
+      if (target?.op === op && target.index === index) this.cancelOutdoor();
+      this.sound.beep(op === 'place-outdoor' ? 450 : 510, 0.07);
+      return;
+    }
     const p = cellCenter(index);
     const resource = gatherKind(op);
     if (resource) {
@@ -1221,8 +1482,10 @@ export class Game {
       return;
     }
     if (key === undefined && !this.state.start) {
+      if (this.outdoorMode) return void this.commitOutdoor();
       const farmChoice = this.farmActionAt();
       if (farmChoice) return void this.tendFarm(this.aimCell(), farmChoice);
+      if (this.outdoorRest(this.aimCell())) return;
       if (this.tool === 'rod') {
         if (this.state.fishing) this.reel();
         else {
@@ -1247,6 +1510,7 @@ export class Game {
     }
     if (key === undefined) key = this.near();
     if (key === 'hut' && !this.state.start) return void this.enterHut();
+    if (key === 'climb' && !this.state.start) return void this.talkToSquirrel();
     if (key === 'shop' && !this.state.start && this.shopAction) return void this.shopAction();
     if (this.owner) {
       if (this.state.start) return void this.locationAction('focus-stop');
@@ -1299,13 +1563,132 @@ export class Game {
     if (this.friendChat) this.queued = 0;
   }
 
+  elevationMovement() {
+    const elevation = elevationOf(this.layout.terrain);
+    return elevation && createElevationMovement(elevation, this.state.ground, (x, y) => this.isClear(x, y));
+  }
+
+  jumpTarget(): number | undefined {
+    if (
+      this.hut ||
+      this.outdoorMode ||
+      this.jumpPending ||
+      this.riding ||
+      this.indoors ||
+      this.arriving ||
+      this.modal ||
+      this.friendChat ||
+      (this.owner && this.netStatus !== 'online')
+    )
+      return;
+    const movement = this.elevationMovement();
+    if (!movement) return;
+    const from = cellAt(this.p);
+    if (from < 0) return;
+    const center = cellCenter(from);
+    const horizontal = Math.abs(this.heading.x) >= Math.abs(this.heading.y);
+    const dx = horizontal ? Math.sign(this.heading.x) : 0;
+    const dy = horizontal ? 0 : Math.sign(this.heading.y);
+    const to = cellAt({ x: center.x + dx * CELL_W, y: center.y + dy * CELL_H });
+    if (to < 0) return;
+    if (!movement.jumpLanding(this.p, from, to)) return;
+    return to;
+  }
+
+  resetElevationConnection(): void {
+    this.elevationSequence = 0;
+    this.jumpPending = false;
+    this.hopVisual = undefined;
+    window.clearTimeout(this.jumpRetry);
+  }
+
+  correctElevationPosition(x: number, y: number): void {
+    if (!elevationOf(this.layout.terrain) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.p = { x, y };
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+  }
+
+  private landHop(to: Point): void {
+    this.hopVisual = { from: this.p, to, at: this.t };
+    this.correctElevationPosition(to.x, to.y);
+    this.sound.beep(398, 0.08);
+  }
+
+  receiveElevationJump(sequence: number, ok: boolean, x: number, y: number, hunger: number): void {
+    if (!this.jumpPending || sequence !== this.elevationSequence || !Number.isFinite(hunger)) return;
+    this.jumpPending = false;
+    window.clearTimeout(this.jumpRetry);
+    if (ok) this.landHop({ x, y });
+    else {
+      this.correctElevationPosition(x, y);
+      this.notice('지금은 뛰어넘을 수 없어요.');
+    }
+    this.state.hunger = hunger;
+    // The authoritative reply is already settled to server time; do not decay it twice.
+    this.state.growthAt = this.worldNow();
+  }
+
+  jump(): void {
+    const to = this.jumpTarget();
+    const movement = this.elevationMovement();
+    if (to === undefined || !movement) return;
+    this.cancelFishing();
+    this.resetIdle();
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+    const from = cellAt(this.p);
+    const sequence = ++this.elevationSequence;
+    if (this.owner) {
+      this.publish(true);
+      this.jumpPending = true;
+      const packet = { type: 'elevation-jump', from, to, sequence };
+      const socket = this.socket;
+      this.send(packet);
+      // Re-send the exact immutable request, not a second jump. A missing reply
+      // reconnects rather than guessing the server sequence or charging locally.
+      const retry = (remaining: number): void => {
+        this.jumpRetry = window.setTimeout(() => {
+          if (!this.jumpPending || socket !== this.socket) return;
+          if (remaining === 0) {
+            socket?.close();
+            return;
+          }
+          this.send(packet);
+          retry(remaining - 1);
+        }, 750);
+      };
+      retry(2);
+      return;
+    }
+    const growth = viewGrowth(this.state, this.worldNow());
+    const result = applyElevationMove(
+      { cell: from, hunger: growth.hunger, lastSequence: sequence - 1 },
+      { sequence, from, to, mode: 'jump' },
+      movement.lookup,
+      movement.findStair,
+    );
+    if (!result.result.ok) {
+      this.notice('배가 고파서 뛰기 어려워요. 계단으로 내려갈 수 있어요.');
+      return;
+    }
+    this.state.hunger = result.state.hunger;
+    this.state.growthAt = growth.growthAt;
+    this.state.affection = growth.affection;
+    this.landHop(cellCenter(to));
+    this.save();
+  }
+
   /** Shares my position and look; packets are throttled and deduplicated. */
   publish(force = false): void {
-    if (!this.owner || this.indoors) return;
+    if (!this.owner || this.indoors || this.jumpPending) return;
+    const coordinate = elevationOf(this.layout.terrain) ? (n: number) => Math.round(n * 10) / 10 : Math.round;
     const packet = JSON.stringify({
       type: 'move',
-      x: Math.round(this.p.x),
-      y: Math.round(this.p.y),
+      x: coordinate(this.p.x),
+      y: coordinate(this.p.y),
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
       ...(this.petShown ? { pet: true } : {}),

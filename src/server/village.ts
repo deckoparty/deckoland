@@ -19,6 +19,10 @@ import {
   TOKEN_REFILL_PER_MS,
   WORLD_TITLE_MAX_LENGTH,
 } from '../shared/content';
+import { createElevationMovement, elevationOf } from '../shared/elevation-movement';
+import { applyElevationMove } from '../shared/elevation-traversal';
+import { cellAt } from '../shared/grid';
+import { viewGrowth } from '../shared/growth';
 import { INCOME_MINUTE_MS } from '../shared/income';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
@@ -29,6 +33,7 @@ import {
   type ActionMessage,
   actionSchema,
   type ChatEntry,
+  jumpMessage,
   moveFields,
   type PasskeyMode,
   passkeyFinish,
@@ -72,6 +77,7 @@ interface Attachment {
   tokens: number;
   updated: number;
   lastChat: number;
+  elevationSequence?: number;
   hash?: string;
   player?: User['player'];
   origin?: string;
@@ -350,7 +356,8 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     delete attachment.joinBy;
     delete attachment.passkey;
     const user: Connected = { ws, profile, player: attachment.player, attachment };
-    const { walking } = this.layoutFor(space);
+    const joinedLayout = this.layoutFor(space);
+    const { walking } = joinedLayout;
     setDoor(user, walking);
     ws.serializeAttachment(attachment);
 
@@ -363,6 +370,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       peers: active.map((x) => presence(x, time)),
       messages: space.messages,
       map: space.map,
+      ...(elevationOf(joinedLayout.terrain) && user.player.x !== undefined && user.player.y !== undefined
+        ? { position: { x: user.player.x, y: user.player.y } }
+        : {}),
       self: selfState(profile, time),
       world: worldState(space, time),
     } satisfies ServerMessage);
@@ -643,6 +653,88 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       this.handleMessageSync(ws, user, space);
       return;
     }
+    if ('type' in input && input.type === 'elevation-jump') {
+      const jump = jumpMessage.safeParse(input);
+      const layout = this.layoutFor(space);
+      const elevation = elevationOf(layout.terrain);
+      if (!jump.success || !elevation || player.x === undefined || player.y === undefined) return;
+      const x = player.x;
+      const y = player.y;
+      const intent = jump.data;
+      const sequence = attachment.elevationSequence ?? 0;
+      const growth = viewGrowth(user.profile, time);
+      // The receipt is persisted with the debit. A retry after a hibernation/write boundary
+      // reconciles the attachment rather than charging the same successful hop a second time.
+      const receipt = user.profile.elevationDebits?.find((entry) => entry.actorId === player.id);
+      if (receipt && intent.sequence <= receipt.sequence) {
+        if (sequence < receipt.sequence) {
+          attachment.elevationSequence = receipt.sequence;
+          player.x = receipt.x;
+          player.y = receipt.y;
+          ws.serializeAttachment(attachment);
+        }
+        this.send(ws, {
+          type: 'elevation-jump-result',
+          sequence: intent.sequence,
+          ok: receipt.sequence === intent.sequence && receipt.from === intent.from && receipt.to === intent.to,
+          x: player.x,
+          y: player.y,
+          hunger: growth.hunger,
+        });
+        return;
+      }
+      const slots = space.profiles.map((profile) => profile.slot);
+      const movement = createElevationMovement(
+        elevation,
+        space.ground,
+        (a, b) => layout.walking.clear(a, b, slots) && !layout.garden.blockedByObject(space.ground, a, b),
+      );
+      const landing =
+        !isIndoors(user, time) && !player.riding && intent.sequence === sequence + 1
+          ? movement.jumpLanding({ x, y }, intent.from, intent.to)
+          : undefined;
+      const jumpResult =
+        landing &&
+        applyElevationMove(
+          { cell: cellAt({ x, y }), hunger: growth.hunger, lastSequence: sequence },
+          { ...intent, mode: 'jump' },
+          movement.lookup,
+          movement.findStair,
+        );
+      const landed = landing && jumpResult?.result.ok && jumpResult.result.kind === 'jump';
+      if (intent.sequence === sequence + 1) attachment.elevationSequence = intent.sequence;
+      if (landed && jumpResult) {
+        user.profile.hunger = jumpResult.state.hunger;
+        user.profile.growthAt = growth.growthAt;
+        user.profile.affection = growth.affection;
+        player.x = landing.x;
+        player.y = landing.y;
+        delete player.sleeping;
+        user.profile.elevationDebits = [
+          ...(user.profile.elevationDebits ?? []).filter((entry) => entry.actorId !== player.id).slice(-11),
+          {
+            actorId: player.id,
+            sequence: intent.sequence,
+            from: intent.from,
+            to: intent.to,
+            x: landing.x,
+            y: landing.y,
+          },
+        ];
+        this.store.write(space);
+        this.share({ type: 'presence', ...presence(user, time) }, ws);
+      }
+      ws.serializeAttachment(attachment);
+      this.send(ws, {
+        type: 'elevation-jump-result',
+        sequence: intent.sequence,
+        ok: Boolean(landed),
+        x: player.x,
+        y: player.y,
+        hunger: landed ? user.profile.hunger : growth.hunger,
+      });
+      return;
+    }
     if (moveEnvelope.safeParse(input).success) {
       const move = moveFields.safeParse(input);
       if (isIndoors(user, time) || !move.success) return;
@@ -658,6 +750,20 @@ export class VillageSpace extends DurableObject<VillageEnv> {
         return;
       const x = Math.round(rawX * 10) / 10;
       const y = Math.round(rawY * 10) / 10;
+      const layout = this.layoutFor(space);
+      const elevation = elevationOf(layout.terrain);
+      if (elevation && player.x !== undefined && player.y !== undefined && (player.x !== x || player.y !== y)) {
+        const slots = space.profiles.map((profile) => profile.slot);
+        const movement = createElevationMovement(
+          elevation,
+          space.ground,
+          (a, b) => layout.walking.clear(a, b, slots) && !layout.garden.blockedByObject(space.ground, a, b),
+        );
+        if (Math.hypot(x - player.x, y - player.y) > 240 || !movement.segment({ x: player.x, y: player.y }, { x, y })) {
+          this.send(ws, { type: 'elevation-position', x: player.x, y: player.y });
+          return;
+        }
+      }
       if (
         houseBlocked(
           x,

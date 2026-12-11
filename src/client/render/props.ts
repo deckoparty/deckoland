@@ -1,10 +1,12 @@
 // The 2D overlay above the Phaser canvas: name tags and particle bursts.
+import { outdoorFromKey } from '../../shared/outdoor-catalog';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import type { HouseShape } from './a-house';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
 import { paintFishing } from './fishing-art';
+import { outdoorFurnishingThumbnail } from './outdoor-furnishing-art';
 
 export interface View {
   vw: number;
@@ -24,6 +26,8 @@ export class PropsPainter {
   private art: ActorArt | null = null;
   private houseArt?: HouseArt;
   private gridArt?: (key: string) => HTMLCanvasElement | null;
+  private readonly outdoorPreviews = new Map<string, HTMLImageElement>();
+  private readonly previewKeys = new WeakMap<HTMLCanvasElement, string>();
 
   setContext(context: CanvasRenderingContext2D): void {
     this.c = context;
@@ -170,6 +174,29 @@ export class PropsPainter {
   }
 
   itemPreview(canvas: HTMLCanvasElement, key: string): void {
+    this.previewKeys.set(canvas, key);
+    const outdoor = outdoorFromKey(key);
+    if (outdoor) {
+      const g = canvas.getContext('2d');
+      const src = outdoorFurnishingThumbnail(outdoor);
+      if (!g || !src) return;
+      let img = this.outdoorPreviews.get(outdoor);
+      if (!img) {
+        img = new Image();
+        img.src = src;
+        this.outdoorPreviews.set(outdoor, img);
+      }
+      const ready = img;
+      const draw = () => {
+        if (this.previewKeys.get(canvas) !== key || ready.naturalWidth === 0) return;
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        const size = Math.min(canvas.width, canvas.height);
+        g.drawImage(ready, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size);
+      };
+      if (ready.complete) draw();
+      else ready.addEventListener('load', draw, { once: true });
+      return;
+    }
     const image = this.gridArt?.(key === 'tree' ? 'sapling' : key);
     const g = canvas.getContext('2d');
     if (!g || !image) return;

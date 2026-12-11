@@ -2944,8 +2944,7 @@ html.dark #arrival.setup[open] {
   height: 100%;
   pointer-events: none;
 }
-.setup-preview .sp-hero,
-.setup-preview .sp-village {
+.setup-preview .sp-hero {
   position: relative;
   display: grid;
   place-items: center;
@@ -2972,13 +2971,6 @@ html.dark #arrival.setup[open] {
   object-fit: contain;
   min-height: 0;
   filter: drop-shadow(0 9px 13px #2544294c);
-}
-.setup-preview .sp-village,
-#arrival[data-setup-step="village"] .setup-preview .sp-hero {
-  display: none;
-}
-#arrival[data-setup-step="village"] .setup-preview .sp-village {
-  display: grid;
 }
 .setup-caption {
   max-width: 100%;
@@ -3021,40 +3013,45 @@ html.dark #arrival.setup[open] {
   }
 }
 
-/* Arrival is a stage and a dock, not a card over the game. The map and
-   avatar stay in the scene; a short viewport only scrolls the prop tray. */
+/* Reveal the running island instead of moving the title illustration behind setup.
+   The controls use the same matte paper and ink as the in-game map and inventory. */
+#stage:has(#arrival.setup[data-setup-step][open]) #title {
+  visibility: hidden;
+  pointer-events: none;
+}
+#arrival.setup[data-setup-step]::backdrop {
+  background: none;
+}
 #arrival.setup[data-setup-step][open] {
-  --setup-paper: #f2dfb1;
-  --setup-ink: #fff2cb;
-  --setup-jade: #e1eab0;
-  --setup-foot: calc(max(var(--safe-bottom), 10px) + 53px);
+  --setup-paper: var(--paper);
+  --setup-ink: var(--ink);
+  --setup-jade: var(--ink-soft);
+  --setup-foot: calc(max(var(--safe-bottom), 10px) + 50px);
   padding-bottom: var(--setup-foot);
   gap: clamp(14px, 4vw, 68px);
-  background:
-    linear-gradient(90deg, transparent 19%, #203f3280 62%, #1d382ce8),
-    radial-gradient(ellipse at 27% 43%, #fbe7ad91, #d9ddb02a 48%, transparent 70%);
+  background: transparent;
 }
 #arrival.setup[data-setup-step] .arrival-content {
   color: var(--setup-ink);
-  background: none;
+  background: var(--paper);
   box-shadow: none;
-  border-radius: 0;
+  border: 0;
+  border-radius: 10px;
   max-height: 100%;
-  padding: 8px 4px 6px;
+  padding: 12px 15px 10px;
   scrollbar-width: thin;
-  scrollbar-color: #e0d9a26b transparent;
+  scrollbar-color: var(--line) transparent;
 }
 #arrival.setup[data-setup-step] .arrival-content h1 {
-  text-shadow: 0 2px #213c2c;
-  font-weight: 850;
+  font-size: clamp(21px, 4vw, 28px);
+  font-weight: 800;
 }
 #arrival.setup[data-setup-step] .arrival-step {
-  color: #e5e3a8;
-  margin-block: 4px 0;
+  margin-block: 3px 0;
 }
 #arrival.setup[data-setup-step] #arrival-identity {
-  gap: clamp(5px, 1.3vh, 12px);
-  margin-top: 9px;
+  gap: 6px;
+  margin-top: 8px;
 }
 #arrival.setup[data-setup-step] .arrival-nameplate {
   display: flex;
@@ -3065,26 +3062,24 @@ html.dark #arrival.setup[open] {
 }
 #arrival.setup[data-setup-step] .arrival-nameplate input {
   flex: 1 1 100px;
-  width: min(100%, 240px);
-  max-width: 240px;
+  width: min(100%, 245px);
+  max-width: 245px;
   min-width: 0;
   min-height: 44px;
-  color: #352d20;
-  background: #f5e7be;
-  border: 1px solid #b99d6a;
-  border-radius: 8px;
-  outline-offset: 2px;
-  box-shadow:
-    inset 0 -3px #d2b67c,
-    0 2px #152d25;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 5px 5px 1px 1px;
+  box-shadow: none;
 }
 #arrival.setup[data-setup-step] :is(.decko-colors, .join-avatars) legend {
   font-size: 12px;
-  margin-bottom: 2px;
+  margin-bottom: 0;
   font-weight: 750;
 }
 #arrival.setup[data-setup-step] .decko-colors {
-  width: min(100%, 350px);
+  width: min(100%, 360px);
 }
 #arrival.setup[data-setup-step] .decko-custom-color {
   justify-content: flex-start;
@@ -3092,9 +3087,9 @@ html.dark #arrival.setup[open] {
   margin: -4px 0 0;
 }
 #arrival.setup[data-setup-step] .decko-custom-color input {
-  background-color: #eddfb6;
-  border: 1px solid #aa9167;
-  border-radius: 8px;
+  background: var(--paper-2);
+  border: 0;
+  border-radius: 5px;
 }
 #arrival.setup[data-setup-step] .arrival-actions {
   position: absolute;
@@ -3106,32 +3101,28 @@ html.dark #arrival.setup[open] {
   align-items: center;
 }
 #arrival.setup[data-setup-step] .arrival-actions .textbtn {
-  color: var(--setup-ink);
-  background: #182d25;
-  border: 1px solid #d1d08c54;
-  padding-inline: 14px;
-  border-radius: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  padding-inline: 12px;
+  border-radius: 5px;
 }
 #arrival.setup[data-setup-step] .arrival-actions .arrival-confirm {
   min-height: 44px;
-  color: #272c1d;
-  background: #f5df9f;
-  padding-inline: 14px;
-  border-radius: 22px;
-  box-shadow:
-    inset 0 -3px #d6b873,
-    0 3px 0 #14271f;
+  color: #fff8e7;
+  background: #315d44;
+  padding-inline: 12px;
+  border-radius: 5px;
+  box-shadow: none;
 }
 #arrival.setup[data-setup-step] .join-avatars :is(.avatar-options, .chip-options) label {
-  color: #463b27;
-  background: #eee0b8;
+  color: var(--ink);
+  background: none;
   border-color: transparent;
-  border-radius: 8px;
+  border-radius: 5px;
 }
 #arrival.setup[data-setup-step] .join-avatars label:has(:checked) {
-  background: #eff2bf;
-  border-color: #e7ea97;
-  box-shadow: inset 0 -3px #a8b378;
+  background: var(--selection-leaf);
+  border-color: var(--forest);
 }
 #arrival.setup[data-setup-step] .chip-options label {
   min-height: 44px;
@@ -3140,73 +3131,140 @@ html.dark #arrival.setup[open] {
   place-items: center;
 }
 #arrival.setup[data-setup-step] .terrain-options {
-  gap: 4px 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
 }
 #arrival.setup[data-setup-step] .terrain-options label {
-  color: #f7ebc7;
-  background: #263f30;
-  border: 1px solid #70846980;
-  box-shadow: inset 0 -2px #172f23;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 3px 4px;
+  box-shadow: none;
   -webkit-tap-highlight-color: transparent;
-  border-radius: 8px;
-  padding-block: 2px 4px;
 }
 #arrival.setup[data-setup-step] .terrain-options label:has(:checked) {
-  color: #3d3825;
-  background: #f5e4b4;
-  border-color: #f9eaa9;
-  box-shadow: inset 0 -3px #b8b17a;
+  color: var(--ink);
+  background: var(--selection-leaf);
+  box-shadow: inset 0 0 0 1px var(--forest);
 }
-#arrival.setup[data-setup-step]
-  :where(label:not(.arrival-nameplate):has(:focus-visible), button:focus-visible, input:focus-visible) {
-  outline: 2px solid #fff2b1;
+#arrival.setup[data-setup-step] .terrain-options canvas {
+  width: min(100%, 125px);
+  height: 51px;
+}
+#arrival.setup[data-setup-step] .terrain-options label:not(:has(canvas)) {
+  padding-inline: 7px;
+  font-weight: 630;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#arrival.setup[data-setup-step] :where(label:not(.arrival-nameplate):has(:focus-visible), input:focus-visible) {
+  outline: 2px solid #1c754c;
   outline-offset: 2px;
 }
 #arrival.setup[data-setup-step] .setup-preview {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
 }
-#arrival.setup[data-setup-step] .setup-caption {
-  width: fit-content;
-  max-width: min(100%, 390px);
-  margin-inline: auto;
-  padding: 3px 13px 4px;
-  border: 1px solid #fff8d95e;
-  border-radius: 14px;
-  background: #193e30a3;
-  font-size: clamp(12px, 2vw, 17px);
-  line-height: 1.2;
-  text-shadow: none;
+#arrival.setup[data-setup-step] .setup-preview canvas {
+  filter: none;
 }
-#arrival.setup[data-setup-step="avatar"] .setup-caption {
+#arrival.setup[data-setup-step] .setup-preview .sp-hero::before {
   display: none;
+}
+#arrival.setup[data-setup-step="avatar"] .setup-preview canvas {
+  width: min(70%, 390px);
+}
+#arrival.setup[data-setup-step="village"][open] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#arrival.setup[data-setup-step="village"] .setup-preview {
+  display: none;
+}
+#arrival.setup[data-setup-step="village"] .arrival-content {
+  justify-self: center;
+  align-self: end;
+  width: min(100%, 590px);
+  padding-block: 12px;
+}
+#arrival.setup[data-setup-step="village"] .terrain-options label:has(canvas) {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  min-height: 44px;
+  text-align: center;
+  background: var(--paper-2);
+}
+#arrival.setup[data-setup-step="village"] .terrain-options label:has(canvas):has(:checked) {
+  background: var(--selection-leaf);
+  box-shadow: inset 0 0 0 2px var(--forest);
+}
+#arrival.setup[data-setup-step="village"] .terrain-options canvas {
+  width: 100%;
+  height: auto;
+  max-height: min(17vh, 135px);
+  aspect-ratio: 328 / 174;
+  object-fit: contain;
+  background: #74adb0;
+}
+#arrival.setup[data-setup-step] .setup-caption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
 }
 @media (max-width: 520px) {
   #arrival.setup[data-setup-step][open] {
-    grid-template: minmax(70px, 1fr) minmax(0, auto) / minmax(0, 1fr);
-    gap: 5px;
-    background:
-      linear-gradient(0deg, #19352cfb 0%, #1b382de0 36%, #29473791 65%, transparent 86%),
-      radial-gradient(ellipse at 49% 21%, #f9e9b782, #d9ddb029 44%, transparent 75%);
+    grid-template: minmax(75px, 1fr) minmax(0, auto) / minmax(0, 1fr);
+    gap: 6px;
+    padding-inline: 0;
   }
   #arrival.setup[data-setup-step] .arrival-content {
-    max-height: calc(var(--setup-viewport, 100dvh) - var(--setup-top) - var(--setup-foot) - 75px);
+    width: 100%;
+    max-height: calc(var(--setup-viewport, 100dvh) - var(--setup-top) - var(--setup-foot) - 81px);
+    border-radius: 8px 8px 0 0;
+    padding-inline: max(var(--safe-left), 12px) max(var(--safe-right), 12px);
+  }
+  #arrival.setup[data-setup-step] .arrival-actions {
+    inset: auto 0 0;
+    background: var(--paper);
+    padding: 2px max(var(--safe-right), 12px) max(var(--safe-bottom), 7px) max(var(--safe-left), 12px);
+  }
+}
+@media (max-width: 520px) {
+  #arrival.setup[data-setup-step="village"][open] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  #arrival.setup[data-setup-step="village"] .arrival-content {
+    max-height: calc(var(--setup-viewport, 100dvh) - var(--setup-top) - var(--setup-foot) - 55px);
   }
 }
 @media (min-width: 521px) {
   #arrival.setup[data-setup-step] .arrival-actions {
     inset-inline: max(var(--safe-left), 8vw) max(var(--safe-right), 8vw);
   }
-}
-@media (max-height: 410px) {
-  #arrival.setup[data-setup-step] .arrival-content h1 {
-    font-size: 22px;
-  }
-  #arrival.setup[data-setup-step] .terrain-options canvas {
-    height: 22px;
+  #arrival.setup[data-setup-step="village"] .arrival-actions {
+    inset-inline: max(var(--safe-left), calc((100% - 590px) / 2)) max(var(--safe-right), calc((100% - 590px) / 2));
   }
 }
-
+@media (min-width: 521px) and (max-height: 460px) {
+  #arrival.setup[data-setup-step="village"] .arrival-content {
+    width: min(100%, 410px);
+    justify-self: end;
+  }
+  #arrival.setup[data-setup-step="village"] .terrain-options canvas {
+    max-height: min(13vh, 60px);
+  }
+  #arrival.setup[data-setup-step="village"] .arrival-actions {
+    left: auto;
+    width: min(calc(100% - 40px), 410px);
+    right: max(var(--safe-right), 18px);
+  }
+}
 /* The title's decorative flurry is never active on a clear island. */
 #stage:not([data-weather="snow"]) .title-snow {
   display: none;
@@ -3900,6 +3958,149 @@ body[data-hut] #stage #note {
   }
 }
 
+/* The acorn tree climb shares the hut's full-screen frame and bar. */
+.climb-room {
+  background: linear-gradient(#9fd3e8, #cfe9c4);
+}
+.climb-bar {
+  color: #24361f;
+  background: rgba(251, 246, 230, 0.82);
+}
+#climbHeight {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#climbLeave {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #3d5a2c;
+  color: #fbf6e6;
+  font-weight: 700;
+}
+#climbCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.climb-keys {
+  margin: 0;
+  padding: 6px 16px max(8px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  color: #24361f;
+  background: rgba(251, 246, 230, 0.82);
+}
+.climb-keys kbd {
+  margin: 0 2px;
+}
+#climbJump {
+  display: none;
+}
+body[data-climb] .hud > :not(#joystick, #note) {
+  display: none !important;
+}
+body[data-climb] #stage #note {
+  top: calc(env(safe-area-inset-top) + 56px);
+  bottom: auto;
+}
+@media (pointer: coarse) {
+  .climb-room {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 158px);
+  }
+  .climb-keys,
+  #climbLeave kbd {
+    display: none;
+  }
+  /* The stick stays bottom-left; jump sits under the right thumb. */
+  #climbJump {
+    display: block;
+    position: absolute;
+    right: calc(env(safe-area-inset-right) + 22px);
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    width: 92px;
+    height: 92px;
+    border: 0;
+    border-radius: 50%;
+    background: #f3c46b;
+    color: #4a2f1c;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #b8853a;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #climbJump:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #b8853a;
+  }
+}
+
+/* Dami talks in a speech bubble over its head in the world; the scene moves it with the camera. */
+.npc-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 10px 14px 12px;
+  border-radius: 18px;
+  background: #fff8e8;
+  color: #3b2a1a;
+  box-shadow: 0 6px 18px rgba(40, 30, 16, 0.25);
+  transform-origin: 50% 100%;
+}
+.npc-bubble[hidden] {
+  display: none;
+}
+.npc-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail, 50%);
+  bottom: -9px;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fff8e8;
+}
+.npc-name {
+  display: block;
+  font-size: 12px;
+  color: #b0642c;
+}
+.npc-bubble p {
+  margin: 2px 0 8px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.npc-actions {
+  display: flex;
+  gap: 6px;
+}
+.npc-actions button {
+  white-space: nowrap;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #efe2c6;
+  color: #4a2f1c;
+  font-weight: 700;
+}
+.npc-actions #climbStart {
+  background: #2e9a6e;
+  color: #fff;
+}
+.npc-actions button[hidden] {
+  display: none;
+}
+
 /* App collection: big tiles for the storage, toolbox, build mode and camera. */
 .app-tiles {
   display: grid;
@@ -4156,6 +4357,107 @@ html.app #appDock svg {
 }
 .pocket-pages button:disabled {
   opacity: 0.45;
+}
+/* Storage in the app window: no quick-slot row, tap a thing to be asked about using it. */
+html.app .inventory-quick-label {
+  display: none;
+}
+.item-ask {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-weight: 750;
+}
+.item-ask p {
+  margin: 0;
+}
+.item-ask > div {
+  display: flex;
+  gap: 8px;
+}
+.item-ask[hidden],
+.item-ask > div[hidden] {
+  display: none;
+}
+
+/* App window: the action button floats beside its object, with a small tail pointing down at it. */
+html.app .world-actions[data-floating] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 4;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+html.app .world-actions[data-floating] > * {
+  pointer-events: auto;
+}
+html.app .world-actions[data-floating]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--forest);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 3px;
+  z-index: -1;
+}
+
+.outdoor-shop-label {
+  margin-inline-end: 0.55rem;
+  color: #625940;
+}
+#outdoorShop {
+  min-height: 44px;
+  max-width: 100%;
+  color: #4e5038;
+  background: #f9f0dc;
+  border: 1px solid #d1c19b;
+  border-radius: 0.65rem;
+  padding-inline: 0.65rem;
+}
+#outdoorLift,
+.outdoor-controls button {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid #d1c19b;
+  background: #f9f0dc;
+  color: #4e5038;
+  border-radius: 0.65rem;
+  font: inherit;
+}
+.outdoor-controls {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px);
+  width: min(274px, calc(100vw - 30px));
+  box-sizing: border-box;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  background: #f9f0dc;
+  color: #4e5038;
+  pointer-events: auto;
+}
+.outdoor-controls p {
+  margin: 0.25rem 0 0.5rem;
+  min-height: 1.25em;
+}
+.outdoor-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.outdoor-controls .green {
+  background: #e4eacb;
+  border-color: #b4c18d;
+}
+.outdoor-controls button:disabled {
+  opacity: 0.55;
 }
 
 /* Growth map: one illustrated play surface and one linked sheet, not a stack of cards. */

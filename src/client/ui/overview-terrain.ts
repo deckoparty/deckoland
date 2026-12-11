@@ -12,7 +12,7 @@ export function overviewFit(w: number, h: number) {
   return { scale, x: (w - bounds.w * scale) / 2 - bounds.x * scale, y: (h - bounds.h * scale) / 2 - bounds.y * scale };
 }
 
-const caches = new WeakMap<Terrain, { land: Path2D; beach: Path2D; river: Path2D; pond: Path2D }>();
+const caches = new WeakMap<Terrain, { land: Path2D; beach: Path2D; river: Path2D; pond: Path2D; shelves: Path2D[] }>();
 
 // Simplify to chart scale before rounding. The maximum displacement is
 // under one logical tile, leaving broad channels, coves and islands intact.
@@ -102,6 +102,9 @@ function paths(terrain: Terrain) {
     beach: contour(realBeaches ?? []),
     river: contour(grid?.river.rings ?? [river]),
     pond: grid ? contour(grid.pond.rings) : lake,
+    shelves: terrain.elevation
+      ? [contour(terrain.elevation.shelves[1].rings), contour(terrain.elevation.shelves[2].rings)]
+      : [],
   };
   caches.set(terrain, next);
   return next;
@@ -127,6 +130,13 @@ export function paintOverviewTerrain(
   c.fillStyle = winter ? '#dbe5d7' : '#a5be7d';
   c.fill(shape.land, 'evenodd');
   c.clip(shape.land, 'evenodd');
+  shape.shelves.forEach((shelf, i) => {
+    c.strokeStyle = winter ? '#9baa96' : '#879056';
+    c.lineWidth = width(bold ? 2 : 1);
+    c.stroke(shelf);
+    c.fillStyle = winter ? ['#ebeddf', '#f8f7e6'][i]! : ['#bacc88', '#cbda9e'][i]!;
+    c.fill(shelf, 'evenodd');
+  });
   c.fillStyle = winter ? '#eee4cc' : '#ebd7a0';
   c.fill(shape.beach, 'evenodd');
   for (const path of [shape.river, shape.pond]) {

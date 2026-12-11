@@ -17,6 +17,13 @@ export const moveFields = z.object({
   pet: z.boolean().optional(),
 });
 
+export const jumpMessage = z.object({
+  type: z.literal('elevation-jump'),
+  sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  from: z.number().int().nonnegative().max(9_999),
+  to: z.number().int().nonnegative().max(9_999),
+});
+
 export const joinSchema = z.object({
   type: z.literal('join'),
   room: z.string(),
@@ -36,6 +43,7 @@ export const actionSchema = z.object({
   id: z.string().regex(ACTION_ID_PATTERN),
   action: z.string(),
   index: z.unknown().optional(),
+  rotation: z.unknown().optional(),
   op: z.unknown().optional(),
   x: z.unknown().optional(),
   y: z.unknown().optional(),
@@ -45,6 +53,7 @@ export const actionSchema = z.object({
   roof: z.unknown().optional(),
   decor: z.unknown().optional(),
   name: z.unknown().optional(),
+  food: z.unknown().optional(),
 });
 
 export const passkeyMode = z.enum(['register', 'sign-in']);
@@ -58,6 +67,7 @@ export type PasskeyMode = z.infer<typeof passkeyMode>;
 export const clientMessageSchema = z.discriminatedUnion('type', [
   joinSchema,
   moveFields.extend({ type: z.literal('move') }),
+  jumpMessage,
   z.object({ type: z.literal('chat'), text: z.string() }),
   z.object({ type: z.literal('sync') }),
   actionSchema,
@@ -164,11 +174,14 @@ export type ServerMessage =
       peers: Presence[];
       messages: ChatEntry[];
       map?: MapRecipe;
+      position?: { x: number; y: number };
       serverNow?: number;
     } & {
       self: SelfState;
       world: WorldState;
     })
+  | { type: 'elevation-position'; x: number; y: number }
+  | { type: 'elevation-jump-result'; sequence: number; ok: boolean; x: number; y: number; hunger: number }
   | { type: 'world'; world: WorldState }
   | ({ type: 'state' | 'result' } & Partial<ActionResult> & { self: SelfState; world?: WorldState; serverNow?: number })
   | ({ type: 'presence' } & Presence)

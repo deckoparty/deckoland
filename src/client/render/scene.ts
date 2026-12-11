@@ -2,7 +2,9 @@
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
 import { avatarColor } from '../../shared/avatar';
+import { CLIMB_COURSE, CLIMB_NPC, CLIMB_REWARD, stepClimb } from '../../shared/climb';
 import { CART_SPEED } from '../../shared/content';
+import { CELL_H, CELL_W, cellCenter } from '../../shared/grid';
 import { HUT_ACORNS, stepHut } from '../../shared/hut';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
@@ -18,6 +20,7 @@ import { anglingPose } from './angling-pose';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
+import { ClimbView } from './climb-view';
 import { GardenPainter } from './garden';
 import { bakeTools, type HeldTool, TOOL_GRIP, TOOL_SIZE, toolPose } from './held-tool-art';
 import { HutView } from './hut-view';
@@ -103,6 +106,8 @@ export class VillageScene extends Phaser.Scene {
   private snapView = true;
   private density = 1;
   private garden!: GardenPainter;
+  private outdoorHighlight!: Phaser.GameObjects.Graphics;
+  private outdoorKey = '';
   private art!: ActorArt;
   private grab: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   /** App window: the Decko sitting at its desk can be dragged out of the window to go for a walk. */
@@ -117,6 +122,11 @@ export class VillageScene extends Phaser.Scene {
   private landscape!: Landscape;
   private snowTrail!: SnowTrail;
   private hutView: HutView | null = null;
+  private climbView: ClimbView | null = null;
+  private climbShown = false;
+  private climbEndAt = 0;
+  private climbLabel = '';
+  private squirrelSaid: string | null = null;
   private hutShown = false;
   private hutEndAt = 0;
   private hutLabel = '';
@@ -152,6 +162,85 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /** The snake hut runs over the world: same keys, stick and pad, its own canvas. */
+  /** The acorn tree climb, also over the world: move, jump and climb with keys, stick or pad. */
+  private updateClimb(dt: number): void {
+    const game = this.app;
+    const room = document.getElementById('climb')!;
+    const run = game.climb;
+    if (!run) {
+      room.hidden = true;
+      document.body.removeAttribute('data-climb');
+      this.climbShown = false;
+      return;
+    }
+    if (!this.climbShown) {
+      this.climbShown = true;
+      this.climbEndAt = 0;
+      room.hidden = false;
+      document.body.setAttribute('data-climb', '');
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 128;
+      this.client.painter.portrait(sprite, game.state.kind, game.state.accessory, game.state.color);
+      this.climbView = new ClimbView(document.getElementById('climbCanvas') as HTMLCanvasElement, sprite);
+    }
+    const input = this.client.input;
+    const right = +(input.keys.has('d') || input.keys.has('arrowright'));
+    const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
+    const down = +(input.keys.has('s') || input.keys.has('arrowdown'));
+    const up = +(input.keys.has('w') || input.keys.has('arrowup'));
+    const axis = input.movePad ?? input.gamePad;
+    const stick = axis && Math.hypot(axis.x, axis.y) > 0.3 ? axis : null;
+    if (!game.modal)
+      stepClimb(run, { x: stick ? stick.x : right - left, y: stick ? -stick.y : up - down, jump: input.jumpHeld }, dt);
+    this.climbView?.draw(run, game.t, dt, this.quiet());
+    const height = Math.max(0, Math.floor(run.y));
+    const rests = CLIMB_COURSE.rests.length;
+    const label =
+      run.status === 'done'
+        ? '꼭대기 도착!'
+        : `${height}m / ${Math.round(CLIMB_COURSE.top)}m · 쉼터 ${run.rest}/${rests}`;
+    if (label !== this.climbLabel) {
+      this.climbLabel = label;
+      document.getElementById('climbHeight')!.textContent = label;
+    }
+    if (run.status === 'done') {
+      if (!this.climbEndAt) this.climbEndAt = game.t;
+      else if (game.t - this.climbEndAt > 1.4) game.leaveClimb();
+    }
+  }
+
+  /** Dami's speech bubble follows the squirrel on screen while it talks. */
+  private updateSquirrel(): void {
+    const game = this.app;
+    game.quietSquirrel();
+    const bubble = document.getElementById('squirrelBubble')!;
+    const talk = game.squirrelTalk;
+    if (talk !== this.squirrelSaid) {
+      this.squirrelSaid = talk;
+      bubble.hidden = !talk;
+      if (talk) {
+        document.getElementById('squirrelLine')!.textContent = {
+          ask: '꼭대기에 황금 도토리가 있어!\n올라가 볼래?',
+          rules: `↑ 점프, 덩굴 앞에선 ↑로 타기.\n쉼터 가지는 중간에 하나뿐이야.\n꼭대기에 닿으면 ${CLIMB_REWARD}코인!`,
+          solo: '나무 오르기는 혼자 마을에서만 돼!',
+        }[talk];
+        document.getElementById('climbStart')!.hidden = talk === 'solo';
+        document.getElementById('climbRules')!.hidden = talk !== 'ask';
+        document.getElementById('climbLater')!.textContent = talk === 'solo' ? '알았어' : '다음에';
+      }
+    }
+    if (!talk) return;
+    // Anchor the tail above the squirrel's head, kept inside the screen.
+    const x = (CLIMB_NPC.x - 44 - this.cam.x) * this.zoom;
+    const y = (CLIMB_NPC.y - 66 - this.cam.y) * this.zoom;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const left = Math.max(8, Math.min(this.vw - w - 8, x - w / 2));
+    const top = Math.max(8, y - h - 10);
+    bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    bubble.style.setProperty('--tail', `${Math.round(Math.max(18, Math.min(w - 18, x - left)))}px`);
+  }
+
   private updateHut(dt: number): void {
     const game = this.app;
     const room = document.getElementById('hut')!;
@@ -245,6 +334,7 @@ export class VillageScene extends Phaser.Scene {
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
     });
     this.garden = new GardenPainter(this);
+    this.outdoorHighlight = this.add.graphics().setDepth(FOCUS_DEPTH - 2);
     this.postboxes = villageMap.homes.map((home) => {
       const box = houseMailbox(home.door);
       return this.add
@@ -324,6 +414,7 @@ export class VillageScene extends Phaser.Scene {
         this.grab ||
         this.app.tool !== 'hand' ||
         this.app.farmSelection ||
+        this.app.outdoorMode ||
         this.app.indoors ||
         this.app.arriving ||
         this.app.modal ||
@@ -395,6 +486,12 @@ export class VillageScene extends Phaser.Scene {
       }
     }
     sh.dir = dir;
+  }
+
+  /** Where a world point lands on the screen, for HUD bubbles that sit next to things. */
+  toScreen(x: number, y: number): Point {
+    const b = this.game.canvas.getBoundingClientRect();
+    return { x: b.left + (x - this.cam.x) * this.zoom, y: b.top + (y - this.cam.y) * this.zoom };
   }
 
   private bindHouseDrag(): void {
@@ -478,6 +575,7 @@ export class VillageScene extends Phaser.Scene {
   private tap(g: Point): void {
     const game = this.app;
     if (game.modal || game.indoors || game.arriving) return;
+    if (game.outdoorMode) return void game.tapLand(g);
     if (
       g.x >= HARBOR_BOAT.x &&
       g.x <= HARBOR_BOAT.x + HARBOR_BOAT.w &&
@@ -683,6 +781,7 @@ export class VillageScene extends Phaser.Scene {
     dt = 0,
     riding = false,
     pet = false,
+    lift = 0,
   ): void {
     const a = this.actor(id);
     const ground = y;
@@ -731,6 +830,7 @@ export class VillageScene extends Phaser.Scene {
       x += CART_SEAT.x * (a.left ? -1 : 1);
       y = ground + CART_SEAT.y;
     }
+    y -= lift;
     const origin = actorFoot(s, a.left);
     const faceY = y + h * spring * 0.51;
     a.shadow
@@ -894,6 +994,9 @@ export class VillageScene extends Phaser.Scene {
     const game = this.app;
     const { x: fromX, y: fromY } = game.p;
     const speed = SPEED * (game.riding ? CART_SPEED : 1);
+    const elevation = game.elevationMovement();
+    if (elevation && (x || y))
+      game.heading = Math.abs(x) >= Math.abs(y) ? { x: Math.sign(x), y: 0 } : { x: 0, y: Math.sign(y) };
     let dx = x;
     let dy = y;
     const next = game.route[0];
@@ -901,7 +1004,10 @@ export class VillageScene extends Phaser.Scene {
     if (!x && !y && next) {
       dx = next.x - game.p.x;
       dy = next.y - game.p.y;
-      if (Math.hypot(dx, dy) < speed * dt + 1.6 && visibleLine(game.p, next, (a, b) => game.isClear(a, b))) {
+      if (
+        Math.hypot(dx, dy) < speed * dt + 1.6 &&
+        (elevation?.segment(game.p, next) ?? visibleLine(game.p, next, (a, b) => game.isClear(a, b)))
+      ) {
         game.p = { ...next };
         game.route.shift();
         if (!game.route.length) {
@@ -928,7 +1034,13 @@ export class VillageScene extends Phaser.Scene {
     const along = game.vx * dt * brush;
     const down = game.vy * dt * brush;
     const beforeMove = game.p;
-    const { hit, ...position } = moveAgainstObstacles(beforeMove, along, down, (a, b) => game.isClear(a, b));
+    const { hit, ...position } = moveAgainstObstacles(
+      beforeMove,
+      along,
+      down,
+      (a, b) => game.isClear(a, b),
+      elevation?.segment,
+    );
     game.p.x = position.x;
     game.p.y = position.y;
     this.lastMoveHit = hit;
@@ -1019,13 +1131,16 @@ export class VillageScene extends Phaser.Scene {
 
     this.lastMoveHit = false;
     if (game.hut || this.hutShown) this.updateHut(dt);
+    if (game.climb || this.climbShown) this.updateClimb(dt);
     if (
       !game.hut &&
+      !game.climb &&
       !game.indoors &&
       !game.arriving &&
       !game.modal &&
       !game.friendChat &&
       !this.grab &&
+      !game.jumpPending &&
       game.idle !== 'sleeping'
     ) {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
@@ -1049,7 +1164,7 @@ export class VillageScene extends Phaser.Scene {
       game.sound.beep(125, 0.04);
     }
 
-    const quiet = this.quiet();
+    const quiet = game.arriving || this.quiet();
     if (!quiet && this.lastMoveHit && this.wallGap > 0.095 && this.bumpAge > 0.2) {
       this.bumpAge = 0;
       this.bumpDirection = Math.abs(game.heading.x) > 0.3 ? game.heading.x : 0;
@@ -1071,6 +1186,7 @@ export class VillageScene extends Phaser.Scene {
     );
     this.snapView = false;
     this.frameCamera(room);
+    this.updateSquirrel();
     game.publish();
 
     const sky = this.client.atmosphere.tick(ms, {
@@ -1119,6 +1235,42 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
+  private paintOutdoor(): void {
+    const game = this.app;
+    const g = this.outdoorHighlight;
+    const target = !game.indoors && !game.modal && !game.arriving ? game.outdoorTarget() : undefined;
+    if (!target) {
+      if (this.outdoorKey) g.clear().setVisible(false);
+      this.outdoorKey = '';
+      return;
+    }
+    const stock = target.item && game.state.pocket.outdoor?.[target.item.id];
+    const peerTick = game.netStatus === 'solo' ? 0 : Math.floor(game.t * 8);
+    const key = `${target.index}:${target.op}:${target.item?.id}:${target.item?.rotation}:${Math.round(game.p.x)}:${Math.round(game.p.y)}:${game.worldState?.rev}:${stock}:${peerTick}`;
+    if (key === this.outdoorKey) return;
+    this.outdoorKey = key;
+    g.clear().setVisible(true);
+    const error = game.outdoorFeedback(target);
+    const color = error ? 0xd5896e : 0xf4efb0;
+    for (const id of target.cells) {
+      const { x, y } = cellCenter(id);
+      g.fillStyle(color, 0.28).lineStyle(2, color, 0.94);
+      g.fillRoundedRect(x - CELL_W / 2 + 2, y - CELL_H / 2 + 2, CELL_W - 4, CELL_H - 4, 7);
+      g.strokeRoundedRect(x - CELL_W / 2 + 2, y - CELL_H / 2 + 2, CELL_W - 4, CELL_H - 4, 7);
+    }
+    if (!target.item || !game.outdoorMode?.id) return;
+    const { x, y } = cellCenter(target.index);
+    const angle = ((target.item.rotation - 1) * Math.PI) / 2;
+    g.fillStyle(color, 0.94).fillTriangle(
+      x + 11 * Math.cos(angle),
+      y + 11 * Math.sin(angle),
+      x + 7 * Math.cos(angle + 2.3),
+      y + 7 * Math.sin(angle + 2.3),
+      x + 7 * Math.cos(angle - 2.3),
+      y + 7 * Math.sin(angle - 2.3),
+    );
+  }
+
   private paint(dt: number, at: number): void {
     const game = this.app;
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
@@ -1140,6 +1292,7 @@ export class VillageScene extends Phaser.Scene {
           }
         : null,
     );
+    this.paintOutdoor();
     for (const [i, decor] of this.decorations.entries()) {
       const mine = i === game.slot;
       const friendHome = game.npcHomeSlots().includes(i);
@@ -1273,10 +1426,15 @@ export class VillageScene extends Phaser.Scene {
               this.quiet(),
             )
           : undefined;
+      const hop = game.hopVisual;
+      const progress = hop && !this.quiet() ? Math.min(1, (game.t - hop.at) / 0.2) : 1;
+      const back = 1 - progress;
+      const x = hop && back ? game.p.x + (hop.from.x - hop.to.x) * back : game.p.x;
+      const y = hop && back ? game.p.y + (hop.from.y - hop.to.y) * back : game.p.y;
       this.showActor(
         'player',
-        game.p.x,
-        game.p.y,
+        x,
+        y,
         kind,
         color,
         this.travel,
@@ -1288,6 +1446,7 @@ export class VillageScene extends Phaser.Scene {
         dt,
         game.riding,
         game.petShown,
+        back ? Math.sin(progress * Math.PI) * 15 : 0,
       );
     }
 

@@ -10,6 +10,7 @@ import {
   QUICK_COUNT,
 } from '../../src/client/ui/inventory';
 import { CROP_IDS } from '../../src/shared/farming';
+import { OUTDOOR_IDS, outdoorKey } from '../../src/shared/outdoor-catalog';
 import { canSpend, pocketSchema, starterPocket } from '../../src/shared/pocket';
 import { buyItem } from '../../src/shared/shop';
 
@@ -67,6 +68,21 @@ test('named farm stacks use the same bag and spill to pages without moving selec
   expect(farmItemChoice('farm:seed:turnip')).toEqual({ op: 'sow', crop: 'turnip' });
   expect(farmItemChoice('farm:produce:turnip')).toBeUndefined();
   expect(itemCount(state, 'farm:sprinkler')).toBe(2);
+});
+
+test('all outdoor stacks share the farm bag without displacing saved quick slots', () => {
+  const state = { pocket: starterPocket(false), harvest: 1, fruit: 1, fish: 1, bought: true, potted: false };
+  Object.assign(state.pocket, { axes: 1, pickaxes: 1, hoes: 1, pathKits: 1, rods: 1, carts: 1, stone: 1, wood: 1 });
+  const crops = Object.fromEntries(CROP_IDS.map((id) => [id, 1]));
+  state.pocket.farm = { seeds: crops, produce: crops, can: true, sprinklers: 1 };
+  state.pocket.outdoor = Object.fromEntries(OUTDOOR_IDS.map((id) => [id, 2]));
+  const quick: Item[] = ['outdoor:picnic-basket', 'farm:can', 'cart', 'axe', 'farm:seed:turnip'];
+  const bag = arrangeBag(decodeBag(quick), (key) => itemCount(state, key));
+  expect(bag.slice(0, 5)).toEqual(quick);
+  expect(bag).toEqual(expect.arrayContaining(OUTDOOR_IDS.map(outdoorKey)));
+  expect(bag).toEqual(expect.arrayContaining(CROP_IDS.flatMap((id) => [`farm:seed:${id}`, `farm:produce:${id}`])));
+  expect(decodeBag(bag)).toEqual(bag);
+  expect(itemCount(state, 'outdoor:picnic-basket')).toBe(2);
 });
 
 test('a saved pet and every other stack remain available even with five intentionally empty shortcuts', () => {

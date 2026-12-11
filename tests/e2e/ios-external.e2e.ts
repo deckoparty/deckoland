@@ -48,6 +48,8 @@ test('external iPhone beta only creates and resumes local villages, without mult
   await expect(page.locator('#world-submit')).toBeHidden();
   await page.locator('#arrival-next').click();
   await expect(page.locator('#world-name')).toBeVisible();
+  await page.getByRole('radio', { name: '곶이 뻗은 섬' }).check();
+  await page.locator('#world-name').fill('오프라인 곶');
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   await page.keyboard.press('/');
@@ -68,9 +70,10 @@ test('external iPhone beta only creates and resumes local villages, without mult
         (entry): entry is { mode: string; id: string } =>
           !!entry && typeof entry === 'object' && 'mode' in entry && entry.mode === 'solo' && 'id' in entry,
       );
-      return local && JSON.parse(localStorage.getItem(`deckoland-solo-${local.id}`) ?? '{}').name;
+      const data = local && JSON.parse(localStorage.getItem(`deckoland-solo-${local.id}`) ?? '{}');
+      return data && { name: data.name, version: data.map?.version, family: data.map?.family };
     }),
-  ).toBe('오프라인 덱코');
+  ).toEqual({ name: '오프라인 덱코', version: 4, family: 'peninsula' });
   await expect(page.getByText(remoteTitle, { exact: true })).toHaveCount(0);
   expect(unexpected).toEqual([]);
   const blocked = await page.evaluate(async () => {

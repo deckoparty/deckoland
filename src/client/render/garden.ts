@@ -13,12 +13,15 @@ import {
   treeMature,
   treeObject,
 } from '../../shared/gardening';
+import { outdoorPlacementCells, outdoorSpec } from '../../shared/outdoor-catalog';
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
 import { paintAWeed } from './a-surfaces';
 import { FarmPainter } from './farm-art';
+import { paintOutdoorFurnishing } from './outdoor-furnishing-art';
 import { paintBoulder } from './resource-art';
+import { resolveSky } from './weather';
 import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 
 /** The paths and beds are ground; foliage itself is sorted along the same foot-Y axis as Decko. */
@@ -26,6 +29,9 @@ export class GardenPainter {
   private readonly ground: Phaser.GameObjects.Graphics;
   private readonly cursor: Phaser.GameObjects.Graphics;
   private plants: Phaser.GameObjects.Image[] = [];
+  private outdoor: Phaser.GameObjects.Image[] = [];
+  private outdoorGround: GroundState['outdoor'];
+  private outdoorLit = false;
   private previous: GroundState | null = null;
   private garden: Garden | null = null;
   private nextAt = Infinity;
@@ -45,6 +51,7 @@ export class GardenPainter {
     const garden = game.layout.garden;
     if (garden !== this.garden || ground !== this.previous || now >= this.nextAt)
       this.refreshGround(garden, ground, now, !!game.layout.terrain.grid);
+    this.paintOutdoor(game, ground.outdoor, now);
     const { editableCell, hitObject, landAction, objectAt } = garden;
     this.cursor.clear();
     if (
@@ -78,6 +85,56 @@ export class GardenPainter {
       this.cursor.fillStyle(0xffefd0, valid ? 0.13 : 0.04).fillRoundedRect(x - 21, y - 17, 42, 34, 8);
       this.cursor.lineStyle(1.7, 0xfff5d6, valid ? 0.94 : 0.36).strokeRoundedRect(x - 21, y - 17, 42, 34, 8);
     }
+  }
+
+  private paintOutdoor(game: Game, placements: GroundState['outdoor'], now: number): void {
+    if (!placements && !this.outdoorGround) return;
+    const time = resolveSky(now, game.state).time;
+    const lit = time === 'dawn' || time === 'evening' || time === 'night' || time === 'midnight';
+    if (placements !== this.outdoorGround || lit !== this.outdoorLit) {
+      for (const image of this.outdoor) image.destroy();
+      this.outdoor = [];
+      this.outdoorGround = placements;
+      this.outdoorLit = lit;
+      for (const item of Object.values(placements ?? {})) {
+        const spec = outdoorSpec(item.id);
+        const cells = outdoorPlacementCells(item);
+        if (!spec || !cells?.length) continue;
+        const points = cells.map(cellCenter);
+        const left = Math.min(...points.map((p) => p.x)) - CELL_W / 2;
+        const right = Math.max(...points.map((p) => p.x)) + CELL_W / 2;
+        const top = Math.min(...points.map((p) => p.y)) - CELL_H / 2;
+        const bottom = Math.max(...points.map((p) => p.y)) + CELL_H / 2;
+        const w = right - left;
+        const h = bottom - top;
+        const activeLight = lit && spec.use === 'light';
+        const key = `outdoor-stamp-${item.id}-${item.rotation}-${activeLight ? 'lit' : 'base'}`;
+        // Keep canvas sprites at 2× with enough headroom for tall furniture and soft shadows.
+        const sw = w + 48;
+        const sh = h + 92;
+        const foot = sh - 16;
+        if (!this.scene.textures.exists(key)) {
+          const tile = this.scene.textures.createCanvas(key, sw * 2, sh * 2);
+          if (!tile) continue;
+          const ctx = tile.getContext();
+          ctx.scale(2, 2);
+          paintOutdoorFurnishing(ctx, item.id, sw / 2, foot, {
+            width: w,
+            height: h,
+            rotation: item.rotation,
+            lit: activeLight,
+          });
+          tile.refresh();
+        }
+        const image = this.scene.add
+          .image((left + right) / 2, bottom, key)
+          .setOrigin(0.5, foot / sh)
+          .setDisplaySize(sw, sh)
+          .setDepth(spec.use === 'stairs' || spec.use === 'shore' ? -9987 : bottom + 0.18);
+        this.outdoor.push(image);
+      }
+    }
+    for (const image of this.outdoor) image.setVisible(!game.indoors);
   }
 
   private refreshGround(garden: Garden, state: GroundState, now: number, newTiles: boolean): void {

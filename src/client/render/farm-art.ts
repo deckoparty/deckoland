@@ -94,7 +94,7 @@ export class FarmPainter {
       }
     }
     this.cursor.clear();
-    if (game.indoors || game.modal || game.arriving || game.friendChat) {
+    if (game.indoors || game.modal || game.arriving || game.friendChat || game.outdoorMode) {
       this.status.setVisible(false);
       return;
     }

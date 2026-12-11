@@ -234,3 +234,20 @@ describe('text and option sanitizing', () => {
     expect(homeOption(undefined, 'lamp')).toBe('lamp');
   });
 });
+
+describe('eating', () => {
+  test('uses up one food and fills hunger, and refuses what is not there', () => {
+    const { user, space } = playerAt(0, 0);
+    user.profile.hunger = 40;
+    expect(act(user, space, 'eat', 1000, { food: 'fruit' }).result).toMatchObject({
+      ok: false,
+      message: '먹을 게 없어요.',
+    });
+    user.profile.fruit = 2;
+    const eaten = act(user, space, 'eat', 2000, { food: 'fruit' });
+    expect(eaten.result.ok).toBe(true);
+    expect(user.profile.fruit).toBe(1);
+    expect(user.profile.hunger).toBeGreaterThan(40);
+    expect(act(user, space, 'eat', 3000, { food: 'stone' }).result).toMatchObject({ ok: false });
+  });
+});

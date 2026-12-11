@@ -1,6 +1,7 @@
 // A continuous tile floor, with independent water, bridges and buildings. The map's coordinates
 // are the shared collision/save coordinates, not pixels in a background collage.
 import type Phaser from 'phaser';
+import { CLIMB_ART, CLIMB_FOOTPRINT } from '../../shared/climb';
 import { HUT_ART, HUT_FOOTPRINT } from '../../shared/hut';
 import { HARBOR, HARBOR_ART, houseBox } from '../../shared/island';
 import type { Rect } from '../../shared/map';
@@ -9,7 +10,7 @@ import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
 import { paintABridgeDeck, paintABridgeRail } from './a-bridge';
-import { paintGridIsland } from './a-grid-art';
+import { paintGridIsland, traceGrid } from './a-grid-art';
 import {
   HOUSE_SHAPES,
   type HouseShape,
@@ -27,6 +28,8 @@ import { paintATree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
+import { paintAcornTree } from './squirrel-art';
+import { makeTerraceArt, paintTerraceLinks, paintTerraces, type TerraceArt } from './terrace-art';
 
 const TILE = 192;
 const GROUND = -9999;
@@ -350,6 +353,7 @@ function islandFloor(g: CanvasRenderingContext2D, box: Rect, turf: HTMLCanvasEle
 export class Landscape {
   private readonly floor: HTMLCanvasElement;
   private winterFloor?: HTMLCanvasElement;
+  private readonly terrace?: TerraceArt;
   private readonly coast: Rect;
   private readonly houseCaps: Phaser.GameObjects.Image[] = [];
   private readonly shopCap: Phaser.GameObjects.Image;
@@ -373,6 +377,10 @@ export class Landscape {
     const { x, y, w, h } = villageMap.bounds;
     const margin = CAMERA_SEA_MARGIN;
     this.coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
+    if (terrain.elevation) {
+      const { blueprint } = terrain.elevation;
+      this.terrace = makeTerraceArt(blueprint.heightAt, blueprint.canWalkEdge);
+    }
     this.add('island-floor', this.coast, GROUND, (g) => this.drawFloor(g), 1);
     const grid = terrain.grid;
     this.surf = new Surf(
@@ -438,6 +446,7 @@ export class Landscape {
     }
 
     this.add('snake-hut', HUT_ART, HUT_FOOTPRINT.y + HUT_FOOTPRINT.h, paintSnakeHut);
+    this.add('acorn-tree', CLIMB_ART, CLIMB_FOOTPRINT.y + CLIMB_FOOTPRINT.h, paintAcornTree);
 
     this.add('harbor', HARBOR_ART, HARBOR.y - 10, (g) => {
       // A wooden pier from the beach out over the sea, and a little boat tied at its end.
@@ -604,8 +613,29 @@ export class Landscape {
   }
 
   private drawFloor(g: CanvasRenderingContext2D): void {
-    if (this.terrain.grid) paintGridIsland(g, this.coast, this.terrain.grid, this.winter);
-    else {
+    if (this.terrain.grid) {
+      const { grid, elevation } = this.terrain;
+      paintGridIsland(g, this.coast, grid, this.winter);
+      if (elevation && this.terrace) {
+        g.save();
+        g.translate(-this.coast.x, -this.coast.y);
+        traceGrid(g, grid.land);
+        g.clip('evenodd');
+        g.save();
+        for (const water of [grid.river, grid.pond]) {
+          traceGrid(g, water);
+          g.rect(this.coast.x, this.coast.y, this.coast.w, this.coast.h);
+          g.clip('evenodd');
+        }
+        paintTerraces(g, this.terrace, this.winter);
+        paintTerraceLinks(g, elevation.blueprint.ramps, 'ramp', this.winter);
+        g.restore();
+        traceGrid(g, grid.river);
+        g.clip('evenodd');
+        paintTerraceLinks(g, elevation.blueprint.waterfalls, 'waterfall', this.winter);
+        g.restore();
+      }
+    } else {
       if (this.winter && !this.winterFloor) {
         const sheet = document.createElement('canvas');
         sheet.width = sheet.height = TILE;

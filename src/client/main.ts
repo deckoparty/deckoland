@@ -58,6 +58,7 @@ const client: Client = {
   refreshHud: (_now, sky) => hud.refresh(sky),
 };
 scene = new VillageScene(client);
+game.screenOf = (point) => scene!.toScreen(point.x, point.y);
 
 // Canvas keeps alpha cutouts intact across the tested browsers; Phaser 4's WebGL path clipped quads.
 // The scene supplies a HiDPI backing store and prefilters the painted character textures.
@@ -97,6 +98,9 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         inHut: game.hut
           ? { status: game.hut.status, acorns: game.hut.acorns.length, cell: game.hut.player.from }
           : null,
+        inClimb: game.climb
+          ? { status: game.climb.status, y: game.climb.y, rest: game.climb.rest, vine: game.climb.vine >= 0 }
+          : null,
         tool: game.tool,
         season: game.season,
         snowPrints: scene?.inspectSnow() ?? 0,
@@ -126,6 +130,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
       }) satisfies DeckoTestSnapshot,
     act: (key) => game.act(key),
     hut: () => game.hut,
+    climb: () => game.climb,
     sync: () => game.sync(),
     imageSizes: () => scene?.imageSizes() ?? {},
     renderer: () => scene?.rendererName() ?? 'none',

@@ -1,10 +1,13 @@
 // Shared geometry: free landscaping is checked against the same scenery and water as walking.
+import { CLIMB_FOOTPRINT } from './climb';
 import { HUT_FOOTPRINT } from './hut';
 import { houseFootprint, onIsland } from './island';
 import { inRect } from './map';
 import { brushesShrub, sceneryBlocked } from './scenery';
 import { legacyTerrain, riverEdges, type Terrain } from './terrain';
-import { type Point, villageMap } from './village';
+import { BRIDGE_LANDING, type Point, villageMap } from './village';
+
+export { BRIDGE_LANDING } from './village';
 
 const EDGE = { left: 23, top: 23, right: 23, bottom: 24 };
 const BLOCK_PAD = { left: 8, right: 8, top: 5, bottom: 6 };
@@ -14,16 +17,6 @@ const homeFootprints = villageMap.homes.map((h) => houseFootprint(h.door));
 const allSlots = villageMap.homes.map((h) => h.slot);
 const shopFootprint = villageMap.blocks[3]!;
 const { width: WIDTH } = villageMap;
-// Widen around the existing centerline, inside the protected bridge site. Existing
-// paths, garden cells and terrain recipes keep their coordinates. The east lip
-// still reaches the full padded riverbank on the older layouts.
-const SHOULDER = 23;
-export const BRIDGE_LANDING = {
-  ...villageMap.bridge,
-  y: villageMap.bridge.y - SHOULDER,
-  w: villageMap.bridge.w + 8,
-  h: villageMap.bridge.h + SHOULDER * 2,
-};
 
 function insideFootprint(r: { x: number; y: number; w: number; h: number }, x: number, y: number): boolean {
   return (
@@ -42,14 +35,15 @@ export function houseBlocked(x: number, y: number, slots: readonly number[]): bo
 }
 
 export type Walkable = ReturnType<typeof createWalkable>;
-export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs, grid }: Terrain) {
+export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs, grid, elevation }: Terrain) {
   const riverBounds = (y: number) => riverEdges(river, y);
 
   function waterAt(x: number, y: number): 'sea' | 'pond' | 'river' | null {
     if (grid) {
       if (!grid.land.contains(x, y)) return 'sea';
       if (grid.pond.contains(x, y)) return 'pond';
-      if (grid.river.contains(x, y) && !inRect(BRIDGE_LANDING, x, y)) return 'river';
+      if (grid.river.contains(x, y) && !(elevation ? elevation.bridge.contains(x, y) : inRect(BRIDGE_LANDING, x, y)))
+        return 'river';
       return null;
     }
     if (!onIsland(x, y, shore)) return 'sea';
@@ -71,7 +65,10 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
     )
       return false;
     const blocked =
-      houseBlocked(x, y, slots) || insideFootprint(shopFootprint, x, y) || insideFootprint(HUT_FOOTPRINT, x, y);
+      houseBlocked(x, y, slots) ||
+      insideFootprint(shopFootprint, x, y) ||
+      insideFootprint(HUT_FOOTPRINT, x, y) ||
+      insideFootprint(CLIMB_FOOTPRINT, x, y);
     const rooted = roots.some((c) => Math.hypot(x - c.x, y - c.y) < c.r);
     return !blocked && !rooted && !sceneryBlocked(x, y, shrubs);
   }
@@ -99,9 +96,11 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
     waterAt,
     clear,
     arrival,
+    elevation,
     // Do not feed new western coastal cells into v1's existing vegetation/gardening recipe.
     gardenClear: (x: number, y: number) =>
       (grid ? grid.garden.contains(x, y) : onIsland(x, y, gardenShore)) && clear(x, y),
+    starterReserved: (x: number, y: number) => elevation?.starterReserved(x, y) ?? false,
     brushesShrub: (x: number, y: number) => brushesShrub(x, y, shrubs),
   };
 }

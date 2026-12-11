@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 
 test('A preview creates a separate island, places and reloads joined dirt, and renders an interactive map', async ({
   page,
@@ -15,9 +16,11 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.click('#arrival-solo');
   await page.fill('#world-name', '봄섬');
   await page.fill('#arrival-name', '덱코');
+  const preset = TERRAIN_PRESETS[1];
+  await page.getByRole('radio', { name: preset.name, exact: true }).check();
   await page.click('#world-submit');
   await expect(page.locator('#arrival')).toBeHidden();
-  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toEqual(preset.recipe);
   await page.click('#menuToggle');
   await page.click('#settings');
   await page.selectOption('#set-weather', 'clear');
@@ -118,12 +121,29 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await page.keyboard.press('3');
   await expect(page.locator('[data-quick-slot="2"]')).toHaveAttribute('aria-pressed', 'true');
   const patches = await page.evaluate(() => {
-    const candidates = [528, 572, 616, 660, 704, 484, 440].map((x) => [
-      { x, y: 486 },
-      { x: x + 44, y: 486 },
-      { x: x + 44, y: 522 },
-    ]);
-    return candidates.find((set) => set.every((p) => window.deckoTest.canLayPath(p)));
+    const { p, cam, scale } = window.deckoTest.get();
+    if (!cam || !scale) return undefined;
+    const w = innerWidth / scale;
+    const h = innerHeight / scale;
+    const candidates: { x: number; y: number }[][] = [];
+    // The map family now has actual cliffs and dry terrain varies. Search a visible,
+    // valid L along the same save grid rather than assuming the old flat plot.
+    for (let y = Math.ceil((cam.y + 64 - 18) / 36) * 36 + 18; y + 114 < cam.y + h; y += 36) {
+      for (let x = Math.ceil((cam.x + 80) / 44) * 44; x + 86 < cam.x + w; x += 44) {
+        candidates.push([
+          { x, y },
+          { x: x + 44, y },
+          { x: x + 44, y: y + 36 },
+        ]);
+      }
+    }
+    candidates.sort((a, b) => Math.hypot(a[0]!.x - p.x, a[0]!.y - p.y) - Math.hypot(b[0]!.x - p.x, b[0]!.y - p.y));
+    return candidates.find((set) =>
+      set.every(
+        (q) =>
+          Math.hypot(q.x - p.x, q.y - p.y) > 60 && window.deckoTest.clear(q.x, q.y) && window.deckoTest.canLayPath(q),
+      ),
+    );
   });
   expect(patches).toBeDefined();
   for (const p of patches!) {

@@ -28,7 +28,7 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
   await page.screenshot({ path: info.outputPath('character.png') });
   await page.locator('#arrival-name').fill('새싹');
   await page.locator('#arrival-next').click();
-  await expect(page.locator('#sp-village')).toBeVisible();
+  await expect(page.locator('#arrival-terrains canvas').first()).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(title).toBeHidden();
@@ -115,7 +115,7 @@ test('the optional first-run settings keep the land preset and custom village na
     const state = JSON.parse(localStorage.getItem(`deckoland-solo-${world.id}`) ?? '{}');
     return { title: world.title, terrain: state.map };
   });
-  expect(saved).toEqual({ title: '노을 마을', terrain: { version: 3, seed: preset.seed } });
+  expect(saved).toEqual({ title: '노을 마을', terrain: preset.recipe });
 });
 
 test('the compact app preview opens and resumes directly inside the house', async ({ page }) => {

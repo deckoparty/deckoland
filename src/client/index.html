@@ -50,6 +50,27 @@
         <canvas id="hutCanvas" aria-label="오두막 미로. 방향키나 스틱으로 움직여 도토리를 모으고 뱀을 피하세요." role="img"></canvas>
       </section>
 
+      <section id="climb" class="hut-room climb-room" aria-labelledby="climbTitle" hidden>
+        <header class="hut-bar climb-bar">
+          <h2 id="climbTitle">도토리나무</h2>
+          <span id="climbHeight" role="status">0m</span>
+          <button id="climbLeave" type="button" aria-keyshortcuts="Escape">내려가기<kbd aria-hidden="true">Esc</kbd></button>
+        </header>
+        <canvas id="climbCanvas" aria-label="도토리나무 오르기. 좌우로 움직이고 위 방향키나 스페이스로 뛰고, 덩굴 앞에서 위·아래로 덩굴을 타요." role="img"></canvas>
+        <p class="climb-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>↑</kbd> 또는 <kbd>Space</kbd> 점프 · 덩굴 앞에서 <kbd>↑</kbd><kbd>↓</kbd> 오르내리기</p>
+        <button id="climbJump" type="button" aria-label="점프">점프</button>
+      </section>
+
+      <div id="squirrelBubble" class="npc-bubble" role="dialog" aria-label="다람이의 말" hidden>
+        <b class="npc-name">다람이</b>
+        <p id="squirrelLine"></p>
+        <div class="npc-actions">
+          <button id="climbStart" type="button">올라갈래</button>
+          <button id="climbRules" type="button">어떻게 해?</button>
+          <button id="climbLater" type="button">다음에</button>
+        </div>
+      </div>
+
       <div class="hud">
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
           <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>
@@ -106,6 +127,15 @@
           <button id="islandBagButton" hidden type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
+        <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
+          <strong id="outdoorCurrent"></strong>
+          <p id="outdoorHint" role="status"></p>
+          <div>
+            <button id="outdoorCancel" type="button" aria-keyshortcuts="Escape">그만하기</button>
+            <button id="outdoorRotate" type="button" aria-keyshortcuts="R">돌리기</button>
+            <button id="outdoorConfirm" type="button" aria-keyshortcuts="E" class="green">놓기</button>
+          </div>
+        </section>
         <div class="world-actions">
           <button class="world-chip" id="wave" hidden>인사</button>
           <button id="go" class="world-chip primary-action" hidden><span id="actionLabel"></span><kbd id="actionKey" aria-hidden="true">E</kbd></button>
@@ -249,7 +279,6 @@
       <dialog id="arrival" aria-labelledby="arrival-title">
         <div id="setup-preview" class="setup-preview" aria-hidden="true">
           <div class="sp-hero"><canvas id="sp-hero" width="480" height="344"></canvas></div>
-          <div class="sp-village"><canvas id="sp-village" width="480" height="272"></canvas></div>
           <p id="setup-caption" class="setup-caption"></p>
         </div>
         <div class="arrival-title-art" aria-hidden="true">
@@ -393,6 +422,8 @@
             <div class="shop-sign" aria-hidden="true"><span>덱코 상점</span></div>
             <h2>상점</h2>
             <p class="shop-wallet">가진 코인 <b id="shopCoins">0</b></p>
+            <label class="outdoor-shop-label" for="outdoorShop">매대</label>
+            <select id="outdoorShop"></select>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
             <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
           </div>
@@ -424,6 +455,10 @@
               <span id="pocketPage" aria-live="polite"></span>
               <button id="pocketNext" type="button" aria-label="다음 가방 페이지">›</button>
             </nav>
+            <div id="itemAsk" class="item-ask" role="group" aria-live="polite" hidden>
+              <p id="itemAskText"></p>
+              <div id="itemAskButtons"><button id="itemAskYes" class="hudbtn green" type="button">네</button><button id="itemAskNo" class="hudbtn" type="button">아니요</button></div>
+            </div>
             <div class="bag-legacy">
               <div class="bag-items" aria-label="배치할 물건">
                 <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
@@ -447,6 +482,7 @@
                 <div hidden><dt>돌</dt><dd id="bagStone">0</dd></div>
               </dl>
             </div>
+            <button id="outdoorLift" type="button" hidden>놓아 둔 물건 거두기</button>
             <details id="fishingJournal" class="fishing-journal">
               <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
               <p id="fishingJournalTip">잡은 물고기는 이름과 물가별로 여기에 기록돼요.</p>
