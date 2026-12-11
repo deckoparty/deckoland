@@ -32,10 +32,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  static-and-integration:
-    name: Type, unit, integration and build
+  core:
+    name: ${{ matrix.lane == 'unit' && 'Type, unit and build' || 'Worker integration' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [unit, integration]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,18 +53,23 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun test
-      - run: bun run build
+      - if: matrix.lane == 'unit'
+        run: bun run check
+      - if: matrix.lane == 'unit'
+        run: bun run test:unit
+      - if: matrix.lane == 'unit'
+        run: bun run build
+      - if: matrix.lane == 'integration'
+        run: bun test tests/integration
 
   browser:
-    name: Browser (${{ matrix.shard }}/2)
+    name: Browser (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,12 +83,13 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
-      # Separate runners keep the local Wrangler/WebSocket state isolated.
+      - run: bunx playwright install --with-deps --only-shell chromium
+      # Split individual tests instead of keeping the large game spec on one runner.
+      # Each shard still has one Playwright worker and its own local Wrangler state.
       - if: ${{ !inputs.full_browser }}
-        run: bun run test:e2e:smoke --shard=${{ matrix.shard }}/2
+        run: bun run test:e2e:smoke --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: ${{ inputs.full_browser }}
-        run: bun run test:e2e --shard=${{ matrix.shard }}/2
+        run: bun run test:e2e --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Preserve failed browser diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -92,17 +102,17 @@ jobs:
   check:
     # Keep the existing required check name. A failed, skipped or canceled shard must not
     # turn into a skipped (and therefore passing for branch protection) required check.
-    needs: [static-and-integration, browser]
+    needs: [core, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Require all test jobs to pass
         env:
-          CORE_RESULT: ${{ needs.static-and-integration.result }}
+          CORE_RESULT: ${{ needs.core.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
         run: |
-          printf '| Required lane | Result |\n| --- | --- |\n| Static, integration and build | %s |\n| Browser shards | %s |\n' \
+          printf '| Required lane | Result |\n| --- | --- |\n| Static, unit and build + Worker integration | %s |\n| Browser shards | %s |\n' \
             "$CORE_RESULT" "$BROWSER_RESULT" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$CORE_RESULT" != success || "$BROWSER_RESULT" != success ]]; then
             echo "::error::Required jobs did not pass (core: $CORE_RESULT, browser: $BROWSER_RESULT)."
