@@ -11,6 +11,7 @@ import { moveAgainstObstacles } from '../movement';
 import type { Input } from '../ui/input';
 import { visibleLine } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
+import { anglingPose } from './angling-pose';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
@@ -928,12 +929,18 @@ export class VillageScene extends Phaser.Scene {
     } else {
       this.hideActor('working');
       const rest = this.quiet() ? 0 : Math.max(0, 1 - (game.t - game.restAt) * 5);
-      const line = game.state.fishing ?? game.fishingReel?.line;
-      const now = game.worldNow();
-      const q = game.fishingReel
-        ? Math.min(1, (game.t - game.fishingReel.at) / 0.54)
-        : Math.min(1, (now - (line?.castAt ?? now)) / 490);
-      const angling = !line || this.quiet() ? 0 : Math.sin(Math.max(0, q) * Math.PI) * 0.1;
+      const angling =
+        game.tool === 'rod' && (game.state.fishing || game.fishingReel)
+          ? anglingPose(
+              game.p,
+              game.heading,
+              game.state.fishing,
+              game.fishingReel,
+              game.worldNow(),
+              game.t,
+              this.quiet(),
+            )
+          : undefined;
       this.showActor(
         'player',
         game.p.x,
@@ -944,8 +951,8 @@ export class VillageScene extends Phaser.Scene {
         game.draft?.accessory ?? game.state.accessory,
         rest,
         game.idle === 'sleeping',
-        angling,
-        line ? line.x - game.p.x : undefined,
+        angling?.lean,
+        angling ? angling.direction.x * 25 : undefined,
         dt,
         game.riding,
       );
