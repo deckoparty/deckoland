@@ -588,6 +588,7 @@ export class Game {
 
   /** Contextual hand action: standing at the door still prioritizes entering the house. */
   nearMailbox(): number | null {
+    if (__IOS_SOLO__) return null;
     if (this.tool !== 'hand' || this.indoors || this.arriving) return null;
     let nearest = MAIL_REACH;
     let selected: number | null = null;
@@ -606,6 +607,7 @@ export class Game {
   }
 
   mailboxAt(point: Point): number | null {
+    if (__IOS_SOLO__) return null;
     if (this.tool !== 'hand') return null;
     for (const slot of this.homeSlots) {
       const home = villageMap.homes[slot];
@@ -996,6 +998,7 @@ export class Game {
   }
 
   toggleChat(): void {
+    if (__IOS_SOLO__) return;
     if (this.arriving || this.modal || this.indoors) return;
     this.friendChat = !this.friendChat;
     if (this.friendChat) this.queued = 0;
@@ -1017,6 +1020,7 @@ export class Game {
   }
 
   send(message: unknown): void {
+    if (__IOS_SOLO__) return;
     if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message));
   }
 

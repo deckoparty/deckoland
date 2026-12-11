@@ -44,7 +44,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test tests/unit/mobile.test.ts
-      - run: bun run build:ios
+      - name: Bundle the selected iPhone build
+        env:
+          EXTERNAL_SOLO: ${{ inputs.upload_testflight && inputs.external_testflight == true && !inputs.source_ref }}
+        run: |
+          if [ "$EXTERNAL_SOLO" = 'true' ]; then
+            bun run build:ios:external
+          else
+            bun run build:ios
+          fi
       - name: Build unsigned iPhone simulator app
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
@@ -131,8 +139,16 @@ jobs:
           package-manager-cache: false
       - run: bun install --frozen-lockfile
         if: steps.revision.outputs.current == 'true'
-      - run: bun run build:ios
+      - name: Bundle the selected iPhone build
         if: steps.revision.outputs.current == 'true'
+        env:
+          DISTRIBUTION: ${{ steps.readiness.outputs.distribution }}
+        run: |
+          if [ "$DISTRIBUTION" = external ]; then
+            bun run build:ios:external
+          else
+            bun run build:ios
+          fi
       - name: Sign and upload to TestFlight (does not submit to review)
         if: steps.revision.outputs.current == 'true'
         env:

@@ -38,8 +38,15 @@ Native app builds가 관련 파일을 변경한 PR과 main 웹 배포 성공 후
 
 ### External beta builds (manual only)
 
-After verifying TestFlight review information, contact details and access, and
-the user-content safeguards above, an authorized maintainer can set
+The first external beta is a separate **offline solo** iPhone bundle. It saves
+and resumes villages locally. There are no shared villages, invitations,
+multiplayer chat, mail, or online sign-in in this bundle; native invite links
+are ignored and a Content Security Policy blocks browser connections. This
+is the same limitation for the reviewer and every tester. The normal internal
+iPhone build still supports online villages.
+
+After verifying that the review information accurately describes this offline
+scope and provides working contact details, an authorized maintainer can set
 `IOS_EXTERNAL_TESTFLIGHT_ENABLED=true` in the protected `app-store-production`
 environment and manually run `iPhone app` on main with both `upload_testflight`
 and `external_testflight` enabled. The existing `IOS_TESTFLIGHT_ENABLED` gate

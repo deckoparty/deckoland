@@ -6,6 +6,21 @@ case "$distribution" in
   external) internal_only='<false/>' ;;
   *) echo '::error::TestFlight distribution must be internal or external.' >&2; exit 1 ;;
 esac
+asset="ios/App/App/public/index.html"
+solo_stamp='name="deckoland-distribution" content="solo-external"'
+if [ ! -f "$asset" ]; then
+  echo '::error::No synchronized iPhone bundle found.' >&2
+  exit 1
+fi
+if [ "$distribution" = external ]; then
+  if ! grep -Fq "$solo_stamp" "$asset" || ! grep -Fq "connect-src 'none'" "$asset"; then
+    echo '::error::External TestFlight requires the offline solo iPhone bundle.' >&2
+    exit 1
+  fi
+elif grep -Fq "$solo_stamp" "$asset"; then
+  echo '::error::This is the external solo bundle, not the normal internal build.' >&2
+  exit 1
+fi
 for setting in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
   if [[ -z "${!setting:-}" ]]; then
     printf '::error::Missing %s in the App Store production environment.\n' "$setting" >&2

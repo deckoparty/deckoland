@@ -147,6 +147,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
   const chatInput = inputEl('chatInput');
+  if (__IOS_SOLO__) chatToggle.hidden = buttonEl('villageShare').hidden = true;
   let displayedUnread = 0;
   const slotNav = el('quickSlots');
   const slotsPicker = el('bagSlots');
@@ -616,6 +617,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   function openPanel(name: ModalName): void {
+    if (__IOS_SOLO__ && (name === 'share' || name === 'residents' || name === 'harbor' || name === 'mail')) return;
     input.clear();
     game.cancelFishing();
     game.route = [];
@@ -846,6 +848,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }).catch(() => {});
 
   function travelTo(room: string): void {
+    if (__IOS_SOLO__) return;
     if (room === game.activeRoom) {
       el('harborStatus').textContent = '지금 머물고 있는 마을이에요.';
       return;
@@ -1037,7 +1040,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   el('chatForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !game.friendChat || game.composing || game.indoors) return;
+    if (__IOS_SOLO__ || !text || !game.friendChat || game.composing || game.indoors) return;
     if (game.netStatus !== 'solo') {
       if (!game.owner || game.socket?.readyState !== 1) {
         el('chatStatus').textContent = '연결이 돌아오면 다시 보내 주세요.';
@@ -1162,7 +1165,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         ? hook
         : mailbox !== null
           ? mailLabel
-          : (land?.label ?? (game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : ''));
+          : (land?.label ??
+            (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
+              ? ACTION_LABELS[near ?? '']
+              : ''));
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);

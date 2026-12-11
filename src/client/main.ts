@@ -52,7 +52,7 @@ new Phaser.Game({
 });
 
 // `?test` exposes a read-only-ish handle for automated checks; nothing in the game uses it.
-if (new URLSearchParams(location.search).has('test')) {
+if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
   (globalThis as unknown as Window).deckoTest = {
     bounds: { ...villageMap.bounds },
     places: game.places,

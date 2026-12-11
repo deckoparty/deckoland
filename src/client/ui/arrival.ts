@@ -136,6 +136,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     useAccount = false,
     accountResume = false,
   ): void {
+    if (__IOS_SOLO__) return;
     retryFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     el('crossing-destination').textContent =
       title || account.worlds.find(({ id }) => id === room)?.title || game.library.shared(room)?.title || '덱코랜드';
@@ -146,15 +147,16 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   }
 
   function drawLibrary(): void {
-    const soloWorlds = game.library.entries().some((entry) => entry.mode === 'solo');
+    const libraryEntries = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
+    const soloWorlds = libraryEntries.some((entry) => entry.mode === 'solo');
     el('worlds-solo-section').hidden = __BUILD_TARGET__ === 'web' && !soloWorlds;
     buttonEl('arrival-solo').hidden = __BUILD_TARGET__ === 'web';
     buttonEl('arrival-new').hidden = __BUILD_TARGET__ === 'solo';
     el('worlds-solo-title').hidden = !soloWorlds;
-    el('worlds-shared-title').hidden = !game.library.entries().some((entry) => entry.mode === 'shared');
+    el('worlds-shared-title').hidden = !libraryEntries.some((entry) => entry.mode === 'shared');
     for (const mode of ['solo', 'shared'] as const) {
       const entries = el(`worlds-${mode}`);
-      const worlds = game.library.entries().filter((entry) => entry.mode === mode);
+      const worlds = libraryEntries.filter((entry) => entry.mode === mode);
       entries.hidden = !worlds.length;
       entries.replaceChildren();
       for (const entry of worlds) {
@@ -241,7 +243,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
 
   buttonEl('account-sign-in').onclick = () => googleSignIn(inviteCode(code.value));
   buttonEl('account-sign-out').onclick = async () => {
-    if (busy) return;
+    if (__IOS_SOLO__ || busy) return;
     setBusy(true);
     try {
       const response = await fetch('/auth/logout', { method: 'POST' });
@@ -295,7 +297,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   function firstStop(): FirstStop {
     const cloud = account.signedIn && account.worlds.find((world) => world.founder);
     if (cloud) return { accountWorld: cloud };
-    const worlds = game.library.entries();
+    const worlds = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
     const ownedGuest = worlds.find((world) => world.mode === 'shared' && world.founder && world.token);
     if (ownedGuest) return { localWorld: ownedGuest };
     const solo = worlds.find((world) => world.mode === 'solo');
@@ -410,6 +412,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   advanced.onclick = () => toggleAdvanced(advanced.getAttribute('aria-expanded') !== 'true');
 
   function configure(next: Task): void {
+    if (__IOS_SOLO__ && next.mode !== 'solo') return;
     if (next.mode === 'shared' && account.available && !account.signedIn) {
       googleSignIn();
       return;
@@ -558,6 +561,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   return {
     show: showLibrary,
     offerInvite(room: string) {
+      if (__IOS_SOLO__) return;
       arrivingInvite = room;
       if (ready && !busy) {
         hideTitle();
@@ -566,6 +570,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       }
     },
     visit(room: string) {
+      if (__IOS_SOLO__) return;
       showLibrary();
       arriveByBoat = true;
       if (enterInvite(room)) return;
@@ -579,7 +584,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (ready) return;
       ready = true;
       title.maxLength = WORLD_TITLE_MAX_LENGTH;
-      if (isIosApp) {
+      if (isIosApp || __IOS_SOLO__) {
         buttonEl('arrival-solo').textContent = '혼자 마을 만들기';
         buttonEl('arrival-solo').classList.remove('green');
         buttonEl('arrival-new').textContent = '공유 마을 만들기';
@@ -611,7 +616,10 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       }
       if (__BUILD_TARGET__ === 'solo') el('worlds-shared-section').hidden = true;
       const invited = arrivingInvite ?? (__BUILD_TARGET__ === 'web' ? inviteCode(location.href) : '');
-      if (!invited && !params.has('login') && (params.has('title') || (!params.has('test') && !params.has('intro')))) {
+      if (
+        __IOS_SOLO__ ||
+        (!invited && !params.has('login') && (params.has('title') || (!params.has('test') && !params.has('intro'))))
+      ) {
         showTitle();
         return;
       }
