@@ -66,3 +66,7 @@ its own actions; `merge_group` is not a documented exception.
 - [Which actions can trigger another workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 - [GitHub rules API](https://docs.github.com/en/rest/repos/rules)
 - [GraphQL enqueue operation and expectedHeadOid](https://docs.github.com/en/graphql/reference/pulls#enqueuepullrequestinput)
+
+### Holding one PR for a maintainer decision
+
+Before running automated queue admission, use DECKOLAND_AUTO_MERGE_HOLD_PRS with a comma-separated list of PR numbers, such as 12,34, or apply the manual-merge or do-not-merge label. The workflow checks these before making an automatic merge or queue request and rechecks the live labels before enqueuing. This does not remove a PR already in GitHub’s queue; remove that entry separately if it must stop.

@@ -27,6 +27,7 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       MERGE_MODE: ${{ vars.DECKOLAND_MERGE_MODE }}
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      HOLD_PRS: ${{ vars.DECKOLAND_AUTO_MERGE_HOLD_PRS }}
     outputs:
       queue_pr_id: ${{ steps.eligible.outputs.queue_pr_id }}
       queue_head_sha: ${{ steps.eligible.outputs.queue_head_sha }}
@@ -55,6 +56,12 @@ jobs:
           fi
           read -r pr SHA <<< "$candidate"
           [[ "$candidate" != *$'\n'* && "$pr" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          [[ -z "$HOLD_PRS" || "$HOLD_PRS" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]] || { echo '::error::Invalid DECKOLAND_AUTO_MERGE_HOLD_PRS; refusing automatic merge.'; exit 1; }
+          if [[ ",$HOLD_PRS," == *",$pr,"* ]]; then
+            note "PR #$pr: held for a separate maintainer decision."
+            exit 0
+          fi
 
           read_pr() {
             live=$(gh api "repos/$GH_REPO/pulls/$pr")
@@ -88,6 +95,9 @@ jobs:
               if .state != "open" or .draft or .head.sha != $sha or
                  .head.repo.full_name != $repo or .base.ref != "main" then
                 "PR changed or closed; wait for CI on the current head."
+              elif any(.labels[]?; (.name | ascii_downcase) as $name |
+                $name == "manual-merge" or $name == "do-not-merge") then
+                "PR has a manual hold label."
               elif .mergeable == false or .mergeable_state == "dirty" then
                 "PR conflicts with main. Resolve the conflicts and push the updated branch to run CI again."
               elif $phase == "after-merge-failure" and .mergeable_state == "behind" then
@@ -184,6 +194,7 @@ jobs:
           GH_TOKEN: ${{ steps.queue-token.outputs.token }}
           PR_ID: ${{ needs.merge.outputs.queue_pr_id }}
           HEAD_SHA: ${{ needs.merge.outputs.queue_head_sha }}
+          HOLD_PRS: ${{ vars.DECKOLAND_AUTO_MERGE_HOLD_PRS }}
         shell: bash
         run: |
           set -euo pipefail
@@ -193,18 +204,28 @@ jobs:
             query($id: ID!) {
               node(id: $id) {
                 ... on PullRequest {
-                  isInMergeQueue isMergeQueueEnabled headRefOid isDraft state baseRefName
+                  number isInMergeQueue isMergeQueueEnabled headRefOid isDraft state baseRefName
+                  labels(first: 100) { nodes { name } pageInfo { hasNextPage } }
                   repository { nameWithOwner }
                 }
               }
             }' -F id="$PR_ID")
           if ! jq -e --arg sha "$HEAD_SHA" '
             .data.node | .state == "OPEN" and .isDraft == false and
+            .labels.pageInfo.hasNextPage == false and
+            (any(.labels.nodes[]; (.name | ascii_downcase) as $name |
+              $name == "manual-merge" or $name == "do-not-merge") | not) and
             .headRefOid == $sha and .baseRefName == "main" and
             .repository.nameWithOwner == "deckoparty/deckoland" and
             .isMergeQueueEnabled == true
           ' <<< "$pr" >/dev/null; then
             echo '::notice::The PR or queue changed; nothing was enqueued.'
+            exit 0
+          fi
+          [[ -z "$HOLD_PRS" || "$HOLD_PRS" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]] || { echo '::error::Invalid DECKOLAND_AUTO_MERGE_HOLD_PRS; refusing automatic merge.'; exit 1; }
+          number=$(jq -er '.data.node.number | select(type == "number")' <<< "$pr")
+          if [[ ",$HOLD_PRS," == *",$number,"* ]]; then
+            echo '::notice::This PR is on a manual hold; nothing was enqueued.'
             exit 0
           fi
           if jq -e '.data.node.isInMergeQueue == true' <<< "$pr" >/dev/null; then
