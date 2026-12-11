@@ -83,7 +83,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps --only-shell chromium
+      - name: Install headless Chromium
+        run: |
+          mirrors=/etc/apt/apt-mirrors.txt
+          # Prefer the Ubuntu archive over the hosted runner's Azure mirror,
+          # which can spend minutes retrying large packages. Keep it as a fallback.
+          if [[ -f "$mirrors" ]] && grep -qE '^https://archive\.ubuntu\.com/ubuntu/?([[:space:]]|$)' "$mirrors"; then
+            sudo sed -i -E '/^https?:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/?([[:space:]]|$)/s/priority:[0-9]+/priority:100/' "$mirrors"
+          fi
+          bunx playwright install --with-deps --only-shell chromium
       # Split individual tests instead of keeping the large game spec on one runner.
       # Each shard still has one Playwright worker and its own local Wrangler state.
       - if: ${{ !inputs.full_browser }}
