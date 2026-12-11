@@ -15,9 +15,8 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 struct Pending(Mutex<Option<(Update, Vec<u8>)>>);
 
 fn asset_url(version: &str, filename: &str, url: &Url) -> bool {
-    let expected = format!(
-        "https://github.com/deckoparty/deckoland/releases/download/desktop-v{version}/{filename}"
-    );
+    let expected =
+        format!("https://github.com/deckoparty/deckoland/releases/download/v{version}/{filename}");
     url.as_str() == expected
 }
 
@@ -159,13 +158,41 @@ mod tests {
     #[test]
     fn only_stable_release_assets_for_the_same_version() {
         for (version, asset, url, expected) in [
-            ("0.5.1", "update.bin", "https://github.com/deckoparty/deckoland/releases/download/desktop-v0.5.1/update.bin", true),
-            ("0.5.1", "update.bin", "https://github.com/deckoparty/deckoland/releases/download/desktop-v0.5.0/update.bin", false),
-            ("0.5.1", "update.bin", "https://github.com/other/deckoland/releases/download/desktop-v0.5.1/update.bin", false),
-            ("0.5.1", "update.bin", "http://github.com/deckoparty/deckoland/releases/download/desktop-v0.5.1/update.bin", false),
-            ("0.5.1", "update.bin", "https://github.com/deckoparty/deckoland/releases/download/desktop-v0.5.1/update.bin?x=1", false),
+            (
+                "0.5.1",
+                "update.bin",
+                "https://github.com/deckoparty/deckoland/releases/download/v0.5.1/update.bin",
+                true,
+            ),
+            (
+                "0.5.1",
+                "update.bin",
+                "https://github.com/deckoparty/deckoland/releases/download/v0.5.0/update.bin",
+                false,
+            ),
+            (
+                "0.5.1",
+                "update.bin",
+                "https://github.com/other/deckoland/releases/download/v0.5.1/update.bin",
+                false,
+            ),
+            (
+                "0.5.1",
+                "update.bin",
+                "http://github.com/deckoparty/deckoland/releases/download/v0.5.1/update.bin",
+                false,
+            ),
+            (
+                "0.5.1",
+                "update.bin",
+                "https://github.com/deckoparty/deckoland/releases/download/v0.5.1/update.bin?x=1",
+                false,
+            ),
         ] {
-            assert_eq!(asset_url(version, asset, &Url::parse(url).unwrap()), expected);
+            assert_eq!(
+                asset_url(version, asset, &Url::parse(url).unwrap()),
+                expected
+            );
         }
         assert!(stable_version("0.5.1"));
         for invalid in [

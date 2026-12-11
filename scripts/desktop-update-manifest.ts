@@ -54,7 +54,7 @@ const platform = async (artifact: string) => {
   }
   return {
     signature,
-    url: `https://github.com/deckoparty/deckoland/releases/download/desktop-v${version}/${artifact}`,
+    url: `https://github.com/deckoparty/deckoland/releases/download/v${version}/${artifact}`,
   };
 };
 

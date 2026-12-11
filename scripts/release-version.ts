@@ -23,7 +23,7 @@ if (
   iosBuilds.length !== iosVersions.length ||
   !/^[1-9]\d*$/.test(iosBuilds[0] ?? '') ||
   iosBuilds.some((value) => value !== iosBuilds[0]) ||
-  (tag !== undefined && tag !== `desktop-v${packageVersion}`)
+  (tag !== undefined && tag !== `v${packageVersion}`)
 ) {
   throw new Error('Package, Cargo, Tauri, iOS and the desktop tag must agree on the stable version.');
 }
