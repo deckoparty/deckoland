@@ -7,10 +7,10 @@ rust-version = "1.85"
 publish = false
 
 [build-dependencies]
-tauri-build = "=2.7.5"
+tauri-build = { version = "=2.7.5", features = [] }
 
 [dependencies]
-tauri = "=2.12.6"
+tauri = { version = "=2.12.6", features = [] }
 tauri-plugin-opener = "=2.7.3"
 
 [profile.release]

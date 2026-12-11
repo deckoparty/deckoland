@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod roaming;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{MenuBuilder, SubmenuBuilder},
@@ -81,6 +83,9 @@ fn main() {
                 .text("open-game", "혼자 마을")
                 .text("open-online", "온라인 마을 · 브라우저")
                 .text("open-pet", "작은 덱코 띄우기")
+                .text("roam-start", "덱코 산책 시작·계속")
+                .text("roam-pause", "덱코 산책 잠시 멈추기")
+                .text("roam-stop", "산책하는 덱코 닫기")
                 .separator()
                 .quit_with_text("덱코랜드 종료")
                 .build()?;
@@ -88,6 +93,9 @@ fn main() {
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open-online" => open_online(),
+            "roam-start" => roaming::command(app, roaming::Command::Start),
+            "roam-pause" => roaming::command(app, roaming::Command::Pause),
+            "roam-stop" => roaming::command(app, roaming::Command::Stop),
             id @ ("open-game" | "open-pet") => {
                 // On Windows a WebView2 window must not be built synchronously
                 // from the running window callback.
@@ -105,8 +113,14 @@ fn main() {
             }
             _ => {}
         })
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                roaming::command(window.app_handle(), roaming::Command::Stop);
+            }
+        })
         .setup(|app| {
             game_window(app.handle())?;
+            roaming::install(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

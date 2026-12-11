@@ -72,3 +72,58 @@ main button:focus-visible {
     transform: scaleY(0.9);
   }
 }
+
+.roaming {
+  background: transparent;
+}
+
+.roaming-footing {
+  position: relative;
+  width: 114px;
+  height: 98px;
+  pointer-events: none;
+}
+
+.roaming-footing::before {
+  position: absolute;
+  bottom: 8px;
+  left: 25px;
+  width: 63px;
+  height: 9px;
+  border-radius: 50%;
+  background: #29322640;
+  content: "";
+}
+
+.roaming-sprite {
+  position: absolute;
+  top: 7px;
+  width: 113px;
+  height: 83px;
+  left: 0;
+  background: url("./pet-decko.webp") no-repeat -10px -19px / 135px auto;
+  transform-origin: center 95%;
+}
+
+.roaming[data-facing="right"] .roaming-sprite {
+  scale: -1 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .roaming-sprite {
+    animation: roam-step 420ms ease-in-out infinite alternate;
+  }
+
+  .roaming[data-paused="yes"] .roaming-sprite {
+    animation-play-state: paused;
+  }
+
+  @keyframes roam-step {
+    from {
+      transform: translateY(0) rotate(-1deg);
+    }
+    to {
+      transform: translateY(-2px) rotate(1deg);
+    }
+  }
+}
