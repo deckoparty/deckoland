@@ -2114,6 +2114,28 @@ input[type="checkbox"] {
   border-radius: 50%;
 }
 
+#fishingJournalTip {
+  margin: 0 3px 7px;
+  color: #664e3a;
+  font-size: 0.85em;
+}
+
+#note[data-catch]:not(:empty) {
+  border-color: #fff3c8;
+  box-shadow:
+    0 3px 0 #83a48a,
+    0 7px 16px #24483338;
+  background: #f4f9e9;
+  color: #234b34;
+  font-size: clamp(15px, 2.5vw, 20px);
+  font-weight: 800;
+}
+
+/* Catch announcements are read-only and don't block tapping another cast. */
+#note[data-catch] {
+  pointer-events: none;
+}
+
 /* Match the vertical rhythm of shorter utility panels to the main drawer. */
 #drawer :is(.forecast-days, .resident-list, .world-list) {
   margin-block: 0 var(--card-space);

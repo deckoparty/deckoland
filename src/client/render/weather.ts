@@ -1,74 +1,24 @@
 // Viewport-only atmosphere: sky tint, rain and snow on a transparent canvas.
 // It never touches the world or input; the clock and forecast only decide what to draw.
 
-import { islandDay, islandHour, islandNoon, islandSeason, type Season, type SeasonSetting } from '../../shared/seasons';
+import {
+  resolveSky,
+  type Sky,
+  type TimeOfDay,
+  type TimeSetting,
+  type WeatherKind,
+  type WeatherSetting,
+} from '../../shared/island-sky';
+import type { SeasonSetting } from '../../shared/seasons';
 import { flakes, snowLayers } from './snowfall';
 
-const SEQUENCE = {
-  spring: ['clear', 'rain', 'clear', 'clear', 'rain', 'clear'],
-  summer: ['clear', 'rain', 'rain', 'clear', 'rain', 'clear'],
-  autumn: ['clear', 'rain', 'clear', 'clear', 'clear', 'clear'],
-  winter: ['clear', 'snow', 'clear', 'snow', 'clear', 'clear'],
-} as const;
-const TIMES = ['dawn', 'morning', 'day', 'evening', 'night'] as const;
-const WEATHER = ['clear', 'rain', 'snow'] as const;
-
-export type TimeOfDay = (typeof TIMES)[number];
-export type WeatherKind = (typeof WEATHER)[number];
-export type TimeSetting = 'auto' | TimeOfDay;
-export type WeatherSetting = 'auto' | WeatherKind;
-
-export interface Sky {
-  weather: WeatherKind;
-  time: TimeOfDay;
-  season: Season;
-}
+export type { Sky, TimeOfDay, TimeSetting, WeatherKind, WeatherSetting } from '../../shared/island-sky';
+export { forecast, resolveSky } from '../../shared/island-sky';
 
 /** How much of the camera's travel each of the three particle layers follows (far to near). */
 const DEPTH = [0.55, 0.8, 1] as const;
 const wrap = (n: number, m: number) => ((n % m) + m) % m;
 const lerp = (a: number, b: number, n: number) => a + (b - a) * n;
-
-function dayWeather(day: number, season: Season): WeatherKind {
-  const sequence = SEQUENCE[season];
-  return sequence[wrap(day * 7 + Math.floor(day / 5), sequence.length)]!;
-}
-
-export function forecast(now = Date.now(), weather: WeatherSetting = 'auto', season: SeasonSetting = 'auto') {
-  const today = islandDay(now);
-  return Array.from({ length: 7 }, (_, i) => {
-    const day = today + i;
-    const date = islandNoon(day);
-    return {
-      date,
-      weather: weather === 'auto' ? dayWeather(day, islandSeason(date.getTime(), season)) : weather,
-    };
-  });
-}
-
-/** The same KST clock drives the island's season, hour and daily weather. */
-export function resolveSky(
-  now = Date.now(),
-  options: { time?: TimeSetting; weather?: WeatherSetting; season?: SeasonSetting } = {},
-): Sky {
-  const hour = islandHour(now);
-  const season = islandSeason(now, options.season);
-  const time = TIMES.includes(options.time as TimeOfDay)
-    ? (options.time as TimeOfDay)
-    : hour >= 5 && hour < 7
-      ? 'dawn'
-      : hour >= 7 && hour < 11
-        ? 'morning'
-        : hour >= 11 && hour < 17
-          ? 'day'
-          : hour >= 17 && hour < 20
-            ? 'evening'
-            : 'night';
-  const weather = WEATHER.includes(options.weather as WeatherKind)
-    ? (options.weather as WeatherKind)
-    : dayWeather(islandDay(now), season);
-  return { weather, time, season };
-}
 
 export class Atmosphere {
   private readonly ctx: CanvasRenderingContext2D | null;

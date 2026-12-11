@@ -1,5 +1,6 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 import { INVITE_PATTERN } from '../shared/content';
+import { FISH_IDS } from '../shared/fishing';
 import { HARBOR } from '../shared/island';
 import type { MailResponse } from '../shared/mail';
 import { mapRecipeSchema } from '../shared/map-recipe';
@@ -315,6 +316,7 @@ export function connect(
         game.notice('연결이 돌아오면 내 월드에서 다시 들어와 주세요.');
       }
     } else {
+      game.latestCatch = undefined;
       game.netStatus = 'solo';
       el('netState').textContent = '혼자 월드';
       game.notice(failure || '마을에 들어가지 못했어요.');
@@ -379,9 +381,22 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
   }
   if (Number.isFinite(m.serverNow)) game.clockSkew = m.serverNow! - Date.now();
   const fishing = game.state.fishing;
+  const catches = game.state.catches;
   game.palette(m.self);
-  if (action === 'reel' && fishing) game.showReel(fishing, !!m.ok);
-  if (m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
+  let announced = false;
+  if (action === 'reel') {
+    if (fishing) game.showReel(fishing, !!m.ok);
+    if (m.ok) {
+      // A sync can clear the displayed line before the result arrives. Count
+      // changes are authoritative there; never redraw a guessed local species.
+      const id = fishing?.species ?? FISH_IDS.find((fish) => (m.self.catches?.[fish] ?? 0) > (catches[fish] ?? 0));
+      if (id) {
+        if (!fishing?.species) game.announceCatch(id);
+        announced = true;
+      }
+    }
+  }
+  if (!announced && m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
   if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);
   if (m.ok && action === 'style' && game.modal === 'style') hooks.closePanel();

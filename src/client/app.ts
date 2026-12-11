@@ -19,6 +19,8 @@ import {
   castLine,
   catchesSchema,
   collectFish,
+  FISH,
+  type FishId,
   type Fishing,
   fishingPhase,
   reelLine,
@@ -38,6 +40,7 @@ import {
 } from '../shared/gardening';
 import { careerLevel, improveCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
+import { resolveSky } from '../shared/island-sky';
 import { loadLayout } from '../shared/layout';
 import { houseMailbox, MAIL_REACH } from '../shared/mail';
 import {
@@ -330,6 +333,7 @@ export class Game {
       pocket: upgrade ? keepExistingTools(inventory) : inventory,
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
     };
+    this.latestCatch = undefined;
     this.soloId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
@@ -459,7 +463,9 @@ export class Game {
   }
 
   notice(text: string): void {
-    el('note').textContent = text;
+    const note = el('note');
+    note.removeAttribute('data-catch');
+    note.textContent = text;
     this.toastUntil = Date.now() + 3800;
   }
 
@@ -873,6 +879,14 @@ export class Game {
   }
 
   fishingReel?: { line: Fishing; caught: boolean; at: number };
+  latestCatch?: FishId;
+
+  announceCatch(id: FishId): void {
+    this.latestCatch = id;
+    this.notice(`${FISH[id].name} 한 마리를 잡았어요!`);
+    el('note').setAttribute('data-catch', '');
+    this.toastUntil = Date.now() + 5700;
+  }
   private fishingSound?: string;
 
   watchFishing(): void {
@@ -891,6 +905,7 @@ export class Game {
 
   showReel(line: Fishing, caught: boolean): void {
     this.fishingReel = { line, caught, at: this.t };
+    if (caught && line.species) this.announceCatch(line.species);
     this.sound.beep(caught ? 650 : 255, 0.12);
   }
 
@@ -930,7 +945,8 @@ export class Game {
     this.target = null;
     this.vx = this.vy = 0;
     if (this.netStatus !== 'solo') return void this.locationAction('cast', { ...spot });
-    this.state.fishing = castLine(this.p, spot, this.worldNow(), walking);
+    const now = this.worldNow();
+    this.state.fishing = castLine(this.p, spot, now, walking, resolveSky(now, this.state));
   }
 
   reel(): void {
@@ -941,7 +957,8 @@ export class Game {
     const caught = reelLine(this.p, line, this.worldNow(), this.layout.walking);
     this.showReel(line, caught);
     if (caught) {
-      this.notice(collectFish(this.state, line));
+      const message = collectFish(this.state, line);
+      if (!line.species) this.notice(message);
       this.save();
     } else this.notice('물고기를 놓쳤어요.');
   }
