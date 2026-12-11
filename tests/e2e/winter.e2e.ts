@@ -48,7 +48,7 @@ test('winter ground, world-space snowfall and walking marks are independent of w
   page,
 }, info) => {
   await openSavedIsland(page);
-  await expect(page.locator('#seasonLabel')).toHaveText('겨울');
+  await expect(page.locator('#seasonLabel')).toHaveText(/^겨울(?: \d+일| 미리보기)$/);
   await expect(page.locator('#weatherLabel')).toHaveText('맑음');
   const field = async () =>
     page.evaluate(() => {
