@@ -102,6 +102,14 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         snowPrints: scene?.inspectSnow() ?? 0,
         snowRuts: scene?.inspectSnowRuts() ?? 0,
         waterBursts: game.fx.filter((f) => f.kind === 'water').length,
+        friends: game.npcs.map(({ spec, x, y, mode, visible }) => ({
+          id: spec.id,
+          slot: spec.slot,
+          x,
+          y,
+          mode,
+          visible,
+        })),
         peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, riding, pet, autoWorking }) => ({
           id,
           name,

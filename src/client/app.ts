@@ -69,6 +69,7 @@ import {
   newMapRecipe,
   upgradeMap,
 } from '../shared/map-recipe';
+import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '../shared/npc-deckos';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
@@ -91,6 +92,7 @@ export type ModalName =
   | 'share'
   | 'bag'
   | 'apps'
+  | 'dex'
   | 'map'
   | 'profile'
   | 'forecast'
@@ -233,6 +235,8 @@ export class Game {
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
+  /** The title-screen friends who live in the solo village (empty in shared villages). */
+  npcs: NpcState[] = [];
   slot = 0;
   /** My player id inside the shared space, or null while solo. */
   owner: string | null = null;
@@ -375,6 +379,8 @@ export class Game {
     this.worldTitle = title;
     this.homeSlots = [0];
     this.useMap(this.state.map);
+    this.npcs = [];
+    this.spawnNpcs();
     if (this.gearMode) this.tool = 'hand';
     this.setSlot(0);
     // One-time recovery for the former solo timer. No offline earnings for new rooms.
@@ -1385,10 +1391,38 @@ export class Game {
     this.target = null;
   }
 
+  /** Home slots taken by the friends, drawn as houses with a decko living in each. */
+  npcHomeSlots(): readonly number[] {
+    return this.npcs.length ? NPC_HOME_SLOTS : [];
+  }
+
+  private spawnNpcs(): void {
+    const { walking } = this.layout;
+    const free = (x: number, y: number) => walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]);
+    const world = { clear: free, random: Math.random };
+    this.npcs = NPC_DECKOS.filter((spec) => villageMap.homes[spec.slot]).map((spec) =>
+      createNpc(spec, walking.arrival(this.homePlace(spec.slot), free), world),
+    );
+  }
+
+  /** Let the friends stroll around and in and out of their doors. */
+  stepNpcs(dt: number): Point[] {
+    if (!this.npcs.length) return [];
+    const { walking } = this.layout;
+    const world = {
+      clear: (x: number, y: number) =>
+        walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]) &&
+        !this.layout.garden.blockedByObject(this.state.ground, x, y),
+      random: Math.random,
+    };
+    return this.npcs.map((npc) => stepNpc(npc, dt, world));
+  }
+
   /** Whether a tap on the ground is on walkable ground (used when resuming). */
   isClear(x: number, y: number): boolean {
     return (
-      this.layout.walking.clear(x, y, this.homeSlots) && !this.layout.garden.blockedByObject(this.state.ground, x, y)
+      this.layout.walking.clear(x, y, [...this.homeSlots, ...this.npcHomeSlots()]) &&
+      !this.layout.garden.blockedByObject(this.state.ground, x, y)
     );
   }
 }

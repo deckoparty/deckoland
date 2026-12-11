@@ -395,11 +395,17 @@
             <h2>메뉴얼</h2>
             <div class="app-grid" role="group" aria-label="메뉴얼">
               <button id="tileBuild" type="button" class="app-icon" disabled><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20v-6a7 7 0 0 1 14 0v6M12 7v-2M9 20v-4h6v4"/></svg></i><span>건축모드</span><small>준비 중</small></button>
+              <button id="tileDex" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/></svg></i><span>도감</span></button>
               <button id="tileCamera" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></i><span>카메라</span></button>
             </div>
             <div class="app-dots" aria-hidden="true"><i class="on"></i><i></i></div>
           </div>
 
+          </div>
+
+          <div data-panel="dex" hidden>
+            <h2>도감</h2>
+            <div id="dexBadges" class="dex-badges" role="list" aria-label="잡은 물고기 뱃지"></div>
           </div>
 
           <div data-panel="bag" hidden>
