@@ -224,7 +224,9 @@ export class VillageScene extends Phaser.Scene {
 
     this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season === 'winter');
     this.snowTrail = new SnowTrail(this);
-    this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
+    this.client.painter.setHouseArt((canvas, slot, roof, shape) =>
+      this.landscape.housePreview(canvas, slot, roof, shape),
+    );
     this.client.painter.setGridArt((key) => {
       const texture = `${this.app.gearMode ? 'a-' : ''}grid-${key}`;
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;

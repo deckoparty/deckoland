@@ -2,6 +2,7 @@
 import { outdoorFromKey } from '../../shared/outdoor-catalog';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
+import type { HouseShape } from './a-house';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
 import { paintFishing } from './fishing-art';
@@ -18,10 +19,12 @@ export interface View {
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
+type HouseArt = (canvas: HTMLCanvasElement, slot: number, roof: string, shape?: HouseShape) => void;
+
 export class PropsPainter {
   private c: CanvasRenderingContext2D | null = null;
   private art: ActorArt | null = null;
-  private houseArt?: (canvas: HTMLCanvasElement, slot: number, roof: string) => void;
+  private houseArt?: HouseArt;
   private gridArt?: (key: string) => HTMLCanvasElement | null;
   private readonly outdoorPreviews = new Map<string, HTMLImageElement>();
   private readonly previewKeys = new WeakMap<HTMLCanvasElement, string>();
@@ -162,7 +165,7 @@ export class PropsPainter {
     this.c = previous;
   }
 
-  setHouseArt(draw: (canvas: HTMLCanvasElement, slot: number, roof: string) => void): void {
+  setHouseArt(draw: HouseArt): void {
     this.houseArt = draw;
   }
 
@@ -202,8 +205,8 @@ export class PropsPainter {
     g.drawImage(image, 64, 110, 128, 114, 17, 3, 94, 82);
   }
 
-  housePreview(canvas: HTMLCanvasElement, slot: number, roof: string, decor: string): void {
-    this.houseArt?.(canvas, slot, roof);
+  housePreview(canvas: HTMLCanvasElement, slot: number, roof: string, decor: string, shape?: HouseShape): void {
+    this.houseArt?.(canvas, slot, roof, shape);
     const g = canvas.getContext('2d');
     if (g && (decor === 'planter' || decor === 'lamp')) {
       const planter = decor === 'planter' && this.gridArt?.('planter');
