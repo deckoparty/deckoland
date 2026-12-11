@@ -62,7 +62,10 @@ button:disabled {
 [hidden] {
   display: none !important;
 }
-:root:has(#loading:not([hidden]), #crossing:not([hidden])) {
+:root:has(#loading:not([hidden])) {
+  background: #cfe2f0;
+}
+:root:has(#crossing:not([hidden])) {
   background: var(--splash-sea);
 }
 #stage {
@@ -132,6 +135,34 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 /* One small, readable interlude. No progress number without measurable progress. */
+.boot-wait {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  background: #cfe2f0;
+  color: var(--ink);
+  text-align: center;
+  visibility: hidden;
+  /* Fast boots skip the fallback entirely; no extra wait or entrance animation. */
+  animation: boot-wait 1ms step-end 500ms forwards;
+}
+.boot-wait b {
+  font-size: clamp(24px, 6vmin, 38px);
+  font-weight: 850;
+}
+.boot-wait p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+@keyframes boot-wait {
+  to {
+    visibility: visible;
+  }
+}
 .crossing {
   position: absolute;
   z-index: 7;
@@ -2177,6 +2208,7 @@ input[type="checkbox"] {
 }
 .title-meadow,
 .th-meadow {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2184,6 +2216,7 @@ input[type="checkbox"] {
 }
 .title-house {
   position: relative;
+  pointer-events: none;
   justify-self: center;
   height: min(94vh, 100%);
   max-width: 100%;
@@ -2216,6 +2249,7 @@ input[type="checkbox"] {
   pointer-events: none;
 }
 .title-side {
+  container-type: inline-size;
   position: relative;
   z-index: 2;
   display: grid;
@@ -2225,7 +2259,8 @@ input[type="checkbox"] {
 .title-side h1 {
   display: flex;
   margin: 0;
-  font-size: clamp(34px, min(6.1vw, 15vh), 110px);
+  /* Constrain the wordmark to its actual column after asymmetric phone insets. */
+  font-size: clamp(18px, min(6.1vw, 15vh, 13cqw), 110px);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -2244,45 +2279,52 @@ input[type="checkbox"] {
   color: #7ad69a;
 }
 .title-actions {
+  position: relative;
+  z-index: 2;
   display: grid;
   justify-items: center;
   gap: 10px;
 }
+.title-tap {
+  margin: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 850;
+  letter-spacing: 0.32em;
+  text-shadow:
+    0 2px 0 #3f2e20,
+    0 0 14px #3f2e2066;
+  animation:
+    title-fade 0.5s ease 1.9s both,
+    title-blink 1.8s ease-in-out 2.4s infinite;
+}
 #title-worlds {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 14px;
   border: 1px solid #b7a589;
   border-radius: 999px;
   background: var(--paper);
   color: #59432e;
-  font-size: 0.9rem;
-  font-weight: 750;
-  animation: title-fade 0.5s ease 1.9s both;
 }
-#title-start {
-  min-width: clamp(190px, 26vw, 300px);
-  min-height: 60px;
-  padding: 10px 36px;
-  border: var(--rim);
-  border-radius: 999px;
-  background: #e8574c;
-  box-shadow:
-    0 6px 0 #b5382e,
-    0 12px 22px #00000030;
-  color: #fff;
-  font-size: clamp(20px, 2.6vw, 30px);
-  font-weight: 850;
-  letter-spacing: 0.04em;
-  animation:
-    title-fade 0.5s ease 1.9s both,
-    title-pulse 1.8s ease-in-out 2.4s infinite;
+.title-screen {
+  cursor: pointer;
 }
-#title-start:active {
-  transform: translateY(3px);
-  box-shadow: 0 3px 0 #b5382e;
+.title-screen:focus-visible {
+  outline: none;
+}
+@keyframes title-blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 @media (max-aspect-ratio: 1 / 1) {
   .title-screen {
+    container-type: inline-size;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     align-content: center;
@@ -2295,7 +2337,7 @@ input[type="checkbox"] {
   .title-side h1 {
     grid-row: 1;
     justify-self: center;
-    font-size: clamp(28px, 10.6vw, 80px);
+    font-size: clamp(18px, min(10.6vw, 13cqw), 80px);
   }
   .title-house {
     grid-row: 2;
@@ -2611,30 +2653,7 @@ input[type="checkbox"] {
   display: none;
 }
 
-/* New-village steps. */
-.wizard-steps {
-  margin: 0 0 2px;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 750;
-}
-.terrain-options {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.terrain-options label {
-  min-height: 0;
-  padding: 4px 4px 7px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.avatar-options.terrain-options canvas {
-  max-width: none;
-  border-radius: 9px;
-}
-
-/* Setting up the first village: the form glides from the middle to the right, previews appear on the left. */
+/* First launch: the snowy meadow, a big live preview of your Decko on the left, name and colour on the right. */
 .chip-options {
   display: flex;
   flex-wrap: wrap;
@@ -2682,16 +2701,31 @@ input[type="checkbox"] {
 #arrival.setup .arrival-content {
   position: absolute;
   top: 50%;
-  left: 50%;
+  left: 75%;
   width: min(92vw, 400px);
   max-height: min(94vh, 100%);
   overflow-y: auto;
   transform: translate(-50%, -50%);
-  transition: left 0.7s cubic-bezier(0.3, 1.1, 0.4, 1);
 }
-#arrival.setup:not([data-step="1"]) .arrival-content {
-  left: 75%;
+#arrival.simple:not(.advanced) :is(#world-title-field, .join-avatars) {
+  display: none;
 }
+.terrain-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.terrain-options label {
+  min-height: 0;
+  padding: 4px 4px 7px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.avatar-options.terrain-options canvas {
+  max-width: none;
+  border-radius: 9px;
+}
+
 #arrival.setup .setup-preview {
   display: block;
   position: absolute;
@@ -2707,36 +2741,12 @@ input[type="checkbox"] {
   left: 50%;
   top: 50%;
   margin: 0;
-  opacity: 0;
-  transform: translate(-50%, -46%) scale(0.92);
-  transition:
-    opacity 0.5s ease 0.35s,
-    transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) 0.35s;
+  transform: translate(-50%, -50%);
 }
 .sp canvas {
   display: block;
   width: 100%;
   height: auto;
-}
-.sp-terrain {
-  width: 100%;
-  padding: 10px 10px 0;
-  border: 5px solid #fffdf6;
-  border-radius: 24px;
-  background: #f8efd8;
-  box-shadow:
-    0 8px 0 #bcd2e3,
-    0 18px 30px #1c2a3a40;
-  color: var(--ink);
-}
-.sp-terrain canvas {
-  border-radius: 14px;
-}
-.sp-terrain figcaption {
-  padding: 8px 0 10px;
-  font-size: clamp(15px, 2.2vw, 20px);
-  font-weight: 850;
-  text-align: center;
 }
 .sp-hero {
   width: 74%;
@@ -2758,43 +2768,27 @@ input[type="checkbox"] {
   position: relative;
   animation: sp-bob 2.4s ease-in-out infinite;
 }
-#arrival[data-step="2"] .sp-terrain,
-#arrival[data-step="3"] .sp-hero {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
-}
 @keyframes sp-bob {
   50% {
     transform: translateY(-2.5%);
   }
 }
-#arrival.setup .terrain-options {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-#arrival.setup .terrain-options label {
-  padding: 3px 3px 5px;
-  font-size: 12px;
-}
 @media (max-aspect-ratio: 1 / 1) {
   #arrival.setup .setup-preview {
     left: 50%;
-    top: 24%;
+    top: 27%;
     width: min(84vw, 40vh * 1.6);
   }
-  #arrival.setup:not([data-step="1"]) .arrival-content {
+  #arrival.setup .arrival-content {
     left: 50%;
     top: auto;
     bottom: calc(var(--edge-bottom) / 2);
-    max-height: 52vh;
+    max-height: 50vh;
     transform: translate(-50%, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #arrival.setup .arrival-content,
-  .sp,
   .sp-hero canvas {
-    transition: none;
     animation: none;
   }
 }
@@ -2816,4 +2810,29 @@ input[type="checkbox"] {
 
 #season-hint {
   margin: 5px 0 12px;
+}
+
+/* App mode: the game is one small chat-window-sized room. In a browser it floats on a dark desktop. */
+html.app:not(.desktop) body {
+  display: grid;
+  place-items: center;
+  background: #1e2a2a;
+}
+html.app:not(.desktop) #stage {
+  width: min(400px, 100vw);
+  height: min(640px, 100dvh);
+  border-radius: 18px;
+  box-shadow: 0 18px 60px #0008;
+}
+
+/* Tall screens: keep the start hint off the very bottom edge. */
+@media (max-aspect-ratio: 1 / 1) {
+  .title-actions {
+    padding-bottom: clamp(0px, 2vh, 12px);
+  }
+}
+
+/* App window: only the house is ever shown, so the village HUD (place names, tools, map) never flashes in. */
+html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
+  visibility: hidden;
 }

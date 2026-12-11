@@ -5,6 +5,7 @@ import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
+import { APP_MODE } from '../desktop';
 import { moveAgainstObstacles } from '../movement';
 import type { Input } from '../ui/input';
 import { visibleLine } from '../world';
@@ -257,7 +258,7 @@ export class VillageScene extends Phaser.Scene {
   enter(): void {
     this.app.resetIdle();
     this.snapView = true;
-    if (!this.quiet()) this.cameras.main.fadeIn(320, 36, 72, 68);
+    if (!this.quiet() && !APP_MODE) this.cameras.main.fadeIn(320, 36, 72, 68);
     this.game.canvas.focus({ preventScroll: true });
   }
 

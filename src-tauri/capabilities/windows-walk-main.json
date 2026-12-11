@@ -1,0 +1,8 @@
+{
+  "identifier": "windows-walk-main",
+  "description": "Allow only the packaged Windows house to start a desktop walk",
+  "platforms": ["windows"],
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-start-walk"]
+}
