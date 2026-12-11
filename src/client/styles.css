@@ -2776,3 +2776,106 @@ html.app:not(.desktop) #stage {
 html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
   visibility: hidden;
 }
+
+/* App window settings tab (top right of the house screen). */
+.app-settings {
+  position: absolute;
+  top: var(--edge-top);
+  right: var(--edge-right);
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+#appSettingsButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+#appSettingsButton svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#appSettingsPanel {
+  padding: 10px 14px;
+}
+.app-setting {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink);
+  font-weight: 750;
+  cursor: pointer;
+}
+.app-setting input {
+  appearance: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--recess);
+  box-shadow: inset 0 0 0 2px var(--line);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.app-setting input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #0004;
+  transition: transform 0.2s;
+}
+.app-setting input:checked {
+  background: var(--leaf);
+}
+.app-setting input:checked::after {
+  transform: translateX(20px);
+}
+
+/* Night mode: warm paper turns into dusk ink, the meadow and the village go dark, windows stay lit. */
+html.dark {
+  color-scheme: dark;
+  color: #f1e8d4;
+  background: #1c2536;
+  --paper: #2d3347;
+  --paper-2: #373e55;
+  --ink: #f1e8d4;
+  --ink-soft: #b9b2a0;
+  --line: #4a5270;
+  --recess: #252a3b;
+  --rim: 3px solid #1d2231;
+  --shadow: 0 4px 0 #14182480, 0 8px 18px #0006;
+  --selection-leaf: #3a4a46;
+}
+html.dark .title-meadow {
+  filter: brightness(0.1) sepia(1) hue-rotate(178deg) saturate(2.2);
+}
+html.dark .title-house {
+  filter: brightness(0.95) drop-shadow(0 0 28px #ffc46a66);
+}
+html.dark .title-screen {
+  background:
+    #0f1a33 radial-gradient(circle at 20% 8%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 70% 14%, #fff 0 1.2px, #0000 2.4px),
+    radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
+}
+/* The weather layer carries the overcast haze; at night it must not lift the sky back to grey. */
+html.dark #weather {
+  filter: brightness(0.4);
+}

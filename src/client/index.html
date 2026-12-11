@@ -97,6 +97,15 @@
         <button id="app-village" type="button" class="textbtn" hidden>마을 둘러보기</button>
       </section>
 
+      <div id="appSettings" class="app-settings" hidden>
+        <button id="appSettingsButton" type="button" class="glass" aria-label="설정" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
+        </button>
+        <div id="appSettingsPanel" class="glass" hidden>
+          <label class="app-setting"><span>다크 모드</span><input id="darkMode" type="checkbox" role="switch" /></label>
+        </div>
+      </div>
+
       <dialog id="arrival" aria-labelledby="arrival-title">
         <div id="setup-preview" class="setup-preview" aria-hidden="true">
           <div class="sp sp-hero"><canvas id="sp-hero" width="480" height="344"></canvas></div>
