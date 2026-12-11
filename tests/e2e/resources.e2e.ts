@@ -13,6 +13,7 @@ async function tapWorld(page: Page, x: number, y: number) {
 
 test('buy, equip and gather two materials without removing old trees @smoke', async ({ page }, info) => {
   test.setTimeout(115_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const map = { version: 2, seed: '12345678'.repeat(4) } as const;
   const id = '0123456789abcdef0123456789abcdef';
   await page.goto('/?test&intro');
@@ -31,7 +32,8 @@ test('buy, equip and gather two materials without removing old trees @smoke', as
 
   const move = async (name: string) => {
     await page.locator('#mapButton').click();
-    await page.locator(`[data-panel="map"] [data-go="${name}"]`).click();
+    await page.locator(`[data-panel="map"] [data-go="${name}"]`).press('Enter');
+    await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeHidden();
     await page.waitForFunction(
       (name) => {
         const { p, route } = window.deckoTest.get();
