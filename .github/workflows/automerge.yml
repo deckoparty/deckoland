@@ -21,6 +21,9 @@ jobs:
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: deckoland-merge-admission
+      queue: max
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -31,6 +34,7 @@ jobs:
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
       HOLD_PRS: ${{ vars.DECKOLAND_AUTO_MERGE_HOLD_PRS }}
       NATIVE_CANARY_PRS: ${{ vars.DECKOLAND_QUEUE_NATIVE_CANARY_PRS }}
+      TRUSTED_FORK_LOGINS: ${{ vars.DECKOLAND_TRUSTED_FORK_LOGINS }}
     outputs:
       queue_pr_id: ${{ steps.eligible.outputs.queue_pr_id }}
       queue_head_sha: ${{ steps.eligible.outputs.queue_head_sha }}
@@ -128,17 +132,28 @@ jobs:
           fi
 
           if [[ "$HEAD_REPO" != "$GH_REPO" ]]; then
-            # CI is enough for the organization's trusted fork contributors. A public
-            # fork owned or submitted by an outsider must not auto-deploy to production.
+            # GITHUB_TOKEN cannot look up collaborator permissions. Require explicit
+            # repository opt-in for both identities and a live GitHub affiliation for
+            # the author; public CI success or organization membership alone is not trust.
+            login_pattern='[A-Za-z0-9][A-Za-z0-9-]*'
+            [[ -z "$TRUSTED_FORK_LOGINS" || "$TRUSTED_FORK_LOGINS" =~ ^$login_pattern(,$login_pattern)*$ ]] || {
+              echo '::error::Invalid DECKOLAND_TRUSTED_FORK_LOGINS; refusing automatic fork merge.'
+              exit 1
+            }
             author=$(jq -er '.user.login' <<< "$live")
+            association=$(jq -er '.author_association' <<< "$live")
+            trust=$(printf '%s' "$TRUSTED_FORK_LOGINS" | tr '[:upper:]' '[:lower:]')
+            case "$association" in
+              OWNER|MEMBER|COLLABORATOR) ;;
+              *) note "PR #$pr: external fork requires maintainer review."; exit 0 ;;
+            esac
             for login in "$OWNER" "$author"; do
-              [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || exit 1
-              permission=$(gh api "repos/$GH_REPO/collaborators/$login/permission" --jq .permission)
-              case "$permission" in
-                admin|maintain|write) ;;
-                *) note "PR #$pr: external fork requires manual handling."; exit 0 ;;
-              esac
-              [[ "$OWNER" != "$author" ]] || break
+              [[ "$login" =~ ^$login_pattern$ ]] || exit 1
+              lower=$(printf '%s' "$login" | tr '[:upper:]' '[:lower:]')
+              if [[ ",$trust," != *",$lower,"* ]]; then
+                note "PR #$pr: fork owner or author is not opted in; maintainer review required."
+                exit 0
+              fi
             done
           fi
 

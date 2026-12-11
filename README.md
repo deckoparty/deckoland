@@ -100,10 +100,12 @@ tests/e2e/    Playwright 브라우저 테스트
 
 ## 운영 배포
 
-1. 같은 저장소의 작업 브랜치를 푸시하고 `main`을 대상으로 PR을 엽니다. 초안이 아닌 PR이 [CI](.github/workflows/ci.yml)의 필수 `check`(PR을 그 시점 `main`에 합친 테스트 병합 커밋 검사)를 통과하면 [automerge](.github/workflows/automerge.yml)가 확인한 커밋만 squash 병합합니다. 작업 브랜치가 `main`보다 뒤처진 것만으로는 멈추지 않습니다. 브랜치 보호의 「최신 브랜치 요구」(strict)는 꺼 두고, 병합 결과는 아래 `main` CI가 다시 검사한 뒤에만 배포합니다. 충돌이 생기면 자동 병합은 중단하고 Actions 실행 요약에 이유를 남깁니다. 작업 브랜치에 최신 `main`을 반영하고 충돌을 해결해 푸시하면 CI가 다시 실행됩니다. 포크 소유자와 PR 작성자가 저장소 쓰기 권한을 가진 포크 PR도 별도 리뷰 없이 같은 CI 기준으로 자동 병합합니다. 외부 포크는 수동으로 검토합니다.
-2. `GITHUB_TOKEN`으로 병합하면 `push` CI가 시작되지 않으므로 `automerge`가 병합된 SHA로 `main` CI를 요청합니다. 일반 `main` 푸시에도 같은 검사가 실행됩니다. 보호된 `main`에서 필수 검사를 통과한 최신 커밋만 Wrangler로 `land.decko.party`에 배포합니다. 웹 배포는 한 번에 하나씩 실행되며 검증 전용 실행이 배포 대기를 취소하지 않습니다. 병합 큐를 운영할 때는 [별도 절차](docs/MERGE-QUEUE.md)를 따릅니다.
+1. 작업마다 브랜치를 만들고 `main`을 대상으로 PR을 엽니다. 초안이 아닌 PR이 [CI](.github/workflows/ci.yml)의 필수 `check`를 통과하면 [automerge](.github/workflows/automerge.yml)가 검사한 PR head만 squash 병합합니다. 병합 요청은 한 건씩 처리하며, `manual-merge`·`do-not-merge` 라벨이 붙은 PR은 보류합니다. 포크는 소유자와 작성자가 모두 저장소 변수 `DECKOLAND_TRUSTED_FORK_LOGINS`(쉼표로 구분된 GitHub 로그인)에 있고 GitHub도 작성자의 저장소·조직 소속을 확인한 경우만 자동으로 병합합니다. 관리자는 쓰기 권한을 확인하고 명단에 추가하며, 권한 회수 시 명단에서도 제거합니다. 나머지 포크는 수동 검토 대상입니다.
+2. 현재는 직접 병합 모드입니다. PR 검사는 당시 `main`과 합친 테스트 커밋을 사용합니다. 다른 PR이 먼저 병합돼도 뒤처졌다는 이유만으로 작업 브랜치 갱신을 요구하지 않습니다. 두 변경을 합친 결과는 실제 `main`에서 다시 검사하고, 실패하면 운영에 반영되지 않습니다. 파일 충돌이 생기면 [충돌 알림](.github/workflows/conflict-notice.yml) 라벨을 붙입니다. 작성자가 최신 `main`을 작업 브랜치에 반영하고 다시 푸시하면 CI가 재실행됩니다. 병합 전 최신 `main`까지 보장하는 GitHub 병합 큐는 [별도 전환 절차](docs/MERGE-QUEUE.md)를 따릅니다.
+3. `GITHUB_TOKEN` 병합은 `push` CI를 시작하지 않으므로 `automerge`가 병합된 SHA로 `main` CI를 요청합니다. 일반 `main` 푸시에도 같은 검사가 실행됩니다. 보호된 `main`에서 필수 검사를 통과한 최신 커밋만 Wrangler로 한 번에 하나씩 배포합니다. 앞선 배포가 시작하기 전에 더 새 `main`이 생기면 최신 실행에 맡깁니다. `https://land.decko.party/build-sha.json`의 SHA와 Worker 응답을 확인한 뒤에만 배포 성공으로 기록하고 네이티브 검사를 넘깁니다.
+4. 병합된 작업 브랜치는 재사용하지 않습니다. GitHub의 병합 후 자동 삭제와 별개로 [브랜치 정리](.github/workflows/merged-branch-cleanup.yml)가 매시간 남은 원격 브랜치를 확인합니다. 이 저장소에서 `main`에 병합된 최신 PR의 head와 정확히 일치하고, 보호되지 않으며, 이 저장소에 열린 PR의 출발·대상으로 쓰이지 않는 브랜치만 원격에서 삭제합니다. 삭제 직전 다른 커밋이 푸시되면 Git이 삭제를 거부합니다. PR이 없거나 병합 뒤 추가 작업이 있는 브랜치와 로컬 브랜치·포크는 건드리지 않습니다. `gh workflow run merged-branch-cleanup.yml --ref main`은 삭제 후보만 보여 줍니다.
 
-배포가 실패하면 Actions 로그를 확인합니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. 운영 자격은 GitHub의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`을 사용하며 `production` 환경은 `main`에서만 접근할 수 있습니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
+`main` 검사나 도메인 확인이 실패하면 해당 Actions 로그를 보고 수정 PR을 올립니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. `production` 환경은 `main`으로 제한하고, `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`의 권한은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경으로 제한합니다. 자동 도메인 확인은 마을을 만들거나 기존 저장에 접속하지 않습니다. [TestFlight 서명 및 업로드](docs/IOS-RELEASE.md)는 웹 배포와 독립적으로 실패할 수 있습니다.
 
 ## UI 참고
 

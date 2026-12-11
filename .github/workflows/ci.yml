@@ -144,7 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      published: ${{ steps.publish.outputs.published }}
+      published: ${{ steps.smoke.outputs.published }}
     environment:
       name: production
       url: https://land.decko.party
@@ -180,8 +180,29 @@ jobs:
             echo '::error::Configure the production Cloudflare credentials for this repository before deploying.'
             exit 1
           fi
+          printf '{"sha":"%s"}\n' "$GITHUB_SHA" > dist/build-sha.json
           bunx wrangler deploy
-          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo 'uploaded=true' >> "$GITHUB_OUTPUT"
+      - name: Verify the deployed revision on the public URL
+        if: steps.publish.outputs.uploaded == 'true'
+        id: smoke
+        env:
+          PRODUCTION_URL: https://land.decko.party
+        run: |
+          set -euo pipefail
+          revision_url="$PRODUCTION_URL/build-sha.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for attempt in {1..12}; do
+            if live=$(curl --connect-timeout 5 --max-time 10 -fsS -H 'Cache-Control: no-cache' "$revision_url&try=$attempt") &&
+               jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' <<< "$live" >/dev/null &&
+               [[ $(curl --connect-timeout 5 --max-time 10 -sS -o /dev/null -w '%{http_code}' "$PRODUCTION_URL/village") == 426 ]]; then
+              printf 'Verified `%s` on %s.\n' "$GITHUB_SHA" "$PRODUCTION_URL" >> "$GITHUB_STEP_SUMMARY"
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$attempt" != 12 ]]; then sleep 5; fi
+          done
+          echo '::error::Wrangler uploaded a revision, but the public URL did not confirm its SHA and Worker response.'
+          exit 1
 
   native-builds:
     name: Queue native build checks

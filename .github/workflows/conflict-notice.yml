@@ -7,7 +7,10 @@ on:
   push:
     branches: [main]
   pull_request_target:
-    types: [synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +24,14 @@ concurrency:
 
 jobs:
   scan:
-    if: github.repository == 'deckoparty/deckoland'
+    # The direct merge bot uses GITHUB_TOKEN, so its main update has no push event.
+    if: >-
+      github.repository == 'deckoparty/deckoland' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.actor.login == 'github-actions[bot]'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -56,12 +66,10 @@ jobs:
                 gh pr comment "$pr" --body "$MARK
           main 과 충돌해서 자동 병합되지 않습니다. 이 PR 을 작업하는 사람이나 AI 에이전트는 아래대로 직접 풀어 주세요.
 
-          1. \`git fetch origin main && git merge origin/main\`
-          2. 충돌한 파일을 열어 양쪽 내용을 모두 살립니다.
-          3. \`src/client/styles.css\` 는 이제 \`@import\` 목록입니다. 예전 \`styles.css\` 에 더한 CSS 는 \`src/client/styles/\` 아래 맞는 영역 파일(\`hud.css\`, \`app-dock.css\` 등)로 옮깁니다. 맞는 곳이 없으면 새 파일을 만들고 \`styles.css\` 에 \`@import\` 한 줄을 더합니다.
-          4. \`bunx biome check src tests\` 와 \`bunx tsc -p tsconfig.client.json --noEmit\` 을 돌리고 푸시합니다.
+          1. 정본 저장소의 최신 \`main\`을 작업 브랜치에 병합합니다(포크라면 정본 리모트를 사용하세요).
+          2. 충돌을 해결하고 \`bun run check\`와 \`bun test\`를 실행한 뒤 PR 브랜치에 푸시합니다.
 
-          푸시하면 CI 가 다시 돌고, 통과하면 자동 병합됩니다. 충돌이 풀리면 이 라벨은 저절로 떨어집니다." >/dev/null
+          CI가 다시 실행되고 충돌을 해결하면 이 라벨이 사라집니다." >/dev/null
                 echo "PR #$pr: conflict, labeled and commented"
               fi
             elif [[ "$state" == MERGEABLE && "$labeled" == true ]]; then

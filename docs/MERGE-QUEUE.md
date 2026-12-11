@@ -92,9 +92,11 @@ cannot produce real merge-group events.
    exact head is enqueued, that real merge-group CI starts without credentials,
    and that only the resulting main SHA deploys. If app entry is rejected or
    group CI does not run, return to `queue-manual`; do not weaken protection.
-   The bot checks write/maintain/admin permission for both author and fork
-   owner before automatic entry, and does not retry dirty or changed heads.
-   Other forks still require maintainer action.
+   Fork authors and owners must both be opted in through the repository's
+   `DECKOLAND_TRUSTED_FORK_LOGINS` allowlist. The author must also have an
+   active GitHub association with the repository or organization. Do not add
+   users without write access, and remove them when that access is revoked.
+   The bot does not retry dirty or changed heads. Other forks require maintainer action.
 
 - [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)
 - [Which actions can trigger another workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
