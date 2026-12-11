@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('a narrow new solo arrival can choose a permanent house and a returning resident skips the setup', async ({
   page,
-}) => {
+}, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?test&title');
@@ -11,6 +11,12 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
   await page.locator('#arrival-name').fill('솔잎');
   await page.locator('#arrival-next').click();
   await page.getByRole('radio', { name: '작은 마루집' }).check();
+  const picks = page.locator('#starter-house-choices canvas');
+  await expect(picks).toHaveCount(4);
+  expect(
+    await picks.evaluateAll((items) => new Set(items.map((item) => (item as HTMLCanvasElement).toDataURL())).size),
+  ).toBe(4);
+  await page.locator('#starter-house-field').screenshot({ path: info.outputPath('starter-house-previews.png') });
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   const savedStyle = () =>
@@ -20,11 +26,13 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
       return JSON.parse(localStorage.getItem(`deckoland-solo-${id}`) ?? '{}').homeStyle;
     });
   expect(await savedStyle()).toBe('porch');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-porch-/);
   await page.reload();
   await page.locator('#title-start').press('Enter');
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(page.locator('#starter-house-field')).toBeHidden();
   expect(await savedStyle()).toBe('porch');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-porch-/);
 });
 
 test('two residents select different homes in the same shared village', async ({ page, browser }) => {
@@ -66,6 +74,9 @@ test('two residents select different homes in the same shared village', async ({
       [0, 'shed'],
       [1, 'split'],
     ]);
+    await expect
+      .poll(() => guest.evaluate(() => window.deckoTest.get().visibleHomeTextures.slice(0, 2)))
+      .toEqual([expect.stringMatching(/^home-shed-/), expect.stringMatching(/^home-split-/)]);
   } finally {
     await touch.close();
   }

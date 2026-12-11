@@ -1,9 +1,11 @@
 // Front elevations in a 190 × 150 art box. All forms share the same footprint and projection.
+import { HOME_STYLES, type HomeStyle } from '../../shared/house-style';
+
 type Point = readonly [x: number, y: number];
 type RoofColors = readonly [face: string, edge: string];
 
-export const HOUSE_SHAPES = ['gable', 'shed', 'split', 'porch'] as const;
-export type HouseShape = (typeof HOUSE_SHAPES)[number];
+export const HOUSE_SHAPES = HOME_STYLES;
+export type HouseShape = HomeStyle;
 
 export const ROOFS = {
   original: ['#65746b', '#4d5d58'],

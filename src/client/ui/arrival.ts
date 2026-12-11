@@ -11,6 +11,7 @@ import { APP_MODE } from '../desktop';
 import { isIosApp } from '../mobile';
 import { connect, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
+import { houseRoof, paintAHouse, paintAHouseShadow, ROOFS } from '../render/a-house';
 import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId, type SavedWorld } from '../world-library';
 import { deckoColor } from './decko-color';
@@ -414,9 +415,16 @@ export function arrival(
         radio.name = 'starter-house-style';
         radio.type = 'radio';
         radio.value = style;
+        const preview = document.createElement('canvas');
+        preview.width = 152;
+        preview.height = 120;
+        preview.setAttribute('aria-hidden', 'true');
+        const brush = preview.getContext('2d')!;
+        paintAHouseShadow(brush, preview.width, preview.height);
+        paintAHouse(brush, preview.width, preview.height, ROOFS[houseRoof(0, 'original', style)], style);
         const caption = document.createElement('span');
         caption.textContent = houseNames[style];
-        pick.append(radio, caption);
+        pick.append(radio, preview, caption);
         houseChoices.append(pick);
       }
     }

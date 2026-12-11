@@ -39,6 +39,7 @@ interface DeckoTestSnapshot {
   slot: number;
   activeRoom: string;
   visibleHomes: number[];
+  visibleHomeTextures: (string | null)[];
   owner: string | null;
   netStatus: string;
   route: number;

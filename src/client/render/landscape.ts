@@ -706,6 +706,10 @@ export class Landscape {
     return this.houses.flatMap((image, slot) => (image.visible ? [slot] : []));
   }
 
+  visibleHomeTextures(): (string | null)[] {
+    return this.houses.map((image) => (image.visible ? image.texture.key : null));
+  }
+
   setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
     const image = this.houses[slot];
     if (!image) return;
