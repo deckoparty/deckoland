@@ -2219,20 +2219,28 @@ input[type="checkbox"] {
 @media (max-aspect-ratio: 1 / 1) {
   .title-screen {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1.5fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-content: center;
     gap: 2vh;
   }
-  .title-house {
-    align-self: end;
-    height: auto;
-    width: min(100%, 74vh * 800 / 810);
-  }
+  /* Tall screens: the logo sits above the house, the start hint below it. */
   .title-side {
-    align-self: start;
-    gap: 3vh;
+    display: contents;
   }
   .title-side h1 {
+    grid-row: 1;
+    justify-self: center;
     font-size: clamp(28px, 10.6vw, 80px);
+  }
+  .title-house {
+    grid-row: 2;
+    align-self: center;
+    height: auto;
+    width: min(100%, 66vh * 800 / 810);
+  }
+  .title-actions {
+    grid-row: 3;
+    justify-self: center;
   }
 }
 
