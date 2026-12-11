@@ -889,12 +889,14 @@ export class Game {
     this.notice(result.message);
   }
 
-  outdoorRest(index: number): boolean {
+  outdoorSeat(index = this.aimCell()): boolean {
     if (this.tool !== 'hand' || this.modal || this.indoors || this.outdoorMode) return false;
     const item = outdoorAt(this.state.ground, index);
-    if (!item || outdoorSpec(item.id)?.use !== 'seat') return false;
-    const spot = cellCenter(index);
-    if (this.distanceTo(spot) > REACH) return false;
+    return !!item && outdoorSpec(item.id)?.use === 'seat' && this.distanceTo(cellCenter(index)) <= REACH;
+  }
+
+  outdoorRest(index: number): boolean {
+    if (!this.outdoorSeat(index)) return false;
     this.route = [];
     this.target = null;
     this.restAt = this.t;

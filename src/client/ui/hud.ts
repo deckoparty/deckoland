@@ -1386,12 +1386,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const label =
       game.tool === 'rod'
         ? hook
-        : mailbox !== null
-          ? mailLabel
-          : (land?.label ??
-            (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
-              ? ACTION_LABELS[near ?? '']
-              : ''));
+        : game.outdoorSeat()
+          ? '잠깐 쉬기'
+          : mailbox !== null
+            ? mailLabel
+            : (land?.label ??
+              (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
+                ? ACTION_LABELS[near ?? '']
+                : ''));
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
