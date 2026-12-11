@@ -35,3 +35,13 @@ test('stamp rewrites just the root Cargo version and lock entry and rejects a mi
   expect(stampCargo(stamped.cargo, stamped.lock, target, pkg.version)).toEqual({ cargo, lock });
   expect(() => stampCargo(stamped.cargo, lock, pkg.version, target)).toThrow('disagree');
 });
+
+test('stamping handles the Windows CRLF checkout without rewriting line endings', async () => {
+  const cargo = (await Bun.file('src-tauri/Cargo.toml').text()).replaceAll(/\r?\n/g, '\r\n');
+  const lock = (await Bun.file('src-tauri/Cargo.lock').text()).replaceAll(/\r?\n/g, '\r\n');
+  const { version } = await Bun.file('package.json').json();
+  const stamped = stampCargo(cargo, lock, version, '99.0.1');
+  expect(stamped.cargo).toContain('version = "99.0.1"\r\n');
+  expect(stamped.lock).toContain('name = "deckoland"\r\nversion = "99.0.1"');
+  expect(stampCargo(stamped.cargo, stamped.lock, '99.0.1', version)).toEqual({ cargo, lock });
+});

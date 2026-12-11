@@ -42,8 +42,8 @@ export function planDesktopVersion(source: string, tags: readonly string[], rele
 }
 
 export function stampCargo(cargo: string, lock: string, source: string, version: string) {
-  const pkg = /^(\[package\]\n(?:(?!\[).+\n)*?version = ")([^"]+)(")/m;
-  const locked = /^(\[\[package\]\]\nname = "deckoland"\nversion = ")([^"]+)(")/m;
+  const pkg = /^(\[package\]\r?\n(?:(?!\[)[^\r\n]+\r?\n)*?version = ")([^"]+)(")/m;
+  const locked = /^(\[\[package\]\]\r?\nname = "deckoland"\r?\nversion = ")([^"]+)(")/m;
   if (cargo.match(pkg)?.[2] !== source || lock.match(locked)?.[2] !== source)
     throw new Error('Cannot stamp: source and Cargo metadata disagree.');
   return {
