@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod roaming;
+#[cfg(any(target_os = "macos", windows))]
+mod updates;
 #[cfg(target_os = "windows")]
 mod windows_walk;
 
@@ -147,6 +149,8 @@ fn main() {
             roaming::install(app.handle().clone());
             #[cfg(target_os = "windows")]
             windows_walk::install(app.handle())?;
+            #[cfg(any(target_os = "macos", windows))]
+            updates::start(app)?;
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -165,7 +169,11 @@ fn main() {
         if let tauri::RunEvent::Exit = event {
             windows_walk::stop(app, false);
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "macos", windows))]
+        if let tauri::RunEvent::Exit = event {
+            updates::on_exit(app);
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         let _ = (app, event);
     });
 }

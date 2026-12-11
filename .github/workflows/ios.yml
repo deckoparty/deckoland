@@ -40,6 +40,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test tests/unit/mobile.test.ts
+      - run: bun scripts/release-version.ts
       - run: bun run build:ios
       - name: Build unsigned iPhone simulator app
         run: |
@@ -78,6 +79,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: bun install --frozen-lockfile
+      - run: bun scripts/release-version.ts
       - run: bun run build:ios
       - name: Sign and upload to TestFlight
         env:

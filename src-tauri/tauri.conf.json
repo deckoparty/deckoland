@@ -16,6 +16,13 @@
       "capabilities": ["windows-walk-main", "windows-walk-overlay"]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "quiet" }
+    }
+  },
   "bundle": {
     "active": true,
     "category": "Game",
