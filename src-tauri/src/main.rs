@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod roaming;
+#[cfg(target_os = "windows")]
+mod windows_walk;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
@@ -36,10 +38,14 @@ fn game_window(app: &AppHandle) -> tauri::Result<()> {
         let _ = window.unminimize();
         return window.set_focus();
     }
+    #[cfg(target_os = "windows")]
+    let (width, height, min_width, min_height) = (492.0, 680.0, 370.0, 520.0);
+    #[cfg(not(target_os = "windows"))]
+    let (width, height, min_width, min_height) = (1280.0, 800.0, 700.0, 480.0);
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("덱코랜드")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(700.0, 480.0)
+        .inner_size(width, height)
+        .min_inner_size(min_width, min_height)
         .center()
         .on_navigation(|url| {
             if url.as_str() == ONLINE {
@@ -77,7 +83,17 @@ fn pet_window(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "windows")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        windows_walk::start_walk,
+        windows_walk::get_walk_info,
+        windows_walk::get_walk_scan,
+        windows_walk::set_walk_hit,
+        windows_walk::go_home,
+        windows_walk::open_item,
+    ]);
+    let app = builder
         .menu(|app| {
             let menu = SubmenuBuilder::new(app, "덱코랜드")
                 .text("open-game", "혼자 마을")
@@ -114,13 +130,23 @@ fn main() {
             _ => {}
         })
         .on_window_event(|window, event| {
+            #[cfg(target_os = "windows")]
+            if window.label() == "walk"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                windows_walk::stop(window.app_handle(), true);
+            }
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                #[cfg(target_os = "windows")]
+                windows_walk::stop(window.app_handle(), false);
                 roaming::command(window.app_handle(), roaming::Command::Stop);
             }
         })
         .setup(|app| {
             game_window(app.handle())?;
             roaming::install(app.handle().clone());
+            #[cfg(target_os = "windows")]
+            windows_walk::install(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -134,6 +160,10 @@ fn main() {
         } = event
         {
             let _ = game_window(app);
+        }
+        #[cfg(target_os = "windows")]
+        if let tauri::RunEvent::Exit = event {
+            windows_walk::stop(app, false);
         }
         #[cfg(not(target_os = "macos"))]
         let _ = (app, event);

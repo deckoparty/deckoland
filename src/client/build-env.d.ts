@@ -29,6 +29,8 @@ interface DeckoTestSnapshot {
   roof: string;
   decor: string;
   weather: string;
+  season: string;
+  snowPrints: number;
   time: string;
   lowMotion: boolean;
   messages: unknown[];

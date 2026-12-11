@@ -1,0 +1,14 @@
+{
+  "identifier": "windows-walk-overlay",
+  "description": "Allow only the Windows desktop walk overlay to read the active walk, return home and request an approved scanned app",
+  "platforms": ["windows"],
+  "local": true,
+  "windows": ["walk"],
+  "permissions": [
+    "allow-get-walk-info",
+    "allow-get-walk-scan",
+    "allow-set-walk-hit",
+    "allow-go-home",
+    "allow-open-item"
+  ]
+}

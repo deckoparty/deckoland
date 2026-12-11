@@ -13,6 +13,14 @@ export const A_TERRAIN_INK = {
   foam: '#e4eee0',
 } as const;
 
+export const WINTER_TERRAIN_INK = {
+  grass: '#e5eeeb',
+  grassEdge: '#d2e2dc',
+  sand: '#d6cfb8',
+  wetSand: '#bcb8a7',
+  water: '#82aeb6',
+} as const;
+
 type Surface = 'grass' | 'sand' | 'water';
 
 const periodic = (value: number, period: number) => ((value % period) + period) % period;
@@ -44,8 +52,35 @@ const pigments = {
   water: { color: [126, 183, 185], strength: [0.64, 0.83, 0.92], grid: [3, 4], seed: 867 },
 } as const;
 
-function paintField(g: CanvasRenderingContext2D, kind: Surface, width: number, height: number): void {
-  const { color, strength, grid, seed } = pigments[kind];
+const winterPigments = {
+  grass: { color: [229, 238, 235], strength: [0.93, 0.72, 0.58], grid: [4, 4], seed: 61 },
+  sand: { color: [214, 207, 184], strength: [0.74, 0.79, 0.86], grid: [4, 4], seed: 463 },
+  water: { color: [130, 174, 182], strength: [0.57, 0.8, 0.94], grid: [3, 4], seed: 867 },
+} as const;
+
+function snow(g: CanvasRenderingContext2D, width: number, height: number, scale: number): void {
+  scatter(Math.max(8, Math.round((width * height) / 7200)), width, height, 487, (x, y, amount) => {
+    const s = (0.54 + amount * 0.75) * Math.min(1.35, scale);
+    wrapped(x, y, 20 * s, width, height, (px, py) => {
+      // Shallow soft wind-carved drifts in matte paper snow, not repeated white dots.
+      g.save();
+      g.translate(px, py);
+      g.rotate(-0.19 + amount * 0.23);
+      const ridge = g.createRadialGradient(0, 1, 0, 0, 0, 17 * s);
+      ridge.addColorStop(0, amount > 0.48 ? '#f8fbf48c' : '#879ea33b');
+      ridge.addColorStop(1, '#edf5f000');
+      g.scale(1, 0.28 + amount * 0.23);
+      g.fillStyle = ridge;
+      g.beginPath();
+      g.ellipse(0, 0, 17 * s, 17 * s, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+  });
+}
+
+function paintField(g: CanvasRenderingContext2D, kind: Surface, width: number, height: number, winter: boolean): void {
+  const { color, strength, grid, seed } = (winter ? winterPigments : pigments)[kind];
   const field = g.createImageData(width, height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -173,15 +208,21 @@ function water(g: CanvasRenderingContext2D, width: number, height: number, scale
 }
 
 /** Paint a standalone repeating area into its own texture canvas. */
-export function paintASurface(g: CanvasRenderingContext2D, kind: Surface, width: number, height: number): void {
+export function paintASurface(
+  g: CanvasRenderingContext2D,
+  kind: Surface,
+  width: number,
+  height: number,
+  winter = false,
+): void {
   width = Math.floor(width);
   height = Math.floor(height);
   if (width < 1 || height < 1) return;
-  paintField(g, kind, width, height);
+  paintField(g, kind, width, height, winter);
   g.save();
   g.resetTransform();
   const scale = Math.min(width, height) / 192;
-  if (kind === 'grass') turf(g, width, height, scale);
+  if (kind === 'grass') (winter ? snow : turf)(g, width, height, scale);
   else if (kind === 'sand') sand(g, width, height, scale);
   else water(g, width, height, scale);
   g.restore();
