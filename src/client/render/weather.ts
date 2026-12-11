@@ -15,6 +15,8 @@ export interface Sky {
   time: TimeOfDay;
 }
 
+/** How much of the camera's travel each of the three particle layers follows (far to near). */
+const DEPTH = [0.55, 0.8, 1] as const;
 const wrap = (n: number, m: number) => ((n % m) + m) % m;
 const lerp = (a: number, b: number, n: number) => a + (b - a) * n;
 
@@ -81,7 +83,13 @@ export class Atmosphere {
   /** Accepts either epoch milliseconds (deterministic tests) or a game-loop timestamp. */
   tick(
     nowMs = Date.now(),
-    options: { time?: TimeSetting; weather?: WeatherSetting; reducedMotion?: boolean } = {},
+    options: {
+      time?: TimeSetting;
+      weather?: WeatherSetting;
+      reducedMotion?: boolean;
+      /** Camera position in screen pixels, so rain and snow stay in the world instead of riding the camera. */
+      scroll?: { x: number; y: number };
+    } = {},
   ): Sky {
     const givenEpoch = Number.isFinite(nowMs) && nowMs > 1e11;
     const wall = givenEpoch ? nowMs : Date.now();
@@ -106,8 +114,10 @@ export class Atmosphere {
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.sky(time, weather);
     const t = reduced ? 0 : wrap(frame / 1000, 10007);
-    if (weather === 'rain') this.rain(t, reduced);
-    if (weather === 'snow') this.snow(t, reduced);
+    const sx = reduced ? 0 : (options.scroll?.x ?? 0);
+    const sy = reduced ? 0 : (options.scroll?.y ?? 0);
+    if (weather === 'rain') this.rain(t, reduced, sx, sy);
+    if (weather === 'snow') this.snow(t, reduced, sx, sy);
     return { weather, time };
   }
 
@@ -161,7 +171,8 @@ export class Atmosphere {
     if (weather === 'snow') this.wash('rgba(214,234,246,.19)');
   }
 
-  private rain(t: number, reduced: boolean): void {
+  // Nearer layers slide further as the camera walks, which gives rain and snow real depth.
+  private rain(t: number, reduced: boolean, sx: number, sy: number): void {
     const ctx = this.ctx!;
     const { w, h } = this;
     // Three grouped depths reduce context changes while retaining a sense of space.
@@ -172,8 +183,8 @@ export class Atmosphere {
         if (reduced && i % 4) continue;
         const p = this.motes[i]!;
         const l = lerp(6, 18, p.s);
-        const x = wrap(p.x * (w + 36) - t * (38 + 25 * p.v), w + 36) - 18;
-        const y = wrap(p.y * (h + 36) + t * (198 + 260 * p.v), h + 36) - 18;
+        const x = wrap(p.x * (w + 36) - t * (38 + 25 * p.v) - sx * DEPTH[layer]!, w + 36) - 18;
+        const y = wrap(p.y * (h + 36) + t * (198 + 260 * p.v) - sy * DEPTH[layer]!, h + 36) - 18;
         ctx.moveTo(x, y);
         ctx.lineTo(x - l * 0.28, y + l);
       }
@@ -183,7 +194,7 @@ export class Atmosphere {
     }
   }
 
-  private snow(t: number, reduced: boolean): void {
+  private snow(t: number, reduced: boolean, sx: number, sy: number): void {
     const ctx = this.ctx!;
     const { w, h } = this;
     for (let layer = 0; layer < 3; layer++) {
@@ -192,8 +203,10 @@ export class Atmosphere {
         if (reduced && i % 4) continue;
         const p = this.motes[i]!;
         const r = lerp(0.85, 2.5, p.s);
-        const x = wrap(p.x * (w + 24) + Math.sin(p.o * 18 + t * 0.8) * 15 + t * (5 + 11 * p.v), w + 24) - 12;
-        const y = wrap(p.y * (h + 24) + t * (17 + 34 * p.v), h + 24) - 12;
+        const x =
+          wrap(p.x * (w + 24) + Math.sin(p.o * 18 + t * 0.8) * 15 + t * (5 + 11 * p.v) - sx * DEPTH[layer]!, w + 24) -
+          12;
+        const y = wrap(p.y * (h + 24) + t * (17 + 34 * p.v) - sy * DEPTH[layer]!, h + 24) - 12;
         ctx.moveTo(x + r, y);
         ctx.arc(x, y, r, 0, Math.PI * 2);
       }

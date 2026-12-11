@@ -284,14 +284,127 @@ button {
   list-style: none;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .forecast-days li {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 62px 44px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 22px;
+  background: #fffdf3;
+  border: 3px solid var(--paper-2);
+  box-shadow: 0 3px 0 var(--line);
+  color: var(--ink);
+}
+.forecast-days li strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.fc-when {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 5px 0 4px;
+  border-radius: 16px;
   background: var(--paper-2);
+  line-height: 1.1;
+}
+.fc-when b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.fc-when small {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.forecast-days li.sat .fc-when b {
+  color: #3c7fb5;
+}
+.forecast-days li.sun .fc-when b {
+  color: #d1623f;
+}
+.forecast-days .fc-icon {
+  grid-row: auto;
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+  border: 3px solid #fffdf6;
+  box-shadow: 0 2px 0 #00000014;
+}
+.forecast-days li.today {
+  background: #e7f5da;
+  border-color: var(--leaf);
+  box-shadow: 0 3px 0 #9fcf9a;
+}
+.forecast-days li.today .fc-when {
+  background: var(--leaf);
+  color: #fff;
+}
+.forecast-days li.today .fc-when b,
+.forecast-days li.today .fc-when small {
+  color: #fff;
+}
+.forecast-days li.today::after {
+  content: "🍃";
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  font-size: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .forecast-days .fc-icon[data-wx="clear"] {
+    animation: fc-bob 2.6s ease-in-out infinite;
+  }
+  .forecast-days .fc-icon[data-wx="rain"],
+  .forecast-days .fc-icon[data-wx="snow"] {
+    animation: fc-sway 3.2s ease-in-out infinite;
+  }
+}
+@keyframes fc-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes fc-sway {
+  50% {
+    transform: rotate(6deg);
+  }
+}
+/* A villager's speech bubble instead of a plain caption. */
+[data-panel="forecast"] > h2 {
+  display: inline-block;
+  margin-block: 0 12px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: var(--leaf);
+  color: #fff;
+  border: var(--rim);
+  box-shadow: 0 3px 0 #2a8a63;
+  font-size: 18px;
+}
+#forecastNote {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--paper-2);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+#forecastNote::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  bottom: -8px;
+  border: 8px solid transparent;
+  border-top-color: var(--paper-2);
+  border-bottom: 0;
 }
 .world-readout b {
   font-size: 16px;

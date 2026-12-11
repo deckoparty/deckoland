@@ -688,6 +688,7 @@ export class VillageScene extends Phaser.Scene {
       time: game.state.time,
       weather: game.state.weather,
       reducedMotion: quiet,
+      scroll: { x: this.cam.x * this.zoom, y: this.cam.y * this.zoom },
     });
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;

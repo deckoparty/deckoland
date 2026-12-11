@@ -670,14 +670,25 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           : '설정에서 고른 날씨가 계속 적용돼요.';
       const list = el('forecastDays');
       list.replaceChildren();
-      const format = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' });
+      const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short' });
       for (const [i, day] of forecast(Date.now(), game.state.weather).entries()) {
         const item = document.createElement('li');
-        const date = document.createElement('span');
+        const dow = day.date.getDay();
+        item.className = [i === 0 ? 'today' : '', dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''].filter(Boolean).join(' ');
+        const when = document.createElement('span');
+        when.className = 'fc-when';
+        const name = document.createElement('b');
+        name.textContent = i === 0 ? '오늘' : weekday.format(day.date);
+        const date = document.createElement('small');
+        date.textContent = `${day.date.getMonth() + 1}/${day.date.getDate()}`;
+        when.append(name, date);
+        const icon = document.createElement('span');
+        icon.className = 'wx fc-icon';
+        icon.dataset.wx = day.weather;
+        icon.setAttribute('aria-hidden', 'true');
         const weather = document.createElement('strong');
-        date.textContent = `${i === 0 ? '오늘 · ' : ''}${format.format(day.date)}`;
         weather.textContent = WEATHER_LABEL[day.weather]!;
-        item.append(date, weather);
+        item.append(when, icon, weather);
         list.append(item);
       }
     }
