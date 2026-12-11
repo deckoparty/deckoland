@@ -22,6 +22,7 @@ import { type Layout, loadLayout } from '../shared/layout';
 import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
+import { gatherKind } from '../shared/resources';
 import { buyItem, withObject } from '../shared/shop';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
 import { legacyWalkable, type Walkable } from '../shared/walkable';
@@ -358,12 +359,19 @@ export function applyAction(
         mark('');
         break;
       case 'tend': {
-        if (
-          typeof m.op !== 'string' ||
-          !canSpend(profile.pocket, m.op) ||
-          (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, m.op))
-        ) {
-          message = '가방에 필요한 물건이 없어요.';
+        if (typeof m.op !== 'string') break;
+        const resource = gatherKind(m.op);
+        if (!canSpend(profile.pocket, m.op)) {
+          message = resource ? '가방이 꽉 찼어요.' : '가방에 필요한 물건이 없어요.';
+          break;
+        }
+        if ((resource || hasIslandFinish(space.map)) && !ownsToolForAction(profile.pocket, m.op)) {
+          message =
+            resource === 'stone'
+              ? '곡괭이가 필요해요.'
+              : resource === 'wood'
+                ? '도끼가 필요해요.'
+                : '가방에 필요한 물건이 없어요.';
           break;
         }
         if (needsPlacementSpace(m.op) && typeof m.index === 'number') {
@@ -376,7 +384,12 @@ export function applyAction(
         const { x, y } = user.player;
         const text = x == null || y == null ? null : garden.tendGround(space.ground, { x, y }, m.op, m.index, now);
         if (!text) {
-          message = '그 자리는 가꿀 수 없거나, 이미 달라졌어요.';
+          message =
+            resource && typeof m.index === 'number' && garden.resourceReadyAt(space.ground, m.index, resource) > now
+              ? resource === 'stone'
+                ? '잠시 뒤에 이 바위에서 다시 캘 수 있어요.'
+                : '목재가 다시 자라기까지 조금 기다려요.'
+              : '그 자리는 가꿀 수 없거나, 이미 달라졌어요.';
           break;
         }
         settlePocket(profile.pocket, m.op);

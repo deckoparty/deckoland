@@ -850,3 +850,44 @@ test.skipIf(!!supplied)(
     expect(sameResident.self.coins).toBe(old.self.coins);
   },
 );
+
+test('gathering tools and stone stock remain private and persist with the shared rock cooldown', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const a = connect(room, '목수', null, undefined, true);
+  const initial = await a.get<Welcome>('welcome');
+  const b = connect(room, '돌 줍는 덱코', null);
+  const guest = await b.get<Welcome>('welcome');
+  const { garden } = loadLayout(initial.map);
+  const index = [...garden.rockCells][0]!;
+  const rock = cellCenter(index);
+  a.move(rock.x, rock.y);
+  expect((await a.action('no-pickaxe', 'tend', { op: 'chip-rock', index })).ok).toBe(false);
+  const shop = villageMap.places.shop!;
+  for (const user of [a, b]) {
+    user.move(shop.x, shop.y);
+    expect((await user.action('buy-pickaxe', 'buy', { op: 'pickaxe' })).ok).toBe(true);
+    user.move(rock.x, rock.y);
+  }
+  expect((await a.action('mine-first', 'tend', { op: 'chip-rock', index })).self.pocket.stone).toBe(2);
+  const duplicate = await a.action('mine-first', 'tend', { op: 'chip-rock', index });
+  expect(duplicate.self.pocket.stone).toBe(2);
+  expect((await b.action('same-rock', 'tend', { op: 'chip-rock', index })).self.pocket.stone).toBe(0);
+  const aClose = closed(a.ws);
+  a.ws.close();
+  await aClose;
+  const bClose = closed(b.ws);
+  b.ws.close();
+  await bClose;
+  if (!supplied) {
+    await stop();
+    await start(false);
+  }
+  const aAgain = await connect(room, '목수', initial.token).get<Welcome>('welcome');
+  const bAgain = await connect(room, '돌 줍는 덱코', guest.token).get<Welcome>('welcome');
+  expect(aAgain.self.pocket).toMatchObject({ pickaxes: 1, stone: 2 });
+  expect(bAgain.self.pocket).toMatchObject({ pickaxes: 1, stone: 0 });
+  expect(aAgain.world.ground.gathered?.[index]).toBeGreaterThan(0);
+  expect(aAgain.world.ground.gathered).toEqual(bAgain.world.ground.gathered!);
+  expect(aAgain.world.ground.cells[index]).toBeUndefined();
+}, 20_000);

@@ -33,8 +33,23 @@ const PATH = `<g stroke="#6b513b" stroke-width="1.85" stroke-linecap="round" str
   <path fill="none" stroke="#755438" stroke-width="1" d="m22.1 32.5 1.3-.3m2.8-1.1.9.2"/>
 </g>`;
 
+const AXE = `<g stroke-linejoin="round" stroke="#5c4d3a" stroke-width="1.7">
+  <path d="M8 40c-2 0-3-2-2-4l22-25 4 4-21 25z" fill="#b78052"/>
+  <path d="M8 36 29 13" stroke="#dfb47f" stroke-width="1.2"/>
+  <path d="m24 13 10-8c5 0 9 4 11 8l-8 11c-5-1-9-5-10-9z" fill="#82968d"/>
+  <path d="M35 7c4 0 6 3 8 6l-7 9-4-3z" fill="#bec5af" stroke="none"/>
+  <path d="m24 13 3 3-3 3-3-2z" fill="#6c7e72"/>
+</g>`;
+const PICKAXE = `<g stroke-linejoin="round" stroke="#5c4d3a" stroke-width="1.7">
+  <path d="M10 41c-2 1-4-1-3-3l20-26 5 3-19 25z" fill="#b78052"/>
+  <path d="m11 37 18-23" stroke="#dfb47f" stroke-width="1.2"/>
+  <path d="M14 8C25 3 40 12 44 27c-5-5-8-8-13-11-5-2-10-6-17-8z" fill="#85948b"/>
+  <path d="M18 8c10-1 20 6 24 15-8-9-15-13-24-15z" fill="#c3cbb3" stroke="none"/>
+  <path d="m26 11 6 3-3 4-5-3z" fill="#6c7e72"/>
+</g>`;
+const DRAWINGS = { hoe: HOE, rod: ROD, path: PATH, axe: AXE, pickaxe: PICKAXE };
 /** Art for the toolbar and store. Name the parent button, not the decoration. */
-export function toolArt(kind: 'hoe' | 'rod' | 'path'): string {
-  const drawing = kind === 'hoe' ? HOE : kind === 'rod' ? ROD : PATH;
+export function toolArt(kind: keyof typeof DRAWINGS): string {
+  const drawing = DRAWINGS[kind];
   return `<svg viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${drawing}</svg>`;
 }

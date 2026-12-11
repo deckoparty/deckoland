@@ -4,6 +4,7 @@ import type { Game } from '../app';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
 import { paintFishing } from './fishing-art';
+import { paintGatherTool } from './resource-art';
 
 export interface View {
   vw: number;
@@ -233,6 +234,18 @@ export class PropsPainter {
     if (!game.arriving && !game.indoors && game.idle !== 'sleeping' && game.tool === 'rod')
       paintFishing(c, game.p, game.heading, game.state.fishing, game.fishingReel, game.worldNow(), game.t, view.quiet);
 
+    if (
+      !game.arriving &&
+      !game.indoors &&
+      game.idle !== 'sleeping' &&
+      (game.tool === 'axe' || game.tool === 'pickaxe')
+    ) {
+      const action = game.resourceSwing;
+      const age = action ? game.t - action.at : 1;
+      const dir = Math.sign(action && age < 0.45 ? action.point.x - game.p.x : game.heading.x) || 1;
+      paintGatherTool(c, game.p, dir, game.tool === 'axe', age, view.quiet);
+    }
+
     if (game.target && game.idle !== 'going-home') {
       const g = game.route.at(-1) ?? game.target.goal;
       const zz = 0.77 + 0.23 * Math.sin(game.t * 7) ** 2;
@@ -252,7 +265,7 @@ export class PropsPainter {
           f.y + f.dy * q - 17 * Math.sin(Math.PI * q),
           f.kind === 'water' ? 2.3 : 3.4,
           3.4,
-          f.kind === 'water' ? '#aaf4ee' : '#fff1a6',
+          f.kind === 'water' ? '#aaf4ee' : f.kind === 'stone' ? '#c0c4b4' : f.kind === 'wood' ? '#dabb88' : '#fff1a6',
         );
         c.globalAlpha = 1;
       }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Furniture, lifting, placing } from './furniture';
+import { gatherKind, RESOURCE_GAIN } from './resources';
 
 const count = z.number().int().min(0).max(99);
 
@@ -15,6 +16,10 @@ export const pocketSchema = z.object({
   hoes: count.default(0),
   rods: count.default(0),
   pathKits: count.default(0),
+  axes: count.default(0),
+  pickaxes: count.default(0),
+  stone: count.default(0),
+  wood: count.default(0),
 });
 export type Pocket = z.infer<typeof pocketSchema>;
 export function starterPocket(purchaseOnly = false): Pocket {
@@ -58,12 +63,16 @@ function itemCost(op: string): keyof Pocket | undefined {
 }
 
 export function canSpend(pocket: Pocket, op: string): boolean {
+  const resource = gatherKind(op);
+  if (resource) return pocket[resource] + RESOURCE_GAIN[resource] <= 99;
   const key = itemCost(op);
   return !key || pocket[key] > 0;
 }
 
 /** Apply to the actor only, and only after the cell edit has actually succeeded. */
 export function settlePocket(pocket: Pocket, op: string): void {
+  const resource = gatherKind(op);
+  if (resource) pocket[resource] += RESOURCE_GAIN[resource];
   const spend = itemCost(op);
   const item = lifting(op);
   const gain = op === 'reap' ? 'seeds' : op === 'pull-tree' ? 'saplings' : item && ITEM_KEY[item];

@@ -104,6 +104,8 @@ const TOOL_LABEL: Record<Tool, string> = {
   bench: '벤치',
   mat: '돗자리',
   rod: '낚싯대',
+  axe: '도끼',
+  pickaxe: '곡괭이',
   flowers: '화단',
   fence: '나무 울타리',
   lantern: '정원등',
@@ -294,7 +296,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     art.dataset.item = item ?? 'empty';
     if (!item) return;
     if (isGear(item)) art.innerHTML = toolArt(item);
-    else if (item === 'harvest' || item === 'fruit' || item === 'fish') art.innerHTML = resourceArt(item);
+    else if (item === 'harvest' || item === 'fruit' || item === 'fish' || item === 'stone' || item === 'wood')
+      art.innerHTML = resourceArt(item);
     else {
       const canvas = document.createElement('canvas');
       canvas.width = 128;
@@ -375,6 +378,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     for (const button of toolButtons) {
       const canvas = button.querySelector('canvas');
       if (canvas && button.dataset.tool) painter.itemPreview(canvas, button.dataset.tool);
+      if (button.dataset.tool === 'axe' || button.dataset.tool === 'pickaxe') {
+        const art = button.querySelector<HTMLElement>('.resource-tool-art');
+        if (art && !art.hasChildNodes()) art.innerHTML = toolArt(button.dataset.tool);
+      }
     }
   }
 
@@ -388,6 +395,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   let catchSignature = '';
   function drawBag(): void {
     const { pocket, harvest, fruit, fish } = game.state;
+    el('bagStone').parentElement!.hidden = pocket.stone === 0;
+    el('bagWood').parentElement!.hidden = pocket.wood === 0;
+    for (const tool of ['axe', 'pickaxe'] as const) {
+      const button = document.querySelector<HTMLButtonElement>(`.bag-legacy [data-tool="${tool}"]`);
+      if (button) button.hidden = !game.canEquip(tool);
+    }
     for (const [id, count] of Object.entries({
       bagSaplings: pocket.saplings,
       bagBenches: pocket.benches,
@@ -400,6 +413,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       bagCrops: harvest,
       bagFruit: fruit,
       bagFish: fish,
+      bagWood: pocket.wood,
+      bagStone: pocket.stone,
     })) {
       const value = el(id);
       if (value.textContent !== String(count)) value.textContent = String(count);

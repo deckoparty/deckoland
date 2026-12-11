@@ -41,8 +41,29 @@ const GEAR_ITEMS: readonly ShopItem[] = [
   },
 ];
 
+const RESOURCE_TOOLS: readonly ShopItem[] = [
+  {
+    id: 'axe',
+    tool: 'axe',
+    name: '도끼',
+    price: 4,
+    qty: 1,
+    pocket: 'axes',
+    note: '다 자란 나무에서 목재를 얻어요. 나무는 남아요.',
+  },
+  {
+    id: 'pickaxe',
+    tool: 'pickaxe',
+    name: '곡괭이',
+    price: 4,
+    qty: 1,
+    pocket: 'pickaxes',
+    note: '풀밭의 바위에서 돌을 캐요.',
+  },
+];
+
 export function shopItems(gearMode: boolean): readonly ShopItem[] {
-  return gearMode ? [...GEAR_ITEMS, ...SHOP_ITEMS] : SHOP_ITEMS;
+  return gearMode ? [...GEAR_ITEMS, ...SHOP_ITEMS, ...RESOURCE_TOOLS] : [...SHOP_ITEMS, ...RESOURCE_TOOLS];
 }
 
 export const POCKET_MAX = 99;

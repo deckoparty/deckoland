@@ -98,6 +98,10 @@ test('coastal furniture can be placed, saved, and lifted, keeping old pocket cou
     hoes: 0,
     rods: 0,
     pathKits: 0,
+    axes: 0,
+    pickaxes: 0,
+    stone: 0,
+    wood: 0,
   });
   const coast = { x: -1584, y: 918 };
   const cell = cellAt(coast);

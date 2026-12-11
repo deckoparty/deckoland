@@ -1945,3 +1945,15 @@ input[type="checkbox"] {
   background: var(--selection-leaf);
   box-shadow: inset 0 -2px var(--selection-lift);
 }
+
+.bag-items .resource-tool-art {
+  display: block;
+  width: 54px;
+  height: 44px;
+  padding: 1px 4px;
+}
+
+.bag-items .resource-tool-art svg {
+  width: 100%;
+  height: 100%;
+}

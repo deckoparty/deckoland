@@ -1,4 +1,5 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
+import { gatherKind, type Resource } from '../shared/resources';
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
@@ -140,7 +141,7 @@ export interface Fx {
   dy: number;
   life: number;
   duration: number;
-  kind: 'water' | 'bloom';
+  kind: 'water' | 'bloom' | Resource;
 }
 
 export interface Place extends Point {
@@ -286,6 +287,7 @@ export class Game {
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
+    this.resourceSwing = undefined;
   }
 
   openSolo(id: string, title: string, identity?: Identity): boolean {
@@ -643,7 +645,7 @@ export class Game {
   }
 
   canEquip(tool: Tool): boolean {
-    return !this.gearMode || ownsTool(this.state.pocket, tool);
+    return (!this.gearMode && tool !== 'axe' && tool !== 'pickaxe') || ownsTool(this.state.pocket, tool);
   }
 
   equip(tool: Tool): void {
@@ -663,7 +665,23 @@ export class Game {
     const now = this.worldNow();
     const ground = this.state.ground;
     if (this.tool === 'rod') return null;
-    const { gridObjects, landAction } = this.layout.garden;
+    const { gridObjects, landAction, rockCells } = this.layout.garden;
+    if (this.tool === 'axe' || this.tool === 'pickaxe') {
+      const aimed = landAction(ground, this.tool, this.aimCell(), now);
+      if (aimed && this.distanceTo(cellCenter(aimed.index)) <= REACH) return aimed;
+      let best: LandAction | null = null;
+      let nearest = 51;
+      const sites = this.tool === 'axe' ? [...gridObjects(ground)].map(([i]) => i) : rockCells;
+      for (const index of sites) {
+        const d = this.distanceTo(cellCenter(index));
+        const action = d < nearest && landAction(ground, this.tool, index, now);
+        if (action) {
+          best = action;
+          nearest = d;
+        }
+      }
+      return best;
+    }
     if (this.tool !== 'hand') return landAction(ground, this.tool, this.aimCell(), now);
     if (this.gearMode && this.near() === 'pot' && this.distanceTo(this.places.pot!) < 26) return null;
     const ahead = this.aimCell();
@@ -706,7 +724,7 @@ export class Game {
         this.notice('열매가 자라고 있어요.');
         return true;
       }
-      if (this.tool === 'hand') return false;
+      if (this.tool === 'hand' || this.tool === 'axe' || this.tool === 'pickaxe') return false;
       this.notice(
         groundKind(ground, index, now) === 'seed' ? '새싹이 자라고 있어요.' : '이 자리는 이 도구로 가꿀 수 없어요.',
       );
@@ -749,11 +767,29 @@ export class Game {
       this.notice('여기서 잠깐 쉬어 가요.');
       return;
     }
-    if (!canSpend(this.state.pocket, op) || (this.gearMode && !ownsToolForAction(this.state.pocket, op)))
-      return void this.notice('가방에 필요한 물건이 없어요.');
+    const resource = gatherKind(op);
+    if (!canSpend(this.state.pocket, op))
+      return void this.notice(resource ? '가방이 꽉 찼어요.' : '가방에 필요한 물건이 없어요.');
+    if ((this.gearMode || resource) && !ownsToolForAction(this.state.pocket, op))
+      return void this.notice(
+        resource === 'stone'
+          ? '곡괭이가 필요해요.'
+          : resource === 'wood'
+            ? '도끼가 필요해요.'
+            : '가방에 필요한 물건이 없어요.',
+      );
     if (this.netStatus !== 'solo') return void this.locationAction('tend', { op, index });
     const text = tendGround(this.state.ground, this.p, op, index, this.worldNow());
-    if (!text) return void this.notice(op === 'fruit' ? '과일이 다시 자라고 있어요.' : '이 자리는 이미 달라졌어요.');
+    if (!text)
+      return void this.notice(
+        resource && this.layout.garden.resourceReadyAt(this.state.ground, index, resource) > this.worldNow()
+          ? resource === 'stone'
+            ? '잠시 뒤에 이 바위에서 다시 캘 수 있어요.'
+            : '목재가 다시 자라기까지 조금 기다려요.'
+          : op === 'fruit'
+            ? '과일이 다시 자라고 있어요.'
+            : '이 자리는 이미 달라졌어요.',
+      );
     this.state.ground = { ...this.state.ground };
     settlePocket(this.state.pocket, op);
     if (op === 'fruit') this.state.fruit++;
@@ -763,8 +799,17 @@ export class Game {
     this.save();
   }
 
+  resourceSwing?: { at: number; point: Point };
+
   tended(op: string, index: number): void {
     const p = cellCenter(index);
+    const resource = gatherKind(op);
+    if (resource) {
+      this.resourceSwing = { at: this.t, point: p };
+      this.burst(p.x, p.y - (resource === 'stone' ? 9 : 19), resource);
+      this.sound.beep(resource === 'stone' ? 278 : 182, 0.075);
+      return;
+    }
     if (p && (op === 'fruit' || op === 'reap')) this.burst(p.x, p.y - (op === 'fruit' ? 32 : 4), 'bloom');
     this.restAt = this.t;
     this.sound.beep(op === 'reap' || op === 'fruit' ? 570 : 330, 0.06);

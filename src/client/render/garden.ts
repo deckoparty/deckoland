@@ -17,6 +17,7 @@ import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
 import { paintAWeed } from './a-surfaces';
+import { paintBoulder } from './resource-art';
 import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 
 /** The paths and beds are ground; foliage itself is sorted along the same foot-Y axis as Decko. */
@@ -55,6 +56,7 @@ export class GardenPainter {
       if (!editableCell(index) && !objectAt(ground, index)) return;
       const { x, y } = cellCenter(index);
       const valid = landAction(ground, game.tool, index, now) != null;
+      if (!valid && (game.tool === 'axe' || game.tool === 'pickaxe')) return;
       this.cursor.lineStyle(1, 0xfff5d6, 0.23);
       for (const a of [-1, 0, 1])
         for (const b of [-1, 0, 1]) {
@@ -69,7 +71,8 @@ export class GardenPainter {
   }
 
   private refreshGround(garden: Garden, state: GroundState, now: number, newTiles: boolean): void {
-    const { editableCell, fruitReady, gridObjects, groundKind, objectAt, WEEDS } = garden;
+    const { editableCell, fruitReady, gridObjects, groundKind, objectAt, rockAt, rockCells, resourceReadyAt, WEEDS } =
+      garden;
     this.garden = garden;
     this.previous = state;
     this.nextAt = Infinity;
@@ -106,6 +109,26 @@ export class GardenPainter {
           if (kind === 'seed') this.nextAt = Math.min(this.nextAt, state.cells[id]! + GROW_MS);
         }
       }
+    }
+    for (const i of rockCells) {
+      if (!rockAt(state, i)) continue;
+      const { x, y } = cellCenter(i);
+      const ready = resourceReadyAt(state, i, 'stone');
+      const spent = ready > now;
+      if (spent) this.nextAt = Math.min(this.nextAt, ready);
+      const variant = i % 3;
+      const key = `boulder-${variant}${spent ? '-spent' : ''}`;
+      if (!this.scene.textures.exists(key)) {
+        const texture = this.scene.textures.createCanvas(key, 96, 72)!;
+        paintBoulder(texture.getContext(), variant, spent);
+        texture.refresh();
+      }
+      const rock = this.scene.add
+        .image(x, y, key)
+        .setOrigin(0.5, 61 / 72)
+        .setDisplaySize(54, 40.5)
+        .setDepth(y);
+      this.plants.push(rock);
     }
     for (const [i, obj] of gridObjects(state)) {
       const { x, y } = cellCenter(i);

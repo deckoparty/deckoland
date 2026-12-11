@@ -13,6 +13,7 @@ import {
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { inRect } from './map';
 import { hasIslandFinish, type MapRecipe, seededRandom } from './map-recipe';
+import { gatherKind, RESOURCE_GROW_MS, type Resource } from './resources';
 import { type Point, villageMap } from './village';
 import { legacyWalkable, type Walkable } from './walkable';
 
@@ -34,6 +35,7 @@ export const groundSchema = z.object({
   // Negative values are permanent land edits; positive values are seed timestamps.
   cells: z.record(z.string().regex(/^\d{1,4}$/), z.number().min(TILLED)),
   objects: z.record(z.string().regex(/^\d{1,4}$/), objectSchema.nullable()).default({}),
+  gathered: z.record(z.string().regex(/^\d{1,4}$/), z.number().nonnegative()).optional(),
 });
 export type GroundState = z.infer<typeof groundSchema>;
 export const TOOLS = [
@@ -48,6 +50,8 @@ export const TOOLS = [
   'fence',
   'lantern',
   'mailbox',
+  'axe',
+  'pickaxe',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 export type GroundKind = 'grass' | 'weed' | 'path' | 'soil' | 'seed' | 'ready';
@@ -62,6 +66,8 @@ export type GroundOp =
   | 'fruit'
   | 'plant-tree'
   | 'pull-tree'
+  | 'gather-wood'
+  | 'chip-rock'
   | `place-${Furniture}`
   | `lift-${Furniture}`
   | 'rest'
@@ -199,6 +205,19 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
         front = p.y;
       }
     }
+    for (const index of rockCells) {
+      const p = cellCenter(index);
+      if (
+        p.y > front &&
+        rockAt(state, index) &&
+        Math.abs(p.x - point.x) < 22 &&
+        point.y >= p.y - 22 &&
+        point.y <= p.y + 11
+      ) {
+        hit = index;
+        front = p.y;
+      }
+    }
     return hit;
   }
 
@@ -227,6 +246,70 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     return !WILD_TREES.has(index) && (nearHome || (y > 170 && scatter < (inOldMeadow ? 8 : 3)));
   });
   const weeds = new Set(WEEDS);
+
+  // These are landmarks rather than edited cells. Saved paths/objects always win,
+  // and the stamps never change walking collision on existing or new islands.
+  const rockCells = new Set<number>();
+  const protectedPoints = [...Object.values(villageMap.places), ...villageMap.homes.map(({ door }) => door)];
+  const rockCandidates = [...editable].filter((i) => {
+    const p = cellCenter(i);
+    return (
+      i >= 0 &&
+      !weeds.has(i) &&
+      !WILD_TREES.has(i) &&
+      protectedPoints.every((q) => Math.hypot(p.x - q.x, p.y - q.y) > 90) &&
+      [...WILD_TREES].every(([k]) => {
+        const q = cellCenter(k);
+        return Math.hypot(p.x - q.x, p.y - q.y) >= 74 && !(Math.abs(p.x - q.x) < 57 && q.y > p.y && q.y - p.y < 116);
+      })
+    );
+  });
+  for (const [x, y] of [
+    [-1080, 445],
+    [-1020, 920],
+    [-705, 755],
+    [-410, 240],
+    [-305, 1000],
+    [22, -245],
+    [130, 345],
+    [465, 756],
+    [685, 1010],
+    [1100, -220],
+    [1230, 470],
+    [1510, 900],
+  ] as const) {
+    let best = 270;
+    let found = -1;
+    for (const i of rockCandidates) {
+      const p = cellCenter(i);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d >= best) continue;
+      if (
+        [...rockCells].some((j) => {
+          const q = cellCenter(j);
+          return Math.hypot(p.x - q.x, p.y - q.y) < 135;
+        })
+      )
+        continue;
+      best = d;
+      found = i;
+    }
+    if (found >= 0) rockCells.add(found);
+  }
+
+  function rockAt(state: GroundState, index: number): boolean {
+    return (
+      rockCells.has(index) &&
+      !Object.hasOwn(state.cells, index) &&
+      !Object.hasOwn(state.objects, index) &&
+      !objectAt(state, index)
+    );
+  }
+
+  function resourceReadyAt(state: GroundState, index: number, resource: Resource): number {
+    const stamp = state.gathered?.[index];
+    return stamp === undefined ? 0 : stamp + RESOURCE_GROW_MS[resource];
+  }
 
   /** Old saves parked their crops in six fenced beds. Keep each seed's original planting time. */
   function expandLegacyBeds(plots: unknown): GroundState {
@@ -265,6 +348,8 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     fruit: '과일 따기',
     'plant-tree': '묘목 심기',
     'pull-tree': '나무 뽑기',
+    'gather-wood': '나무에서 목재 얻기',
+    'chip-rock': '바위에서 돌 캐기',
     rest: '잠깐 쉬기',
     'check-mail': '우체통 열기',
   } satisfies Record<Exclude<GroundOp, `place-${Furniture}` | `lift-${Furniture}`>, string>;
@@ -274,6 +359,20 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     const action = (op: keyof typeof LABELS): LandAction => ({ op, index, label: LABELS[op] });
     const canEdit = editableCell(index);
     const kind = groundKind(state, index, now);
+    if (tool === 'axe')
+      return obj && treeObject(obj) && treeMature(obj, now)
+        ? {
+            ...action('gather-wood'),
+            label: resourceReadyAt(state, index, 'wood') > now ? '목재가 다시 자라는 중' : LABELS['gather-wood'],
+          }
+        : null;
+    if (tool === 'pickaxe')
+      return rockAt(state, index)
+        ? {
+            ...action('chip-rock'),
+            label: resourceReadyAt(state, index, 'stone') > now ? '돌이 다시 드러나는 중' : LABELS['chip-rock'],
+          }
+        : null;
     if (tool === 'path' && canEdit && (!obj || isFurniture(obj.kind))) {
       if (kind === 'grass') return action('lay');
       if (kind === 'path') return action('lift');
@@ -322,6 +421,14 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
       return null;
     const obj = objectAt(state, index);
     const kind = groundKind(state, index, now);
+    const resource = gatherKind(op);
+    if (resource) {
+      if (resource === 'stone' ? !rockAt(state, index) : !obj || !treeObject(obj) || !treeMature(obj, now)) return null;
+      if (resourceReadyAt(state, index, resource) > now) return null;
+      state.gathered ??= {};
+      state.gathered[index] = now;
+      return resource === 'stone' ? '돌 2개를 캤어요.' : '목재 2개를 얻었어요.';
+    }
     if (editableCell(index) && (!obj || isFurniture(obj.kind))) {
       if (op === 'lay' && kind === 'grass') {
         state.cells[index] = PATH;
@@ -339,6 +446,7 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
         return obj.kind === 'orange' ? '귤을 땄어요.' : '사과를 땄어요.';
       }
       if (op === 'pull-tree' && treeObject(obj)) {
+        if (state.gathered) delete state.gathered[index];
         if (WILD_TREES.has(index)) state.objects[index] = null;
         else delete state.objects[index];
         return '나무를 뽑았어요.';
@@ -387,6 +495,9 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     editableCell,
     WILD_TREES,
     WEEDS,
+    rockCells,
+    rockAt,
+    resourceReadyAt,
     objectAt,
     gridObjects,
     hitObject,
