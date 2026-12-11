@@ -1,10 +1,12 @@
 // The Phaser scene: tiled terrain, depth-sorted actors, the zoom into the home cutaway,
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
+import { avatarColor } from '../../shared/avatar';
 import { CART_SPEED } from '../../shared/content';
 import { HUT_ACORNS, stepHut } from '../../shared/hut';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
+import { chameleonColor, stepColor } from '../../shared/pet';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import { APP_MODE } from '../desktop';
@@ -18,6 +20,7 @@ import { cartAnchors, paintCart } from './cart-art';
 import { GardenPainter } from './garden';
 import { HutView } from './hut-view';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
+import { paintPetGraphics } from './pet-art';
 import type { PropsPainter } from './props';
 import { SnowTrail, snowyFooting } from './snow-trail';
 import type { Atmosphere, Sky } from './weather';
@@ -39,6 +42,10 @@ interface Actor {
   hat: Phaser.GameObjects.Image;
   cartBack: Phaser.GameObjects.Image;
   cartFront: Phaser.GameObjects.Image;
+  /** The baby chameleon on the head, redrawn every frame. */
+  pet: Phaser.GameObjects.Graphics;
+  /** The chameleon's colour as shown; it eases towards its target. */
+  petColor: string;
   left: boolean;
   stride: number;
   turnDistance: number;
@@ -48,6 +55,13 @@ interface Actor {
 type SourceImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 const SPEED = 184;
+
+/** A stable small number per actor so pets do not flick their tongues in unison. */
+function petSeed(id: string): number {
+  let n = 0;
+  for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) % 997;
+  return n;
+}
 const CART_FRAMES = 8;
 const CART_W = 160;
 const CART_H = 104;
@@ -67,6 +81,8 @@ export class VillageScene extends Phaser.Scene {
   private cam: Point = { x: 0, y: 0 };
   private images: Partial<Record<ImageKey, SourceImage>> = {};
   private actors = new Map<string, Actor>();
+  /** The sky from the last frame; pets take their colour from it. */
+  private sky: Sky = { weather: 'clear', time: 'day', season: 'spring' };
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
   private idleStall = 0;
@@ -623,7 +639,21 @@ export class VillageScene extends Phaser.Scene {
         .setOrigin(0.5, (CART_H - 2) / CART_H)
         .setDisplaySize(CART_W, CART_H)
         .setVisible(false);
-      a = { shadow, image, face, hat, cartBack, cartFront, left: false, stride: 0, turnDistance: 0, walkWeight: 0 };
+      const pet = this.add.graphics().setVisible(false);
+      a = {
+        shadow,
+        image,
+        face,
+        hat,
+        cartBack,
+        cartFront,
+        pet,
+        petColor: '',
+        left: false,
+        stride: 0,
+        turnDistance: 0,
+        walkWeight: 0,
+      };
       this.actors.set(id, a);
     }
     return a;
@@ -643,6 +673,7 @@ export class VillageScene extends Phaser.Scene {
     fishingDirection?: number,
     dt = 0,
     riding = false,
+    pet = false,
   ): void {
     const a = this.actor(id);
     const ground = y;
@@ -729,6 +760,25 @@ export class VillageScene extends Phaser.Scene {
         .setDepth(ground + 0.01)
         .setRotation(tilt);
     }
+    a.pet.clear().setVisible(pet);
+    if (pet) {
+      // It blends the Decko's body with today's weather or season, shifting slowly like a real chameleon.
+      const target = chameleonColor(avatarColor(color, kind), this.sky);
+      a.petColor = a.petColor ? stepColor(a.petColor, target, quiet ? 1 : dt || this.game.loop.delta / 1000) : target;
+      const turned = a.left ? -1 : 1;
+      const hatted = a.hat.visible && !glasses;
+      const scale = (h / 54) * 1.05;
+      const top = y - h * (hatted ? 1.32 : 0.98) * (1 - spring);
+      paintPetGraphics(a.pet, x + h * (turned * 0.04 + sway * 0.02), top - 6 * scale, scale, {
+        color: a.petColor,
+        left: a.left,
+        t: this.app.t,
+        sleeping,
+        still: quiet,
+        seed: petSeed(id),
+      });
+      a.pet.setDepth(ground + 0.012);
+    }
   }
 
   inspectSnow(): number {
@@ -753,6 +803,7 @@ export class VillageScene extends Phaser.Scene {
       faceWidth: a.face.displayWidth,
       faceTexture: a.face.texture.key,
       cart: a.cartBack.visible,
+      pet: a.pet.visible ? a.petColor : null,
       contact: this.wallContact,
       contactLean: this.wallLean,
       grabbed: this.grab !== null,
@@ -782,6 +833,7 @@ export class VillageScene extends Phaser.Scene {
     a.hat.setVisible(false);
     a.cartBack.setVisible(false);
     a.cartFront.setVisible(false);
+    a.pet.clear().setVisible(false);
   }
 
   private walk(dt: number, x: number, y: number, analog = false): void {
@@ -975,6 +1027,7 @@ export class VillageScene extends Phaser.Scene {
       reducedMotion: quiet,
       view: { ...this.cam, zoom: this.zoom },
     });
+    this.sky = sky;
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;
     const bend = this.grab ? clamp(this.grab.dx / 200, -0.19, 0.19) : 0;
@@ -1187,6 +1240,7 @@ export class VillageScene extends Phaser.Scene {
         line ? line.x - game.p.x : undefined,
         dt,
         game.riding,
+        game.petShown,
       );
     }
 
@@ -1225,6 +1279,7 @@ export class VillageScene extends Phaser.Scene {
         undefined,
         0,
         !!m.riding && !m.sleeping,
+        !!m.pet,
       );
     }
     this.client.painter.paint(game, this.view);

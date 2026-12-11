@@ -1,5 +1,6 @@
 import { CART_PRICE, POT_PRICE } from './content';
 import type { Gear } from './gear';
+import { PET_PRICE } from './pet';
 import type { Pocket } from './pocket';
 
 /** One shelf in the village shop. `pocket` is where the bought goods go; `pot` is the one-off doorstep pot. */
@@ -35,6 +36,15 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     once: true,
     pocket: 'carts',
     note: '페달을 밟아 더 빨리 다녀요',
+  },
+  {
+    id: 'chameleon',
+    name: '아기 카멜레온',
+    price: PET_PRICE,
+    qty: 1,
+    once: true,
+    pocket: 'chameleons',
+    note: '머리 위에서 색이 바뀌어요',
   },
 ];
 

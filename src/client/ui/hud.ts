@@ -17,6 +17,7 @@ import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import { previewPrefix } from '../preview-mode';
 import { cartPreview } from '../render/cart-art';
+import { petPreview } from '../render/pet-art';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
 import { loadObject, storeObject } from '../world-library';
@@ -326,6 +327,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       canvas.width = 128;
       canvas.height = 84;
       if (item === 'cart') cartPreview(canvas);
+      else if (item === 'chameleon') petPreview(canvas);
       else painter.itemPreview(canvas, item === 'pot' ? 'planter' : item);
       art.append(canvas);
     }
@@ -342,7 +344,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         outside
           ? item === 'cart'
             ? game.riding
-            : i === activeSlot && (item ? itemTool(item) === game.tool : game.tool === 'hand')
+            : item === 'chameleon'
+              ? game.petShown
+              : i === activeSlot && (item ? itemTool(item) === game.tool : game.tool === 'hand')
           : i === moving,
       ),
     );
@@ -379,6 +383,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.indoors || index < 0 || index >= QUICK_COUNT) return;
     readSlots();
     if (slots[index] === 'cart') return void toggleCart();
+    if (slots[index] === 'chameleon') return void togglePet();
     const tool = itemTool(slots[index]);
     if (!tool || !game.canEquip(tool)) {
       activeSlot = slots[index] ? -1 : index;
@@ -513,6 +518,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           c.height = 84;
           c.setAttribute('aria-hidden', 'true');
           if (item.id === 'cart') cartPreview(c);
+          else if (item.id === 'chameleon') petPreview(c);
           else if (item.art) painter.itemPreview(c, item.art);
           else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
           else drawShopIcon(c, item.id);
@@ -857,6 +863,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     game.toggleCart();
     if (game.riding) activeSlot = -1;
+    focusCanvas();
+    drawSlots();
+  }
+  /** The chameleon hops on or off from its quick slot or bag cell; play goes back to the world. */
+  function togglePet(): void {
+    if (game.modal === 'bag') closePanel();
+    game.togglePet();
     focusCanvas();
     drawSlots();
   }

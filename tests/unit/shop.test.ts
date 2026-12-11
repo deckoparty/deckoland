@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { CART_PRICE } from '../../src/shared/content';
+import { PET_PRICE } from '../../src/shared/pet';
 import { starterPocket } from '../../src/shared/pocket';
 import { buyItem, SHOP_ITEMS, withObject } from '../../src/shared/shop';
 
@@ -50,6 +51,14 @@ describe('village shop', () => {
       expect(rider.coins).toBe(CART_PRICE);
     }
     expect(withObject('도토리 수레')).toBe('도토리 수레를');
+  });
+
+  test('a baby chameleon is adopted once', () => {
+    const who = shopper(PET_PRICE * 2);
+    expect(buyItem(who, 'chameleon').ok).toBe(true);
+    expect(who.pocket.chameleons).toBe(1);
+    expect(who.coins).toBe(PET_PRICE);
+    expect(buyItem(who, 'chameleon')).toEqual({ ok: false, message: '이미 가방에 있어요.' });
   });
 
   test('object particle follows the last syllable', () => {

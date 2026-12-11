@@ -649,6 +649,8 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       const { x: rawX, y: rawY, sleeping = false } = move.data;
       // Only a resident who bought a cart can be shown riding one.
       const riding = !!move.data.riding && user.profile.pocket.carts > 0;
+      // Likewise the chameleon on the head.
+      const pet = !!move.data.pet && user.profile.pocket.chameleons > 0;
       if (
         !validPosition(rawX, villageMap.bounds.x, villageMap.width) ||
         !validPosition(rawY, villageMap.bounds.y, villageMap.bounds.y + villageMap.bounds.h)
@@ -662,7 +664,11 @@ export class VillageSpace extends DurableObject<VillageEnv> {
           y,
           space.profiles.map((p) => p.slot),
         ) ||
-        (player.x === x && player.y === y && !!player.sleeping === sleeping && !!player.riding === riding)
+        (player.x === x &&
+          player.y === y &&
+          !!player.sleeping === sleeping &&
+          !!player.riding === riding &&
+          !!player.pet === pet)
       )
         return;
       player.x = x;
@@ -670,6 +676,8 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       player.sleeping = sleeping;
       if (riding) player.riding = true;
       else delete player.riding;
+      if (pet) player.pet = true;
+      else delete player.pet;
       ws.serializeAttachment(attachment);
       this.share({ type: 'presence', ...presence(user, time) }, ws);
       return;

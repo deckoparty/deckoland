@@ -92,6 +92,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         idle: game.idle,
         autoWorking: game.autoWorking,
         riding: game.riding,
+        pet: game.petShown,
         xp: game.state.xp,
         inHut: game.hut
           ? { status: game.hut.status, acorns: game.hut.acorns.length, cell: game.hut.player.from }
@@ -101,7 +102,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         snowPrints: scene?.inspectSnow() ?? 0,
         snowRuts: scene?.inspectSnowRuts() ?? 0,
         waterBursts: game.fx.filter((f) => f.kind === 'water').length,
-        peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, riding, autoWorking }) => ({
+        peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, riding, pet, autoWorking }) => ({
           id,
           name,
           x,
@@ -109,6 +110,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
           busy,
           sleeping,
           riding,
+          pet,
           autoWorking,
         })),
         cam: scene ? { ...scene.view.cam } : null,
