@@ -147,11 +147,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
   const chatInput = inputEl('chatInput');
+  if (__IOS_SOLO__) chatToggle.hidden = buttonEl('villageShare').hidden = true;
   let displayedUnread = 0;
   const slotNav = el('quickSlots');
   const slotsPicker = el('bagSlots');
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
+  const quickRowLabel = document.createElement('span');
+  quickRowLabel.className = 'inventory-quick-label';
+  quickRowLabel.textContent = '빠른 슬롯';
+  quickRowLabel.setAttribute('aria-hidden', 'true');
+  slotsPicker.append(quickRowLabel);
   const legacyBarButtons = toolButtons.filter((b) => b.closest('#toolBar'));
   const legacyBag = document.querySelector<HTMLElement>('.bag-legacy')!;
   let slots = decodeBag(undefined);
@@ -347,7 +353,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     if (game.modal !== 'bag') return;
     for (const [i, cell] of bagCells.entries()) drawCell(cell, i, false);
-    inventoryHint.textContent = moving >= 0 ? '옮길 칸을 골라요.' : '물건을 끌어서 옮겨요.';
+    const picked = moving >= 0 ? slots[moving] : null;
+    const hint = picked
+      ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.`
+      : '물건을 끌거나, 물건을 누른 뒤 옮길 칸을 눌러요.';
+    if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
 
   function useSlot(index: number): void {
@@ -616,6 +626,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   function openPanel(name: ModalName): void {
+    if (__IOS_SOLO__ && (name === 'share' || name === 'residents' || name === 'harbor' || name === 'mail')) return;
     input.clear();
     game.cancelFishing();
     game.route = [];
@@ -846,6 +857,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }).catch(() => {});
 
   function travelTo(room: string): void {
+    if (__IOS_SOLO__) return;
     if (room === game.activeRoom) {
       el('harborStatus').textContent = '지금 머물고 있는 마을이에요.';
       return;
@@ -1037,7 +1049,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   el('chatForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !game.friendChat || game.composing || game.indoors) return;
+    if (__IOS_SOLO__ || !text || !game.friendChat || game.composing || game.indoors) return;
     if (game.netStatus !== 'solo') {
       if (!game.owner || game.socket?.readyState !== 1) {
         el('chatStatus').textContent = '연결이 돌아오면 다시 보내 주세요.';
@@ -1162,7 +1174,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         ? hook
         : mailbox !== null
           ? mailLabel
-          : (land?.label ?? (game.tool === 'hand' ? ACTION_LABELS[near ?? ''] : ''));
+          : (land?.label ??
+            (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
+              ? ACTION_LABELS[near ?? '']
+              : ''));
     el('actionLabel').textContent = label ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);

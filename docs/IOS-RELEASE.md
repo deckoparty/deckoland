@@ -34,4 +34,26 @@ iPhone 번들의 HTTPS·WSS 전송과 브라우저 인증은 Apple WebKit/운영
 
 Native app builds가 관련 파일을 변경한 PR과 main 웹 배포 성공 후 iPhone 시뮬레이터 앱을 별도 잡으로 빌드한다. 웹 배포에는 이 잡의 성공을 요구하지 않는다. Deckoland-iPhone-simulator-not-installable-on-device 아티팩트는 시뮬레이터에서만 실행된다. 웹 배포와 모바일 아카이브는 별개다.
 
-서명된 내부 TestFlight 업로드는 main 웹 배포 성공 뒤 같은 커밋의 iPhone 시뮬레이터 검사를 통과하면 자동 실행한다. PR과 Native app builds 수동 단독 실행에는 서명 권한이 없다. 필요할 때는 main의 iPhone app 워크플로우에서 업로드를 직접 요청할 수 있다. 두 경로 모두 app-store-production 환경의 main 제한과 환경 변수 IOS_TESTFLIGHT_ENABLED=true가 필요하다. 끄면 자동 실행은 서명을 건너뛴다. 업로드는 한 번에 하나만 진행하고 이미 뒤처진 main 커밋은 올리지 않는다. 환경 시크릿 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64는 해당 배포 팀이 관리한다. 키는 일회용 러너의 임시 경로에서만 사용한다. 필요한 인증서·권한, App Store Connect 앱 레코드 및 최신 계약 동의가 없으면 이 잡은 성공할 수 없다. 이 빌드는 TestFlight 내부 테스트 전용이며, 외부 테스터나 App Store에 배포할 수 없다.
+서명된 내부 TestFlight 업로드는 main 웹 배포 성공 뒤 같은 커밋의 iPhone 시뮬레이터 검사를 통과하면 자동 실행한다. PR과 Native app builds 수동 단독 실행에는 서명 권한이 없다. 필요할 때는 main의 iPhone app 워크플로우에서 업로드를 직접 요청할 수 있다. 두 경로 모두 app-store-production 환경의 main 제한과 환경 변수 IOS_TESTFLIGHT_ENABLED=true가 필요하다. 끄면 자동 실행은 서명을 건너뛴다. 업로드는 한 번에 하나만 진행하고 이미 뒤처진 main 커밋은 올리지 않는다. 환경 시크릿 APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64는 해당 배포 팀이 관리한다. 키는 일회용 러너의 임시 경로에서만 사용한다. 필요한 인증서·권한, App Store Connect 앱 레코드 및 최신 계약 동의가 없으면 이 잡은 성공할 수 없다. 기본 업로드 빌드는 TestFlight 내부 테스트 전용이며, 외부 테스터나 App Store에 배포할 수 없다.
+
+### External beta builds (manual only)
+
+The first external beta is a separate **offline solo** iPhone bundle. It saves
+and resumes villages locally. There are no shared villages, invitations,
+multiplayer chat, mail, or online sign-in in this bundle; native invite links
+are ignored and a Content Security Policy blocks browser connections. This
+is the same limitation for the reviewer and every tester. The normal internal
+iPhone build still supports online villages.
+
+After verifying that the review information accurately describes this offline
+scope and provides working contact details, an authorized maintainer can set
+`IOS_EXTERNAL_TESTFLIGHT_ENABLED=true` in the protected `app-store-production`
+environment and manually run `iPhone app` on main with both `upload_testflight`
+and `external_testflight` enabled. The existing `IOS_TESTFLIGHT_ENABLED` gate
+still applies. Automated uploads and ordinary manual uploads stay internal-only
+and all signing jobs use the same build-number sequence and upload queue.
+
+An externally eligible upload does not add a build to an external group, submit
+it for Beta App Review, or activate a public link. Do these separately in App
+Store Connect, and do not share the link until the first externally eligible
+build is approved. See [Apple's external testing guide](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers).

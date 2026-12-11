@@ -13,5 +13,6 @@ export async function readAccount(): Promise<AccountState> {
 }
 
 export function googleSignIn(room = ''): void {
+  if (__IOS_SOLO__) return;
   location.assign(`/auth/google${room ? `?room=${encodeURIComponent(room)}` : ''}`);
 }
