@@ -31,7 +31,7 @@ for (const artifact of assets.outputs) {
     await writeFile(output, new Uint8Array(await artifact.arrayBuffer()));
   }
 }
-for (const item of ['desktop.css', 'pet.html', 'pet.css', 'roam.html'])
+for (const item of ['desktop.css', 'pet.html', 'pet.css', 'pet.js', 'roam.html'])
   await copyFile(path.join(root, 'desktop', item), path.join(dist, item));
 for (const item of ['walk.html', 'walk.js'])
   await copyFile(path.join(root, 'desktop/web', item), path.join(dist, item));
