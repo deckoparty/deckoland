@@ -5,7 +5,6 @@ import type { Profile } from '../app';
 export const QUICK_COUNT = 5;
 export const BAG_SIZE = 20;
 export const POCKET_ROWS = BAG_SIZE - QUICK_COUNT;
-const MAX_BAG_SIZE = BAG_SIZE + POCKET_ROWS * 2;
 const FIELD = {
   seeds: 'seeds',
   tree: 'saplings',
@@ -23,7 +22,18 @@ const FIELD = {
 } as const;
 export type ToolItem = Exclude<keyof typeof FIELD, 'seeds'>;
 export type FarmItem = 'farm:can' | 'farm:sprinkler' | `farm:seed:${CropId}` | `farm:produce:${CropId}`;
-export type Item = FarmItem | ToolItem | 'seeds' | 'harvest' | 'fruit' | 'fish' | 'pot' | 'wood' | 'stone' | 'cart';
+export type Item =
+  | FarmItem
+  | ToolItem
+  | 'seeds'
+  | 'harvest'
+  | 'fruit'
+  | 'fish'
+  | 'pot'
+  | 'wood'
+  | 'stone'
+  | 'cart'
+  | 'chameleon';
 
 const FARM_NAMES = Object.fromEntries([
   ['farm:can', '물뿌리개'],
@@ -54,9 +64,12 @@ export const ITEM_LABEL: Record<Item, string> = {
   axe: '도끼',
   pickaxe: '곡괭이',
   cart: '도토리 수레',
+  chameleon: '아기 카멜레온',
   ...FARM_NAMES,
 };
 const ITEMS = Object.keys(ITEM_LABEL) as Item[];
+// Allow every owned stack to stay accessible even if the quick row is deliberately empty.
+const MAX_BAG_SIZE = QUICK_COUNT + Math.ceil(ITEMS.length / POCKET_ROWS) * POCKET_ROWS;
 
 export function itemCount(
   profile: Pick<Profile, 'pocket' | 'harvest' | 'fruit' | 'fish' | 'bought' | 'potted'>,
@@ -66,6 +79,7 @@ export function itemCount(
   if (key === 'wood' || key === 'stone') return profile.pocket[key];
   if (key === 'pot') return profile.bought && !profile.potted ? 1 : 0;
   if (key === 'cart') return profile.pocket.carts;
+  if (key === 'chameleon') return profile.pocket.chameleons;
   const farm = profile.pocket.farm;
   if (key === 'farm:can') return farm?.can ? 1 : 0;
   if (key === 'farm:sprinkler') return farm?.sprinklers ?? 0;
@@ -98,8 +112,8 @@ export function arrangeBag(saved: readonly (Item | null)[], count: (item: Item) 
   const items = saved.map((item) => (item && count(item) > 0 ? item : null));
   for (const item of ITEMS) {
     if (count(item) <= 0 || items.includes(item)) continue;
-    // A new cart is ridden from the quick row, so it takes a free quick slot first.
-    const quick = item === 'cart' ? items.indexOf(null) : -1;
+    // A new cart or pet is toggled from the quick row, so it takes a free quick slot first.
+    const quick = item === 'cart' || item === 'chameleon' ? items.indexOf(null) : -1;
     const at = quick >= 0 && quick < QUICK_COUNT ? quick : items.indexOf(null, QUICK_COUNT);
     if (at >= 0) items[at] = item;
     else if (items.length < MAX_BAG_SIZE) items.push(item);

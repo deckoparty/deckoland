@@ -592,6 +592,10 @@ test('idle presence and automatic work are live-only; entering requires the play
   a.send({ type: 'move', x: 604, y: 451, riding: true });
   const onFoot = await b.get('presence', (m) => m.id === A.id && m.x === 604);
   expect(Object.hasOwn(onFoot, 'riding')).toBe(false);
+  // The same goes for a chameleon on the head.
+  a.send({ type: 'move', x: 606, y: 451, pet: true });
+  const bareHead = await b.get('presence', (m) => m.id === A.id && m.x === 606);
+  expect(Object.hasOwn(bareHead, 'pet')).toBe(false);
   expect((await a.action('far', 'auto-work-start')).ok).toBe(false);
   a.move(448, 435);
   const entered = await a.action('work', 'auto-work-start');

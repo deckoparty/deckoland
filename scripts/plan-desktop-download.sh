@@ -21,12 +21,13 @@ git tag -l 'v*' > "$temp/tags"
 reservation="${DOWNLOAD_RESERVED_TAG:-}"
 if [[ -n "$reservation" ]]; then
   [[ "$reservation" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-  reservation_sha="$(git rev-parse --verify "refs/tags/$reservation^{commit}")"
-  [[ "$reservation_sha" == "${DOWNLOAD_SHA:?}" ]] || exit 1
-  jq -e --arg tag "$reservation" '(any(.[][]; .tag_name==$tag and .draft)) and all(.[][]; all(.assets[]; (.name | ascii_downcase) != "latest.json"))' "$temp/releases" >/dev/null
+  if reservation_sha="$(git rev-parse --verify "refs/tags/$reservation^{commit}" 2>/dev/null)"; then
+    [[ "$reservation_sha" == "${DOWNLOAD_SHA:?}" ]] || exit 1
+  fi
+  jq -e --arg tag "$reservation" '([.[][] | select(.tag_name==$tag)] | length==1 and .[0].draft) and all(.[][]; all(.assets[]; (.name | ascii_downcase) != "latest.json"))' "$temp/releases" >/dev/null
   jq --arg tag "$reservation" 'map(map(select(.tag_name != $tag)))' "$temp/releases" > "$temp/other-releases"
   mv "$temp/other-releases" "$temp/releases"
-  grep -Fxv "$reservation" "$temp/tags" > "$temp/other-tags"
+  awk -v tag="$reservation" '$0 != tag' "$temp/tags" > "$temp/other-tags"
   mv "$temp/other-tags" "$temp/tags"
 fi
 inventory="$(plan_version)"

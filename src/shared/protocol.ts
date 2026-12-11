@@ -14,6 +14,7 @@ export const moveFields = z.object({
   y: z.number(),
   sleeping: z.boolean().optional(),
   riding: z.boolean().optional(),
+  pet: z.boolean().optional(),
 });
 
 export const joinSchema = z.object({
@@ -130,6 +131,8 @@ export interface Presence {
   busy: boolean;
   sleeping?: boolean;
   riding?: boolean;
+  /** A baby chameleon on the Decko's head (only for a resident who owns one). */
+  pet?: boolean;
   autoWorking?: boolean;
   accessory: string;
   roof: string;
