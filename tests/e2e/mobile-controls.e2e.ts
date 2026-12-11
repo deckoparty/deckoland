@@ -70,3 +70,41 @@ test('mobile profile and its navigation stay inside the drawer at 320px', async 
   await page.locator('#menuBack').click();
   await expect(page.locator('[data-panel="menu"]')).toBeVisible();
 });
+
+test('the narrow forecast button never sits underneath the wallet', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await startVillage(page);
+  const forecast = page.locator('#forecastButton');
+  const coins = page.locator('#coinChip');
+  const assertSeparate = async () => {
+    const weather = await target(forecast);
+    const wallet = (await coins.boundingBox())!;
+    expect(weather.x + weather.width + 4).toBeLessThanOrEqual(wallet.x);
+    expect(weather.hit).toBe(true);
+  };
+  await assertSeparate();
+
+  // Keep an uncommon long wallet and the widest readout stable while the test
+  // samples it, independent of the world's periodic HUD repaint.
+  const separation = await page.evaluate(() => {
+    document.querySelector('#coinCount')!.textContent = '99999';
+    document.querySelector('#where')!.textContent = '마을 선착장';
+    document.querySelector('#weatherLabel')!.textContent = '비가 내림';
+    document.querySelector('#seasonLabel')!.textContent = '겨울 28일';
+    const weather = document.querySelector('#forecastButton')!;
+    const wallet = document.querySelector('#coinChip')!;
+    const rect = weather.getBoundingClientRect();
+    const right = rect.right - 4;
+    const top = rect.top + rect.height / 2;
+    return {
+      gap: wallet.getBoundingClientRect().left - rect.right,
+      contentsFit: weather.scrollWidth <= weather.clientWidth + 1,
+      rightEdgeClickable: weather.contains(document.elementFromPoint(right, top)),
+    };
+  });
+  expect(separation.gap).toBeGreaterThanOrEqual(4);
+  expect(separation.contentsFit).toBe(true);
+  expect(separation.rightEdgeClickable).toBe(true);
+  await forecast.click();
+  await expect(page.locator('[data-panel="forecast"]')).toBeVisible();
+});
