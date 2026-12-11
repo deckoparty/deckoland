@@ -54,7 +54,7 @@
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
           <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>
           <b id="where">강변</b>
-          <span><time id="clock">--:--</time><span class="readout-dot" aria-hidden="true">·</span><span id="weatherLabel">맑음</span><span id="seasonMark" class="readout-dot" aria-hidden="true">·</span><span id="seasonLabel">겨울</span></span>
+          <span><span id="clock">--</span><span class="readout-dot" aria-hidden="true">·</span><span id="weatherLabel">맑음</span><span id="seasonMark" class="readout-dot" aria-hidden="true">·</span><span id="seasonLabel">겨울</span></span>
         </button>
         <div class="world-shortcuts">
           <span id="coinChip" class="world-chip coin-chip">
@@ -87,6 +87,7 @@
         </button>
         <div class="tool-control">
           <span id="equipped">맨손</span>
+          <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
             <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
             <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
@@ -345,7 +346,12 @@
           <div data-panel="bag" hidden>
             <h2>가방</h2>
             <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
-            <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden>물건을 끌거나, 물건을 누른 뒤 옮길 칸을 눌러요.</p>
+            <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden></p>
+            <nav id="pocketPages" class="pocket-pages" aria-label="가방 페이지" hidden>
+              <button id="pocketPrev" type="button" aria-label="이전 가방 페이지">‹</button>
+              <span id="pocketPage" aria-live="polite"></span>
+              <button id="pocketNext" type="button" aria-label="다음 가방 페이지">›</button>
+            </nav>
             <div class="bag-legacy">
               <div class="bag-items" aria-label="배치할 물건">
                 <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
@@ -445,7 +451,7 @@
             <div class="selection">
               <label>
                 시간
-                <select id="set-time"><option value="auto">자동</option><option value="dawn">새벽</option><option value="morning">아침</option><option value="day">점심</option><option value="evening">저녁</option><option value="night">밤</option></select>
+                <select id="set-time"><option value="auto">자동</option><option value="dawn">새벽</option><option value="morning">아침</option><option value="day">정오</option><option value="evening">황혼</option><option value="night">밤</option><option value="midnight">심야</option></select>
               </label>
               <label>
                 날씨
@@ -453,9 +459,9 @@
               </label>
             </div>
             <label id="season-setting">계절
-              <select id="set-season" aria-describedby="season-hint"><option value="auto">자동 · 한국 달력</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select>
+              <select id="set-season" aria-describedby="season-hint"><option value="auto">자동 · 마을 달력</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select>
             </label>
-            <p class="form-status" id="season-hint">직접 고른 시간·계절·날씨는 내 화면에만 보여요.</p>
+            <p class="form-status" id="season-hint">혼자 하는 마을에서 화면만 미리 볼 수 있어요.</p>
               <label id="cameraRangeRow" hidden>야외 시야
                 <select id="cameraRange"><option value="near">가까이</option><option value="wide">넓게</option></select>
               </label>
