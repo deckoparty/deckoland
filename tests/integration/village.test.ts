@@ -31,6 +31,7 @@ const port = Number(process.env.DECKO_TEST_PORT || 8896);
 const origin = supplied || `http://127.0.0.1:${port}`;
 const log: string[] = [];
 let worker: ReturnType<typeof Bun.spawn> | null = null;
+let workerLegacy: boolean;
 const opened: WebSocket[] = [];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -52,7 +53,12 @@ const code = randomUUID().replaceAll('-', '');
 const otherCode = randomUUID().replaceAll('-', '');
 
 async function start(legacy = true): Promise<void> {
-  if (supplied || worker?.exitCode === null) return;
+  if (supplied) return;
+  if (worker?.exitCode === null) {
+    if (workerLegacy === legacy) return;
+    await stop();
+  }
+  workerLegacy = legacy;
   log.length = 0;
   worker = Bun.spawn(
     [
