@@ -37,9 +37,9 @@ bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 �
 
 ## CI 검증 범위
 
-PR과 `main`의 필수 `check`는 정적 검사, 단위·Worker 통합 테스트, 두 빌드 타깃, 핵심 브라우저 테스트만 실행합니다. 브라우저에서는 첫 입장과 두 번째 주민의 초대 참가, 이름 변경과 패스키 복귀, 오프라인 파일 실행을 확인합니다.
+PR·병합 큐·`main`은 같은 필수 `check`를 사용합니다. 정적 검사, 단위·Worker 통합 테스트, 두 빌드 타깃과 핵심 브라우저 테스트 두 샤드가 모두 통과해야 합니다. 브라우저에서는 첫 입장과 초대 참가, 이름 변경과 패스키 복귀, 오프라인 파일 실행을 확인합니다. 브라우저 테스트가 실패하면 해당 실행의 `e2e-<시도>-<샤드>` 산출물에서 남은 추적 자료와 스크린샷을 확인합니다.
 
-HiDPI·긴 이동·낚시 등 전체 브라우저 회귀 테스트는 로컬에서 `bun run test:e2e`로 실행하거나, GitHub Actions의 `CI`에서 `Run the full browser suite without deploying`을 선택해 실행합니다. CLI에서는 `gh workflow run ci.yml --ref main -f full_browser=true`를 사용합니다. 전체 검수만 실행한 경우 운영에 배포하지 않습니다.
+수동 CI의 기본값은 핵심 검사만 실행하고 웹에 배포하지 않는 것입니다. HiDPI·긴 이동·낚시 등 전체 브라우저 회귀 검사는 로컬의 `bun run test:e2e` 또는 `gh workflow run ci.yml --ref main -f full_browser=true`로 실행합니다. 전체 검사 옵션은 배포 요청과 함께 지정해도 웹에 배포하지 않습니다.
 
 ## 구조
 
@@ -101,9 +101,9 @@ tests/e2e/    Playwright 브라우저 테스트
 ## 운영 배포
 
 1. 같은 저장소의 작업 브랜치를 푸시하고 `main`을 대상으로 PR을 엽니다. 초안이 아닌 PR이 [CI](.github/workflows/ci.yml)의 필수 `check`(PR을 그 시점 `main`에 합친 테스트 병합 커밋 검사)를 통과하면 [automerge](.github/workflows/automerge.yml)가 확인한 커밋만 squash 병합합니다. 작업 브랜치가 `main`보다 뒤처진 것만으로는 멈추지 않습니다. 브랜치 보호의 「최신 브랜치 요구」(strict)는 꺼 두고, 병합 결과는 아래 `main` CI가 다시 검사한 뒤에만 배포합니다. 충돌이 생기면 자동 병합은 중단하고 Actions 실행 요약에 이유를 남깁니다. 작업 브랜치에 최신 `main`을 반영하고 충돌을 해결해 푸시하면 CI가 다시 실행됩니다. 포크 소유자와 PR 작성자가 저장소 쓰기 권한을 가진 포크 PR도 별도 리뷰 없이 같은 CI 기준으로 자동 병합합니다. 외부 포크는 수동으로 검토합니다.
-2. `GITHUB_TOKEN`으로 병합하면 `push` CI가 시작되지 않으므로 `automerge`가 `main` CI를 직접 호출합니다. 일반 `main` 푸시에도 같은 CI가 실행됩니다. `main` 검증을 통과한 커밋만 Wrangler로 `land.decko.party`에 배포합니다.
+2. `GITHUB_TOKEN`으로 병합하면 `push` CI가 시작되지 않으므로 `automerge`가 병합된 SHA로 `main` CI를 요청합니다. 일반 `main` 푸시에도 같은 검사가 실행됩니다. 보호된 `main`에서 필수 검사를 통과한 최신 커밋만 Wrangler로 `land.decko.party`에 배포합니다. 웹 배포는 한 번에 하나씩 실행되며 검증 전용 실행이 배포 대기를 취소하지 않습니다. 병합 큐를 운영할 때는 [별도 절차](docs/MERGE-QUEUE.md)를 따릅니다.
 
-배포가 실패하면 Actions 로그를 확인하고, 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main`으로 시작합니다. 운영 자격은 GitHub의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`을 사용하며 `production` 환경은 `main`에서만 접근할 수 있습니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
+배포가 실패하면 Actions 로그를 확인합니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. 운영 자격은 GitHub의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`을 사용하며 `production` 환경은 `main`에서만 접근할 수 있습니다. 토큰은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경 권한으로 제한합니다. 도메인 스모크 테스트에서는 개인 방이 아닌 새 테스트 방을 만듭니다.
 
 ## UI 참고
 

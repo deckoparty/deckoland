@@ -3,8 +3,10 @@
 CI checks `github.sha` for both pull requests and GitHub's proposed merge groups.
 The same required GitHub Actions `check` job waits for type/unit/integration/build
 and both browser shards. Groups have read-only contents access, do not need any
-secrets, and cannot reach production. Deploy runs on the actual `main` ref
-after its CI passes; native builds follow only a confirmed deployment.
+secrets, and cannot reach production. Only protected `main` can deploy, after
+its check passes, through a push, the automerge bot's dispatch, or an explicit
+manual deploy. Verify-only runs do not replace pending deploys. Native builds
+follow only a confirmed web deployment.
 
 ## Enable in two stages
 
