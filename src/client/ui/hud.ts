@@ -7,7 +7,8 @@ import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
-import { islandDate, KST, SEASON_NAMES, validSeason } from '../../shared/seasons';
+import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
+import { SEASON_NAMES, validSeason } from '../../shared/seasons';
 import { shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
@@ -123,13 +124,7 @@ const TOOL_LABEL: Record<Tool, string> = {
   mailbox: '우체통',
 };
 const WEATHER_LABEL: Record<string, string> = { clear: '맑음', rain: '비', snow: '눈' };
-const clockFormat = new Intl.DateTimeFormat('ko-KR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-  timeZone: KST,
-});
-const forecastDay = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', timeZone: KST });
+const twoDigits = (n: number): string => String(n).padStart(2, '0');
 
 export interface Hud {
   input: Input;
@@ -705,23 +700,23 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       );
     }
     if (name === 'forecast') {
-      el('forecastNote').textContent =
-        game.state.weather === 'auto'
-          ? `마을은 지금 ${SEASON_NAMES[game.season]}이에요. 예보는 한국 날짜를 기준으로 해요.`
-          : '설정에서 고른 날씨가 내 화면에만 계속 적용돼요.';
+      const weatherSetting = game.owner ? 'auto' : game.state.weather;
+      const now = game.worldNow();
+      const sky = resolveSky(now);
+      const { year, season, day, hour, minute } = sky.calendar;
+      const at = `${year}년 차 ${SEASON_NAMES[season]} ${day}일 · ${TIME_NAMES[sky.time]} ${twoDigits(hour)}:${twoDigits(minute)}`;
+      el('forecastNote').textContent = weatherSetting === 'auto' ? at : `${at} (날씨 미리보기)`;
       const list = el('forecastDays');
       list.replaceChildren();
-      for (const [i, day] of forecast(game.worldNow(), game.state.weather, game.state.season).entries()) {
+      for (const [i, day] of forecast(now, weatherSetting).entries()) {
         const item = document.createElement('li');
-        const local = islandDate(day.date.getTime());
-        const dow = local.getUTCDay();
-        item.className = [i === 0 ? 'today' : '', dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''].filter(Boolean).join(' ');
+        item.className = i === 0 ? 'today' : '';
         const when = document.createElement('span');
         when.className = 'fc-when';
         const name = document.createElement('b');
-        name.textContent = i === 0 ? '오늘' : forecastDay.format(day.date);
+        name.textContent = i === 0 ? '오늘' : i === 1 ? '내일' : `+${i}일`;
         const date = document.createElement('small');
-        date.textContent = `${local.getUTCMonth() + 1}/${local.getUTCDate()}`;
+        date.textContent = `${SEASON_NAMES[day.calendar.season]} ${day.calendar.day}일`;
         when.append(name, date);
         const icon = document.createElement('span');
         icon.className = 'wx fc-icon';
@@ -762,7 +757,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawShare();
     }
     if (name === 'settings') {
-      for (const k of ['weather', 'time', 'season'] as const) selectEl(`set-${k}`).value = game.state[k];
+      for (const k of ['weather', 'time', 'season'] as const) {
+        const input = selectEl(`set-${k}`);
+        input.value = game.owner ? 'auto' : game.state[k];
+        input.disabled = !!game.owner;
+      }
+      el('season-hint').textContent = game.owner
+        ? '함께 사는 마을에서는 모두 같은 하늘을 바라봐요.'
+        : '혼자 하는 마을에서 화면만 미리 볼 수 있어요.';
       inputEl('lowMotion').checked = game.state.lowMotion;
       el('cameraRangeRow').hidden = !game.gearMode;
       selectEl('cameraRange').value = game.state.cameraRange;
@@ -1132,6 +1134,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   for (const k of ['weather', 'time', 'season'] as const) {
     selectEl(`set-${k}`).onchange = () => {
+      if (game.owner) return;
       const value = selectEl(`set-${k}`).value;
       if (k === 'weather') game.state.weather = value as Profile['weather'];
       else if (k === 'time') game.state.time = value as Profile['time'];
@@ -1259,11 +1262,16 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const district = game.p.y < 0 ? '북쪽 숲' : game.p.y > 970 ? '남쪽 해안' : game.p.x < 0 ? '과수원' : '강변';
     el('where').textContent = game.places[near ?? '']?.label ?? district;
     el('weatherLabel').textContent = WEATHER_LABEL[sky.weather] ?? '맑음';
-    const wx = sky.weather === 'clear' && (sky.time === 'night' || sky.time === 'dawn') ? 'moon' : sky.weather;
+    const wx =
+      sky.weather === 'clear' && (sky.time === 'night' || sky.time === 'midnight' || sky.time === 'dawn')
+        ? 'moon'
+        : sky.weather;
     if (el('weatherIcon').dataset.wx !== wx) el('weatherIcon').dataset.wx = wx;
-    el('clock').textContent = clockFormat.format(game.worldNow());
-    el('seasonLabel').textContent = SEASON_NAMES[sky.season];
+    el('clock').textContent = TIME_NAMES[sky.time];
+    el('clock').title = `마을 시각 ${twoDigits(sky.calendar.hour)}:${twoDigits(sky.calendar.minute)}`;
+    el('seasonLabel').textContent = `${SEASON_NAMES[sky.calendar.season]} ${sky.calendar.day}일`;
     const stage = el('stage');
+    if (stage.dataset.time !== sky.time) stage.dataset.time = sky.time;
     if (stage.dataset.season !== sky.season) stage.dataset.season = sky.season;
     if (stage.dataset.weather !== sky.weather) stage.dataset.weather = sky.weather;
 
