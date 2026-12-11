@@ -3251,7 +3251,7 @@ html.app #app-village:focus-visible {
   transform: translateX(20px);
 }
 
-/* Night mode: warm paper turns into dusk ink, the meadow and the village go dark, windows stay lit. */
+/* Dark mode changes the interface and the room backdrop, not the island's actual time. */
 html.dark {
   color-scheme: dark;
   color: #f1e8d4;
@@ -3279,10 +3279,6 @@ html.dark .title-screen {
     radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
     radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
-}
-/* The weather layer carries the overcast haze; at night it must not lift the sky back to grey. */
-html.dark #weather {
-  filter: brightness(0.4);
 }
 
 /* Windows app: no system title bar. The page draws its own, like the Decko app. */
