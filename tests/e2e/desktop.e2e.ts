@@ -48,7 +48,22 @@ test('the bundled desktop game loads its art and resumes an offline save under t
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(page.locator('#coinCount')).toHaveText('8');
 
+  await page.setViewportSize({ width: 158, height: 140 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${prefix}pet.html`);
+  const greet = page.getByRole('button', { name: '덱코에게 인사하기' });
+  const status = page.getByRole('status');
+  await expect(page.getByRole('main', { name: '작은 덱코의 집' })).toBeVisible();
+  await expect(page.locator('.pet-heart')).toHaveCSS('opacity', '0');
+  await greet.click();
+  await expect(status).toHaveText('덱코가 인사해요!');
+  await expect(page.locator('.pet-heart')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.pet-sprite')).toHaveCSS('animation-name', 'none');
+  await expect(status).toBeEmpty();
+  await greet.press('Enter');
+  await expect(status).toHaveText('덱코가 인사해요!');
+  await expect(page.locator('.pet-heart')).toHaveCSS('opacity', '1');
+
   await page.goto(`${prefix}roam.html`);
   await expect(page.locator('.roaming-sprite')).toBeVisible();
   await expect(page.locator('.roaming-sprite')).toHaveCSS('animation-name', 'none');
