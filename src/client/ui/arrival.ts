@@ -2,6 +2,7 @@ import type { AccountState, AccountWorld } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import type { Carry } from '../../shared/carry';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
+import { viewGrowth } from '../../shared/growth';
 import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '../../shared/house-style';
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
@@ -10,7 +11,7 @@ import { googleSignIn, offlineAccount, readAccount } from '../account';
 import type { Game } from '../app';
 import { APP_MODE } from '../desktop';
 import { isIosApp } from '../mobile';
-import { connect, type NetHooks } from '../net';
+import { connect, type NetHooks, type VillageConversion } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import { houseRoof, paintAHouse, paintAHouseShadow, ROOFS } from '../render/a-house';
 import type { PropsPainter } from '../render/props';
@@ -140,22 +141,13 @@ export function arrival(
 
   const networkHooks: NetHooks = {
     ...hooks,
-    closePanel: () => {
-      if (convertFrom && game.owner) {
-        game.library.forget(convertFrom);
-        convertFrom = undefined;
-      }
-      return ticket.open ? finish() : hooks.closePanel();
-    },
+    closePanel: () => (ticket.open ? finish() : hooks.closePanel()),
     connectFailed: (message) => {
-      convertFrom = undefined;
       if (!ticket.open) return;
       setBusy(false, message);
       retryFocus?.focus();
     },
   };
-
-  let convertFrom: string | undefined;
 
   function join(
     room: string,
@@ -163,8 +155,7 @@ export function arrival(
     title?: string,
     useAccount = false,
     accountResume = false,
-    map?: MapRecipe,
-    carry?: Carry,
+    conversion?: VillageConversion,
   ): void {
     if (__IOS_SOLO__) return;
     retryFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -179,8 +170,7 @@ export function arrival(
       arriveByBoat,
       useAccount,
       accountResume,
-      map,
-      carry,
+      conversion,
     });
   }
 
@@ -239,10 +229,15 @@ export function arrival(
       : !account.worlds.length
         ? '새 마을을 만들거나, 기존 마을의 ‘내 덱코’에서 Google 계정을 연결해 보세요.'
         : '';
+    // A converted village has a local recovery token even when it belongs to this Google account.
+    const worlds = account.worlds.filter(({ id }) => {
+      const local = game.library.shared(id);
+      return !local?.convertedFrom || !local.token;
+    });
     const list = el('worlds-account');
-    list.hidden = !account.worlds.length;
+    list.hidden = !worlds.length;
     list.replaceChildren();
-    for (const entry of account.worlds) {
+    for (const entry of worlds) {
       const li = document.createElement('li');
       const button = document.createElement('button');
       button.className = 'world-row';
@@ -742,17 +737,18 @@ export function arrival(
     },
     /** Turns the solo village that is open now into a shared one with the same island, so friends can be invited. */
     convert() {
-      if (__IOS_SOLO__ || !game.soloId || game.owner) return;
-      const { kind, color } = game.state;
-      const name = game.state.name || game.library.identity?.name || '덱코';
-      convertFrom = game.soloId;
-      game.save();
-      showLibrary();
+      const sourceId = game.soloId;
+      if (__IOS_SOLO__ || !sourceId || game.owner) return;
+      game.sync();
+      if (!game.save()) return void game.notice('원래 마을을 저장하지 못했어요. 공유로 바꾸지 않았어요.');
       const s = game.state;
+      const { kind, color, homeStyle } = s;
+      const name = s.name || game.library.identity?.name || '덱코';
+      const { xp, affection, hunger } = viewGrowth(s, game.worldNow());
       const carry: Carry = {
         ground: s.ground,
         pocket: s.pocket,
-        coins: Math.min(99_999, Math.floor(s.coins)),
+        coins: s.coins,
         harvest: s.harvest,
         fruit: s.fruit,
         fish: s.fish,
@@ -762,11 +758,16 @@ export function arrival(
         accessory: s.accessory,
         roof: s.roof,
         decor: s.decor,
-        xp: s.xp,
-        affection: s.affection,
-        hunger: s.hunger,
+        xp,
+        affection,
+        hunger,
       };
-      join(newWorldId(), { name, kind, color }, game.worldTitle, account.signedIn, false, game.layout.recipe, carry);
+      showLibrary();
+      join(newWorldId(), { name, kind, color, homeStyle }, game.worldTitle, account.signedIn, false, {
+        sourceId,
+        map: game.layout.recipe ?? null,
+        carry,
+      });
     },
     visit(room: string) {
       if (__IOS_SOLO__) return;

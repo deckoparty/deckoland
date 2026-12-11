@@ -243,7 +243,10 @@ export class Game {
   layout = loadLayout();
   farmSelection: { op: FarmOp; crop?: CropId } | null = null;
   outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
-  soloId: string | null = null;
+  private soloWorldId: string | null = null;
+  get soloId(): string | null {
+    return this.soloWorldId;
+  }
   worldTitle = '';
   homeSlots: readonly number[] = [];
   /** The title-screen friends who live in the solo village (empty in shared villages). */
@@ -406,7 +409,7 @@ export class Game {
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
     };
     this.latestCatch = undefined;
-    this.soloId = id;
+    this.soloWorldId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
     this.useMap(this.state.map);
@@ -442,8 +445,31 @@ export class Game {
     return { x: home.decor.x + 18, y: home.door.y };
   }
 
+  acceptSharedSession(room: string, owner: string, name: string, map: MapRecipe | undefined, resuming: boolean): void {
+    this.closeSoloSession();
+    this.state = { ...this.freshState(), name, map };
+    this.owner = owner;
+    this.worldState = null;
+    if (!resuming || this.activeRoom !== room) {
+      this.latestCatch = undefined;
+      this.homeSlots = [];
+    }
+    this.activeRoom = room;
+    this.useMap(map);
+  }
+
+  closeSoloSession(): void {
+    if (this.soloWorldId === null) return;
+    this.soloWorldId = null;
+    this.npcs = [];
+    this.squirrelTalk = null;
+    this.farmSelection = null;
+    this.cancelOutdoor();
+    this.tool = 'hand';
+  }
+
   save(): boolean {
-    return this.soloId === null || storeObject(soloKey(this.soloId), this.state);
+    return !!this.owner || this.soloWorldId === null || storeObject(soloKey(this.soloWorldId), this.state);
   }
 
   saveView(): void {

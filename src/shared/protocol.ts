@@ -41,11 +41,24 @@ export const joinSchema = z.object({
   create: z.boolean().optional(),
   title: z.string().optional(),
   resume: z.boolean().optional(),
-  /** Only read when a village is created: lets a solo island become a shared village with the same terrain. */
-  map: mapRecipeSchema.optional(),
-  /** Only read when a village is created: the solo village's belongings, carried over as they are. */
-  carry: carrySchema.optional(),
 });
+
+// Only the first resident of a new world can import a solo save. The ordinary
+// join path must never turn a failed import into a new empty island.
+export const MAX_VILLAGE_IMPORT_BYTES = 1024 * 1024;
+export const importVillageSchema = z.object({
+  type: z.literal('import-village'),
+  room: z.string(),
+  name: z.string(),
+  title: z.string(),
+  kind: z.string().optional(),
+  color: z.string().optional(),
+  homeStyle: z.enum(HOME_STYLES).optional(),
+  account: z.boolean(),
+  map: mapRecipeSchema.nullable(),
+  carry: carrySchema,
+});
+export type ImportVillageMessage = z.infer<typeof importVillageSchema>;
 
 /** Action payloads stay loosely typed here; `applyAction` reports bad fields as a failed result. */
 export const actionSchema = z.object({
@@ -76,6 +89,7 @@ export type PasskeyMode = z.infer<typeof passkeyMode>;
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   joinSchema,
+  importVillageSchema,
   moveFields.extend({ type: z.literal('move') }),
   jumpMessage,
   z.object({ type: z.literal('chat'), text: z.string() }),

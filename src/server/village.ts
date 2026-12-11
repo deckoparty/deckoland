@@ -4,7 +4,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { z } from 'zod';
 import { avatarColor } from '../shared/avatar';
-import { carrySchema } from '../shared/carry';
 import { followClimb, validClimbSpot } from '../shared/climb';
 import {
   CHAT_COOLDOWN_MS,
@@ -30,20 +29,17 @@ import { DEFAULT_HOME_STYLE, readHomeStyle } from '../shared/house-style';
 import { INCOME_MINUTE_MS } from '../shared/income';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
-import {
-  CURRENT_ISLAND_VERSION,
-  hasIslandFinish,
-  mapRecipeSchema,
-  newMapRecipe,
-  upgradeMap,
-} from '../shared/map-recipe';
+import { CURRENT_ISLAND_VERSION, hasIslandFinish, newMapRecipe, upgradeMap } from '../shared/map-recipe';
 import { allowedVillageOrigin, IOS_ORIGIN } from '../shared/mobile';
 import { keepExistingTools } from '../shared/pocket';
 import {
   type ActionMessage,
   actionSchema,
   type ChatEntry,
+  type ImportVillageMessage,
+  importVillageSchema,
   jumpMessage,
+  MAX_VILLAGE_IMPORT_BYTES,
   moveFields,
   type PasskeyMode,
   passkeyFinish,
@@ -235,15 +231,25 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  private async join(ws: WebSocket, input: z.infer<typeof joinEnvelope>): Promise<void> {
+  private async join(ws: WebSocket, input: z.infer<typeof joinEnvelope> | ImportVillageMessage): Promise<void> {
     const init = attachmentOf(ws);
+    const imported = input.type === 'import-village' ? input : undefined;
+    const joining = input.type === 'join' ? input : undefined;
     const name = cleanText(input.name, NAME_MAX_LENGTH);
     if (!init || init.hash || !name || roomCode(input.room) !== init.room) {
       ws.close(1008, 'invalid join');
       return;
     }
-    const candidate = typeof input.token === 'string' && TOKEN_PATTERN.test(input.token) ? input.token : null;
-    const resume = typeof input.session === 'string' && TOKEN_PATTERN.test(input.session) ? input.session : null;
+    if (joining && ('map' in joining || 'carry' in joining)) {
+      this.send(ws, { type: 'error', message: '앱을 업데이트한 뒤 마을 공유 전환을 다시 시도해 주세요.' });
+      ws.close(1008, 'old import format');
+      return;
+    }
+    const creating = !!imported || joining?.create === true;
+    const token = joining?.token;
+    const sessionToken = joining?.session;
+    const candidate = typeof token === 'string' && TOKEN_PATTERN.test(token) ? token : null;
+    const resume = typeof sessionToken === 'string' && TOKEN_PATTERN.test(sessionToken) ? sessionToken : null;
     const fresh = crypto.randomUUID();
     // Hash credentials before touching live state; only hashes are persisted.
     const [supplied, session, generated] = await Promise.all([
@@ -256,7 +262,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     if (ws.readyState !== 1 || !attachment || attachment.hash) return;
     const time = now();
     const space = this.store.read();
-    if (INVITE_PATTERN.test(attachment.room) && !space.profiles.length && input.create !== true) {
+    if (INVITE_PATTERN.test(attachment.room) && !space.profiles.length && !creating) {
       this.send(ws, { type: 'error', message: '아직 열리지 않은 마을이에요. 초대 링크를 다시 확인해 주세요.' });
       ws.close(1008, 'space not found');
       return;
@@ -272,12 +278,12 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       : space.profiles.find(
           (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
         );
-    if (accountOnly && (!google || (!profile && input.resume === true))) {
+    if (accountOnly && (!google || (!profile && joining?.resume === true))) {
       this.send(ws, { type: 'error', message: '이 마을에 연결한 Google 계정으로 다시 로그인해 주세요.' });
       ws.close(1008, 'account required');
       return;
     }
-    if (!profile && (input.resume === true || input.session != null || input.token != null)) {
+    if (!profile && (joining?.resume === true || sessionToken != null || token != null)) {
       this.send(ws, {
         type: 'error',
         message: '저장된 주민 정보를 확인하지 못했어요. 처음 들어간 브라우저나 패스키로 다시 시도해 주세요.',
@@ -285,7 +291,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       ws.close(1008, 'invalid saved profile');
       return;
     }
-    if (!profile && input.create === true && space.profiles.length) {
+    if ((imported || (!profile && creating)) && space.profiles.length) {
       this.send(ws, { type: 'error', message: '이미 만들어진 마을이에요. 새 월드를 다시 만들어 주세요.' });
       ws.close(1008, 'space exists');
       return;
@@ -294,11 +300,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     if (!profile) {
       if (!space.profiles.length) space.title = cleanText(input.title, WORLD_TITLE_MAX_LENGTH) ?? `${name}의 마을`;
       // Explicit creation of an empty space is the only time its geography can change.
-      if (!space.profiles.length && input.create === true) {
-        // A solo island turned into a shared village keeps its terrain; anything invalid falls back to a fresh island.
-        const sent = mapRecipeSchema.safeParse(input.map);
-        space.map ??= sent.success
-          ? sent.data
+      if (!space.profiles.length && creating) {
+        space.map = imported
+          ? (imported.map ?? undefined)
           : newMapRecipe(this.env.KEEP_LEGACY_ISLANDS === '1' ? 1 : CURRENT_ISLAND_VERSION);
       }
       const willUpgrade =
@@ -307,23 +311,24 @@ export class VillageSpace extends DurableObject<VillageEnv> {
         !hasIslandFinish(space.map) &&
         this.allUsers(space).length === 0;
       profile = createProfile(generated, space.profiles.length, name, willUpgrade || hasIslandFinish(space.map));
-      if (first && !space.profiles.length && input.create === true) {
-        // The first resident of a village made from a solo one brings its belongings along.
-        const carried = carrySchema.safeParse(input.carry);
-        if (carried.success) {
-          const { ground, xp, affection, hunger, ...mine } = carried.data;
-          space.ground = ground;
-          Object.assign(profile, mine, { xp, affection, hunger, growthAt: time });
-        }
+      if (imported) {
+        const { ground, ...mine } = imported.carry;
+        space.ground = ground;
+        Object.assign(profile, mine, { growthAt: time });
       }
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
-      // Only first admission assigns a style. Missing legacy data must remain absent on resume.
-      profile.homeStyle = readHomeStyle(input.homeStyle) ?? DEFAULT_HOME_STYLE;
+      const style = readHomeStyle(input.homeStyle);
+      profile.homeStyle = imported ? style : (style ?? DEFAULT_HOME_STYLE);
       if (accountOnly && google) profile.account = google;
     }
-    this.admit(ws, attachment, space, profile, { first, token: accountOnly ? null : first ? fresh : candidate });
+    // Imports need a durable local fallback before the browser hides the original,
+    // even if indexing the imported world in the Google account hasn't finished yet.
+    this.admit(ws, attachment, space, profile, {
+      first,
+      token: imported ? fresh : accountOnly ? null : first ? fresh : candidate,
+    });
   }
 
   private admit(
@@ -620,7 +625,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     );
     attachment.updated = time;
     const bytes = typeof raw === 'string' ? new TextEncoder().encode(raw).length : Infinity;
-    if (typeof raw !== 'string' || bytes > PASSKEY_MAX_BYTES || attachment.tokens < 1) {
+    const pending = !attachment.hash && time <= (attachment.joinBy ?? 0);
+    const limit = pending ? MAX_VILLAGE_IMPORT_BYTES : PASSKEY_MAX_BYTES;
+    if (typeof raw !== 'string' || bytes > limit || attachment.tokens < 1) {
       ws.close(1008, 'invalid message rate or size');
       return;
     }
@@ -635,8 +642,17 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       return;
     }
     if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+    if (pending && 'type' in input && input.type === 'import-village') {
+      const imported = importVillageSchema.safeParse(input);
+      if (imported.success) await this.join(ws, imported.data);
+      else {
+        this.send(ws, { type: 'error', message: '혼자 마을 저장을 확인하지 못했어요. 원래 마을은 그대로 있어요.' });
+        ws.close(1008, 'invalid village import');
+      }
+      return;
+    }
     const finish = passkeyFinish.safeParse(input);
-    if (bytes > MAX_MESSAGE_BYTES && !finish.success) {
+    if (bytes > PASSKEY_MAX_BYTES || (bytes > MAX_MESSAGE_BYTES && !finish.success)) {
       ws.close(1008, 'invalid message size');
       return;
     }

@@ -1,19 +1,29 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 
-import type { Carry } from '../shared/carry';
-import { INVITE_PATTERN } from '../shared/content';
+import { INVITE_PATTERN, TOKEN_PATTERN } from '../shared/content';
 import { FISH_IDS } from '../shared/fishing';
 import type { HomeStyle } from '../shared/house-style';
 import { HARBOR } from '../shared/island';
 import type { MailResponse } from '../shared/mail';
-import { type MapRecipe, mapRecipeSchema } from '../shared/map-recipe';
-import type { ChatEntry, PasskeyMode, Presence, SelfState } from '../shared/protocol';
+import { mapRecipeSchema } from '../shared/map-recipe';
+import {
+  type ChatEntry,
+  type ImportVillageMessage,
+  MAX_VILLAGE_IMPORT_BYTES,
+  type PasskeyMode,
+  type Presence,
+  type SelfState,
+} from '../shared/protocol';
 import type { Point } from '../shared/village';
 import type { Game, Peer } from './app';
 import { isIosApp, networkOrigin } from './mobile';
 import { passkeyProof } from './passkeys';
 import { el } from './ui/dom';
-import { sharedLabel } from './world-library';
+import { type SharedWorld, sharedLabel } from './world-library';
+
+export interface VillageConversion extends Pick<ImportVillageMessage, 'map' | 'carry'> {
+  sourceId: string;
+}
 
 export interface NetHooks {
   /** Repaints the chat log after room history changes. */
@@ -65,8 +75,7 @@ export function connect(
     useAccount = false,
     accountResume = false,
     arriveByBoat = false,
-    map,
-    carry,
+    conversion,
   }: {
     resuming?: boolean;
     kind?: string;
@@ -77,8 +86,7 @@ export function connect(
     useAccount?: boolean;
     accountResume?: boolean;
     arriveByBoat?: boolean;
-    map?: MapRecipe;
-    carry?: Carry;
+    conversion?: VillageConversion;
   } = {},
 ): void {
   if (__BUILD_TARGET__ === 'solo') {
@@ -132,7 +140,24 @@ export function connect(
   ws.onopen = () => {
     if (game.socket !== ws) return;
     if (usePasskey) game.send({ type: 'passkey-start', mode: 'sign-in' });
-    else {
+    else if (conversion && title !== undefined) {
+      const raw = JSON.stringify({
+        type: 'import-village',
+        room,
+        name,
+        title,
+        kind,
+        color,
+        homeStyle,
+        account: useAccount,
+        map: conversion.map,
+        carry: conversion.carry,
+      } satisfies ImportVillageMessage);
+      if (new TextEncoder().encode(raw).length > MAX_VILLAGE_IMPORT_BYTES) {
+        failure = '마을 저장이 너무 커서 공유로 바꾸지 못했어요. 원래 마을은 그대로 있어요.';
+        ws.close();
+      } else ws.send(raw);
+    } else {
       const session = resuming ? game.passkeySession : undefined;
       const token = session ? undefined : (game.guestToken ?? saved?.token);
       game.send({
@@ -144,8 +169,6 @@ export function connect(
         homeStyle,
         create: title !== undefined,
         title,
-        map: title !== undefined ? map : undefined,
-        carry: title !== undefined ? carry : undefined,
         token: game.accountJoined ? undefined : token,
         session: game.accountJoined ? undefined : session,
         account: game.accountJoined,
@@ -233,11 +256,7 @@ export function connect(
       const oldPos = { ...game.p };
       const oldSlot = game.slot;
       const oldLayout = game.layout;
-      game.state = { ...game.freshState(), name, map: recipe.data };
-      game.owner = m.id as string;
-      if (!resuming || game.activeRoom !== room) game.latestCatch = undefined;
-      game.activeRoom = room;
-      game.useMap(recipe.data);
+      game.acceptSharedSession(room, m.id as string, name, recipe.data, resuming);
       game.world(m.world as never);
       game.setSlot(m.slot as number);
       const position = m.position as Partial<Point> | undefined;
@@ -261,23 +280,30 @@ export function connect(
         game.p = game.layout.walking.arrival(HARBOR, (x, y) => game.isClear(x, y));
       }
       game.worldTitle = game.worldState?.title || sharedLabel(room);
-      const persisted =
-        game.accountJoined ||
-        game.library.remember({
-          mode: 'shared',
-          id: room,
-          title: game.worldTitle,
-          name: game.profileName,
-          token: game.guestToken,
-          founder: game.slot === 0,
-        });
+      const shared: SharedWorld = {
+        mode: 'shared',
+        id: room,
+        title: game.worldTitle,
+        name: game.profileName,
+        token: game.guestToken,
+        founder: game.slot === 0,
+      };
+      const persisted = conversion
+        ? !!shared.token &&
+          TOKEN_PATTERN.test(shared.token) &&
+          game.library.rememberConversion(conversion.sourceId, { ...shared, token: shared.token })
+        : game.accountJoined || game.library.remember(shared);
       el('netState').textContent = '멀티플레이 월드';
       hooks.drawLog();
       game.publish(true);
       hooks.closePanel();
       if (!resuming)
         game.notice(
-          persisted ? `${game.worldTitle}에 오신 걸 환영해요!` : '이 브라우저에 주민 정보를 저장하지 못했어요.',
+          persisted
+            ? `${game.worldTitle}에 오신 걸 환영해요!`
+            : conversion
+              ? '공유 마을의 주민 정보를 저장하지 못했어요. 원래 마을은 그대로 있어요.'
+              : '이 브라우저에 주민 정보를 저장하지 못했어요.',
         );
     } else if (type === 'mail-unread' || type === 'mail-inbox' || type === 'mail-result') {
       hooks.mail?.(m as unknown as MailResponse);
@@ -362,7 +388,7 @@ export function leaveWorld(game: Game): void {
   game.socket = null;
   ws?.close();
   game.state = game.freshState();
-  game.soloId = null;
+  game.closeSoloSession();
   game.owner = null;
   game.worldState = null;
   game.onlineSelf = null;
