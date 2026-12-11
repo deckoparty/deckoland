@@ -1,5 +1,4 @@
-// Prototype data contract for a new island recipe. Do not wire it into v1–v3
-// or edit their cells, scenery, walks, save payloads, or recipe defaults.
+// Deterministic v4 terrain. The earlier island recipes keep their own geometry.
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { HARBOR } from './island';
 import type { Point } from './map';

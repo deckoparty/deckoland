@@ -34,7 +34,6 @@ import {
   type GroundState,
   groundSchema,
   type LandAction,
-  type OutdoorConnector,
   outdoorAt,
   REACH,
   type Tool,
@@ -211,7 +210,6 @@ export class Game {
   state: Profile = this.freshState();
   layout = loadLayout();
   outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
-  outdoorConnector?: OutdoorConnector;
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
@@ -246,6 +244,7 @@ export class Game {
   heading: Point = { x: 0, y: 1 };
   private elevationSequence = 0;
   jumpPending = false;
+  hopVisual?: { from: Point; to: Point; at: number };
   private jumpRetry = 0;
   /** Seconds since the scene started; drives animation. */
   t = 0;
@@ -319,6 +318,7 @@ export class Game {
     this.fx = [];
     this.fishingReel = undefined;
     this.resourceSwing = undefined;
+    this.hopVisual = undefined;
   }
 
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
@@ -845,7 +845,6 @@ export class Game {
       target.item?.id,
       target.item?.rotation,
       occupants,
-      this.outdoorConnector,
     );
   }
 
@@ -1270,6 +1269,8 @@ export class Game {
 
   jumpTarget(): number | undefined {
     if (
+      this.hut ||
+      this.outdoorMode ||
       this.jumpPending ||
       this.riding ||
       this.indoors ||
@@ -1296,6 +1297,7 @@ export class Game {
   resetElevationConnection(): void {
     this.elevationSequence = 0;
     this.jumpPending = false;
+    this.hopVisual = undefined;
     window.clearTimeout(this.jumpRetry);
   }
 
@@ -1307,16 +1309,24 @@ export class Game {
     this.vx = this.vy = 0;
   }
 
+  private landHop(to: Point): void {
+    this.hopVisual = { from: this.p, to, at: this.t };
+    this.correctElevationPosition(to.x, to.y);
+    this.sound.beep(398, 0.08);
+  }
+
   receiveElevationJump(sequence: number, ok: boolean, x: number, y: number, hunger: number): void {
     if (!this.jumpPending || sequence !== this.elevationSequence || !Number.isFinite(hunger)) return;
     this.jumpPending = false;
     window.clearTimeout(this.jumpRetry);
-    this.correctElevationPosition(x, y);
+    if (ok) this.landHop({ x, y });
+    else {
+      this.correctElevationPosition(x, y);
+      this.notice('지금은 뛰어넘을 수 없어요.');
+    }
     this.state.hunger = hunger;
     // The authoritative reply is already settled to server time; do not decay it twice.
     this.state.growthAt = this.worldNow();
-    if (ok) this.sound.beep(398, 0.08);
-    else this.notice('지금은 뛰어넘을 수 없어요.');
   }
 
   jump(): void {
@@ -1366,9 +1376,7 @@ export class Game {
     this.state.hunger = result.state.hunger;
     this.state.growthAt = growth.growthAt;
     this.state.affection = growth.affection;
-    const landing = cellCenter(to);
-    this.correctElevationPosition(landing.x, landing.y);
-    this.sound.beep(398, 0.08);
+    this.landHop(cellCenter(to));
     this.save();
   }
 

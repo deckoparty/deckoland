@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { cellAt } from '../../src/shared/grid';
 
 test('served v4 island recipes draw unlike coastlines and retain the selected family on reload', async ({
   page,
@@ -8,6 +9,8 @@ test('served v4 island recipes draw unlike coastlines and retain the selected fa
   await page.goto('/?test&intro');
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   const examples = [
+    { id: 'a9553817880e93a3b5c1113df5d3a0f5', title: '만 테스트', family: 'inlet' },
+    { id: 'b9553817880e93a3b5c1113df5d3a0f5', title: '폭포 테스트', family: 'waterfall' },
     { id: 'e9553817880e93a3b5c1113df5d3a0f5', title: '습지 테스트', family: 'wetlands' },
     { id: 'f9553817880e93a3b5c1113df5d3a0f5', title: '반도 테스트', family: 'peninsula' },
   ] as const;
@@ -59,3 +62,64 @@ test('served v4 island recipes draw unlike coastlines and retain the selected fa
   }
   expect(new Set(hashes).size).toBe(examples.length);
 });
+
+for (const hasTouch of [false, true]) {
+  test.describe(hasTouch ? 'touch cliff traversal' : 'keyboard cliff traversal', () => {
+    test.use({ hasTouch, reducedMotion: 'reduce' });
+
+    test('a deliberate hop charges four; an attempt on flat ground charges nothing', async ({ page }, info) => {
+      const id = 'e9553817880e93a3b5c1113df5d3a0f5';
+      const map = { version: 4, seed: id, family: 'inlet' } as const;
+      // A dry ground-to-shelf boundary north of the inlet village, away from natural ramps.
+      const { low, high, from, key } = { low: 235, high: 168, from: { x: 264, y: 126 }, key: 'ArrowUp' };
+      await page.clock.setFixedTime(new Date('2026-06-01T03:00:00Z'));
+      await page.goto('/?test&intro');
+      await page.evaluate(
+        ({ id, map }) => {
+          const title = '단층 테스트';
+          localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { id, title, mode: 'solo' } }));
+          localStorage.setItem(
+            `deckoland-solo-${id}`,
+            JSON.stringify({ map, name: '덱코', hunger: 80, growthAt: Date.now(), time: 'day' }),
+          );
+        },
+        { id, map },
+      );
+      await page.reload();
+      await page.getByRole('button', { name: '단층 테스트', exact: true }).click();
+      await expect(page.locator('#arrival')).toBeHidden();
+      const state = () =>
+        page.evaluate(() => {
+          const { p, route, hunger } = window.deckoTest.get();
+          return { p, route, hunger };
+        });
+      const before = await state();
+      await page.keyboard.press('Space');
+      expect(await state()).toEqual(before);
+      expect(await page.evaluate((p) => window.deckoTest.go(p), from)).toBe(true);
+      await expect
+        .poll(
+          async () => {
+            const { p, route } = await state();
+            return !route && Math.hypot(p.x - from.x, p.y - from.y) < 4;
+          },
+          { timeout: 25_000 },
+        )
+        .toBe(true);
+      await page.keyboard.down(key);
+      const jump = page.getByRole('button', { name: '뛰어넘기' });
+      try {
+        await expect(jump).toBeVisible();
+      } finally {
+        await page.keyboard.up(key);
+      }
+      expect(cellAt((await state()).p)).toBe(low);
+      await page.screenshot({ path: info.outputPath('terrace-edge.png') });
+      if (hasTouch) await jump.tap();
+      else await page.keyboard.press('Space');
+      await expect.poll(async () => cellAt((await state()).p)).toBe(high);
+      expect((await state()).hunger).toBe(before.hunger - 4);
+      await expect(jump).toBeHidden();
+    });
+  });
+}

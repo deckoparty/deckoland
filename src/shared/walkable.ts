@@ -92,6 +92,7 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
     waterAt,
     clear,
     arrival,
+    elevation,
     // Do not feed new western coastal cells into v1's existing vegetation/gardening recipe.
     gardenClear: (x: number, y: number) =>
       (grid ? grid.garden.contains(x, y) : onIsland(x, y, gardenShore)) && clear(x, y),

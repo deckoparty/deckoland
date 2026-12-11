@@ -41,6 +41,14 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     const center = cellCenter(id);
     return { tier, surface: tile.surface === 'ground' ? 'ground' : 'water', walkable: clear(center.x, center.y) };
   };
+  const canStand = ({ x, y }: Point) => elevation.heightAt(x, y) !== null && clear(x, y);
+  const drySpan = (from: Point, to: Point): boolean => {
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2));
+    for (let i = 0; i <= n; i++) {
+      if (!canStand({ x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n })) return false;
+    }
+    return true;
+  };
   const outdoor = (ground as { outdoor?: Record<string, OutdoorRoute | null> }).outdoor;
   const stairs = new Map<string, NonNullable<ReturnType<StairLookup>>>();
   for (const route of Object.values(outdoor ?? {})) {
@@ -58,6 +66,13 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     if (steps?.low === route.anchor) stairs.set(steps.edge, steps);
   }
   const findStair: StairLookup = (key) => stairs.get(key);
+  function canPlaceConnector(low: number, high: number): boolean {
+    return (
+      !elevation.blueprint.canWalkEdge(low, high) &&
+      canPlaceStair(low, high, lookup, findStair, () => false)?.low === low &&
+      drySpan(cellCenter(low), cellCenter(high))
+    );
+  }
 
   // Base edges include the starter bridge and natural ramps, never a water jump.
   const edge = (from: number, to: number) =>
@@ -67,7 +82,6 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
       elevation.blueprint.canWalkEdge(from, to) ||
       planElevationMove(from, to, 'walk', lookup, findStair, 0).ok);
 
-  const canStand = ({ x, y }: Point) => elevation.heightAt(x, y) !== null && clear(x, y);
   function segment(from: Point, to: Point): boolean {
     if (!canStand(to)) return false;
     const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2));
@@ -129,5 +143,5 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     return to;
   }
 
-  return { lookup, findStair, segment, jumpLanding };
+  return { lookup, findStair, canPlaceConnector, segment, jumpLanding };
 }

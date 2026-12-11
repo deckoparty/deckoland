@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { applyAction, createProfile, emptySpace, type User } from '../../src/server/rules';
+import { createElevationMovement } from '../../src/shared/elevation-movement';
 import { cellAt, cellCenter, groundSchema, legacyGarden, outdoorAt } from '../../src/shared/gardening';
-import { legacyLayout } from '../../src/shared/layout';
-import { outdoorPlacementCells } from '../../src/shared/outdoor-catalog';
+import { loadLayout } from '../../src/shared/layout';
+import { type OutdoorRotation, outdoorConnectorTarget, outdoorPlacementCells } from '../../src/shared/outdoor-catalog';
 import { pocketSchema } from '../../src/shared/pocket';
 import { ACTION_PLACES } from '../../src/shared/village';
 
@@ -59,31 +60,64 @@ test('buy, rotate, share, collide, and recover an owned furnishing through world
   expect(act('lift-again', 'tend', { op: 'lift-outdoor', index: second }).result.ok).toBe(false);
 });
 
-test('legacy stairs require a current world connector adapter; placed edge reserves both cells', () => {
+test('real stair landings reserve both tiers, restore free two-way walking, and release the edge on pickup', () => {
   const space = emptySpace();
   const profile = createProfile('hash', 0, '집주인');
   profile.pocket.outdoor = { ramp: 1 };
-  const anchor = cellAt({ x: -1584, y: 918 });
-  const { x, y } = cellCenter(anchor);
-  const player = { id: 'p', x: x + 44, y };
-  const user = { profile, player };
-  const input = { id: 'ramp-denied', action: 'tend', op: 'place-outdoor', kind: 'ramp', index: anchor, rotation: 2 };
+  const legacy = cellAt({ x: -1584, y: 918 });
+  const user: User = { profile, player: { id: 'p', ...cellCenter(legacy) } };
+  const input = { id: 'ramp', action: 'tend', op: 'place-outdoor', kind: 'ramp', index: legacy, rotation: 2 };
   expect(applyAction(user, space, input, 1000).result.ok).toBe(false);
-  expect(space.ground.outdoor).toBeUndefined();
-  const high = cellAt({ x, y: y + 36 });
+  expect(profile.pocket.outdoor).toEqual({ ramp: 1 });
+
+  space.map = { version: 4, seed: 'e9553817880e93a3b5c1113df5d3a0f5', family: 'inlet' };
+  const { terrain, walking, garden } = loadLayout(space.map);
+  const elevation = terrain.elevation!;
+  const move = () =>
+    createElevationMovement(
+      elevation,
+      space.ground,
+      (x, y) => walking.clear(x, y) && !garden.blockedByObject(space.ground, x, y),
+    );
+  const initial = move();
+  let landings: { low: number; high: number; rotation: OutdoorRotation } | undefined;
+  for (const low of elevation.blueprint.cellIds) {
+    if (!garden.editableCell(low)) continue;
+    for (const rotation of [0, 1, 2, 3] as const) {
+      const high = outdoorConnectorTarget(low, rotation);
+      if (high === undefined || !garden.editableCell(high) || !initial.canPlaceConnector(low, high)) continue;
+      const from = cellCenter(low);
+      const pocket = { ...profile.pocket };
+      if (garden.tendOutdoor({ ...space.ground }, pocket, from, '0', 'place-outdoor', low, 'ramp', rotation).ok) {
+        landings = { low, high, rotation };
+        break;
+      }
+    }
+    if (landings) break;
+  }
+  expect(landings).toBeDefined();
+  const { low, high, rotation } = landings!;
+  const lowPoint = cellCenter(low);
+  const highPoint = cellCenter(high);
+  Object.assign(user.player, highPoint);
+  expect(initial.segment(lowPoint, highPoint)).toBe(false);
   expect(
-    applyAction(
-      user,
-      space,
-      { ...input, id: 'ramp-placed' },
-      1001,
-      [],
-      legacyLayout,
-      (a, b) => a === anchor && b === high,
-    ).result.ok,
+    applyAction(user, space, { ...input, id: 'reversed', index: high, rotation: (rotation + 2) % 4 }, 1001).result.ok,
+  ).toBe(false);
+  expect(profile.pocket.outdoor).toEqual({ ramp: 1 });
+  Object.assign(user.player, lowPoint);
+  expect(applyAction(user, space, { ...input, id: 'placed', index: low, rotation }, 1002).result.ok).toBe(true);
+  expect(profile.pocket.outdoor).toEqual({});
+  expect(outdoorPlacementCells(outdoorAt(space.ground, high)!)).toEqual([low, high]);
+  space.ground = groundSchema.parse(JSON.parse(JSON.stringify(space.ground)));
+  const saved = move();
+  expect(saved.segment(lowPoint, highPoint)).toBe(true);
+  expect(saved.segment(highPoint, lowPoint)).toBe(true);
+  expect(
+    applyAction(user, space, { id: 'lift', action: 'tend', op: 'lift-outdoor', index: high }, 1003).result.ok,
   ).toBe(true);
-  expect(outdoorPlacementCells(outdoorAt(space.ground, high)!)).toEqual([anchor, high]);
-  expect(legacyGarden.blockedByObject(space.ground, x, y + 36)).toBe(false);
+  expect(profile.pocket.outdoor).toEqual({ ramp: 1 });
+  expect(move().segment(lowPoint, highPoint)).toBe(false);
 });
 
 test('old saves stay empty and invalid saved footprint overlays fail to load', () => {

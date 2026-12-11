@@ -12,8 +12,8 @@ import { BRIDGE_LANDING, type Walkable } from '../../src/shared/walkable';
 const seedAt = (i: number) => createHash('sha256').update(`seed-suite:${i}`).digest('hex').slice(0, 32);
 const recipeAt = (i: number) => ({ version: 3, seed: seedAt(i) }) as const;
 
-test('only new islands get v3; all finished and migrated recipes keep their identities', () => {
-  expect(newMapRecipe(CURRENT_ISLAND_VERSION)).toMatchObject({ version: 3 });
+test('only new islands get v4; all finished and migrated recipes keep their identities', () => {
+  expect(newMapRecipe(CURRENT_ISLAND_VERSION)).toMatchObject({ version: 4 });
   const v1 = newMapRecipe(1);
   const v2 = { version: 2, seed: seedAt(2), grove: 'coastal-palms' } as const;
   const v3 = recipeAt(0);

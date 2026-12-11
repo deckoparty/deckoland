@@ -17,7 +17,7 @@ export const mapRecipeSchema = z.discriminatedUnion('version', [
   z.object({ version: z.literal(4), seed, family: z.enum(TERRAIN_FAMILIES).optional() }),
 ]);
 export type MapRecipe = z.infer<typeof mapRecipeSchema>;
-export const CURRENT_ISLAND_VERSION = 3;
+export const CURRENT_ISLAND_VERSION = 4;
 
 type FinishedIsland = Extract<MapRecipe, { version: 2 | 3 | 4 }>;
 

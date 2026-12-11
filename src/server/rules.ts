@@ -15,7 +15,6 @@ import {
 } from '../shared/content';
 import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../shared/fishing';
 import { needsPlacementSpace } from '../shared/furniture';
-import type { OutdoorConnector } from '../shared/gardening';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
 import { award, beginWalk, endWalk, type Growth, newGrowth, viewGrowth } from '../shared/growth';
@@ -291,7 +290,6 @@ export function applyAction(
   now: number,
   occupants: Point[] = [],
   { walking, garden }: Layout = loadLayout(space.map),
-  outdoorConnector?: OutdoorConnector,
 ): ActionOutcome {
   const { profile } = user;
   const expired = profile.busyUntil > 0 && now >= profile.busyUntil;
@@ -389,7 +387,6 @@ export function applyAction(
             m.kind,
             m.rotation,
             occupants,
-            outdoorConnector,
           );
           if (result.ok) mark(result.message, true);
           else message = result.message;

@@ -1,6 +1,7 @@
 // The village's editable ground. Cell IDs are stable in saves and on the wire; do not re-grid them.
 import { z } from 'zod';
 import { GROW_MS } from './content';
+import { createElevationMovement } from './elevation-movement';
 import {
   FURNITURE,
   FURNITURE_SPEC,
@@ -91,7 +92,6 @@ export function outdoorAt(state: GroundState, index: number): OutdoorPlacement |
 }
 
 export type OutdoorActionResult = { ok: boolean; message: string };
-export type OutdoorConnector = (low: number, high: number) => boolean;
 
 export const TOOLS = [
   'hand',
@@ -167,7 +167,10 @@ function legacyTrees(): Map<number, GridObject> {
 
 export type Garden = ReturnType<typeof createGarden>;
 
-export function createGarden({ brushesShrub, clear, gardenClear, isWater, starterReserved }: Walkable, recipe?: MapRecipe) {
+export function createGarden(
+  { brushesShrub, clear, elevation, gardenClear, isWater, starterReserved }: Walkable,
+  recipe?: MapRecipe,
+) {
   function workable(p: Point, west: boolean): boolean {
     if (inRect(BRIDGE_RESERVE, p.x, p.y) || starterReserved(p.x, p.y)) return false;
     if (
@@ -560,7 +563,6 @@ export function createGarden({ brushesShrub, clear, gardenClear, isWater, starte
     kind: unknown,
     rotation: unknown,
     occupants: readonly Point[] = [],
-    connector?: OutdoorConnector,
   ): OutdoorActionResult {
     const fail = (message: string): OutdoorActionResult => ({ ok: false, message });
     if (
@@ -598,9 +600,16 @@ export function createGarden({ brushesShrub, clear, gardenClear, isWater, starte
     const next = changeOutdoorStock(pocket.outdoor ?? {}, spec.id, -1);
     if (!next) return fail('가방에 필요한 물건이 없어요.');
     if (Object.keys(state.outdoor ?? {}).length >= OUTDOOR_WORLD_LIMIT) return fail('마을에 더 놓을 자리가 없어요.');
+    const tier = elevation?.blueprint.heightAt(index);
+    const connector =
+      spec.use === 'stairs' && elevation
+        ? createElevationMovement(elevation, state, (x, y) => clear(x, y) && !blockedByObject(state, x, y))
+            .canPlaceConnector
+        : undefined;
     const issue = outdoorPlacementIssue(item, {
       editable: (id) => {
         const center = cellCenter(id);
+        if (elevation && spec.use !== 'stairs' && elevation.blueprint.heightAt(id) !== tier) return false;
         if (editableCell(id)) return true;
         // Shore objects may use the dry bank strip; repeat house/bridge reserves and
         // sample the actual dry footprint rather than letting the object cover water.

@@ -1,13 +1,14 @@
 // Little island pictures for the new-village picker, drawn from the same terrain the game will build.
 import type { Point } from '../../shared/map';
-import { createVariedIsland } from '../../shared/varied-island';
+import type { MapRecipe } from '../../shared/map-recipe';
+import { createTerrain } from '../../shared/terrain';
 import { A_TERRAIN_INK as ink } from '../render/a-surfaces';
 
 // The island's outline fits inside these world bounds.
 const WORLD = { x: -1900, y: -560, w: 3600, h: 2040 };
 
-export function paintTerrainPreview(canvas: HTMLCanvasElement, seed: string): void {
-  const grid = createVariedIsland(seed).grid;
+export function paintTerrainPreview(canvas: HTMLCanvasElement, recipe: MapRecipe): void {
+  const { grid, elevation } = createTerrain(recipe);
   const c = canvas.getContext('2d');
   if (!c || !grid) return;
   const scale = Math.min((canvas.width - 10) / WORLD.w, (canvas.height - 10) / WORLD.h);
@@ -33,6 +34,16 @@ export function paintTerrainPreview(canvas: HTMLCanvasElement, seed: string): vo
   c.fill('evenodd');
   c.save();
   c.clip('evenodd');
+  if (elevation) {
+    for (const [tier, color] of [
+      [1, '#9cae75'],
+      [2, '#bccb92'],
+    ] as const) {
+      trace(elevation.shelves[tier].rings);
+      c.fillStyle = color;
+      c.fill('evenodd');
+    }
+  }
   for (const [shape, color] of [
     [grid.beach, ink.sand],
     [grid.river, ink.water],

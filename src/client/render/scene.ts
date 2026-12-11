@@ -649,6 +649,7 @@ export class VillageScene extends Phaser.Scene {
     fishingDirection?: number,
     dt = 0,
     riding = false,
+    lift = 0,
   ): void {
     const a = this.actor(id);
     const ground = y;
@@ -697,6 +698,7 @@ export class VillageScene extends Phaser.Scene {
       x += CART_SEAT.x * (a.left ? -1 : 1);
       y = ground + CART_SEAT.y;
     }
+    y -= lift;
     const origin = actorFoot(s, a.left);
     const faceY = y + h * spring * 0.51;
     a.shadow
@@ -795,6 +797,8 @@ export class VillageScene extends Phaser.Scene {
     const { x: fromX, y: fromY } = game.p;
     const speed = SPEED * (game.riding ? CART_SPEED : 1);
     const elevation = game.elevationMovement();
+    if (elevation && (x || y))
+      game.heading = Math.abs(x) >= Math.abs(y) ? { x: Math.sign(x), y: 0 } : { x: 0, y: Math.sign(y) };
     let dx = x;
     let dy = y;
     const next = game.route[0];
@@ -1227,10 +1231,15 @@ export class VillageScene extends Phaser.Scene {
         ? Math.min(1, (game.t - game.fishingReel.at) / 0.54)
         : Math.min(1, (now - (line?.castAt ?? now)) / 490);
       const angling = !line || this.quiet() ? 0 : Math.sin(Math.max(0, q) * Math.PI) * 0.1;
+      const hop = game.hopVisual;
+      const progress = hop && !this.quiet() ? Math.min(1, (game.t - hop.at) / 0.2) : 1;
+      const back = 1 - progress;
+      const x = hop && back ? game.p.x + (hop.from.x - hop.to.x) * back : game.p.x;
+      const y = hop && back ? game.p.y + (hop.from.y - hop.to.y) * back : game.p.y;
       this.showActor(
         'player',
-        game.p.x,
-        game.p.y,
+        x,
+        y,
         kind,
         color,
         this.travel,
@@ -1241,6 +1250,7 @@ export class VillageScene extends Phaser.Scene {
         line ? line.x - game.p.x : undefined,
         dt,
         game.riding,
+        back ? Math.sin(progress * Math.PI) * 15 : 0,
       );
     }
 

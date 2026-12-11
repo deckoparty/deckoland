@@ -113,7 +113,7 @@ test('the optional first-run settings keep the land preset and custom village na
     const state = JSON.parse(localStorage.getItem(`deckoland-solo-${world.id}`) ?? '{}');
     return { title: world.title, terrain: state.map };
   });
-  expect(saved).toEqual({ title: '노을 마을', terrain: { version: 3, seed: preset.seed } });
+  expect(saved).toEqual({ title: '노을 마을', terrain: preset.recipe });
 });
 
 test('the compact app preview opens and resumes directly inside the house', async ({ page }) => {
