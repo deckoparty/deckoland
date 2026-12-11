@@ -68,6 +68,8 @@ interface DeckoTestHandle {
     faceWidth: number;
     faceTexture: string;
     grabbed: boolean;
+    contact: boolean;
+    contactLean: number;
   } | null;
   groundAt(point: { x: number; y: number }): import('../shared/gardening').GroundKind;
   objectAt(point: { x: number; y: number }): import('../shared/gardening').GridObject['kind'] | null;

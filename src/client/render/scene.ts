@@ -5,7 +5,9 @@ import { HARBOR, HARBOR_BOAT } from '../../shared/island';
 import { houseMailbox } from '../../shared/mail';
 import { type Point, villageMap } from '../../shared/village';
 import type { Game } from '../app';
+import { moveAgainstObstacles } from '../movement';
 import type { Input } from '../ui/input';
+import { visibleLine } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
@@ -32,6 +34,7 @@ interface Actor {
   left: boolean;
   stride: number;
   turnDistance: number;
+  walkWeight: number;
 }
 
 type SourceImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
@@ -52,6 +55,12 @@ export class VillageScene extends Phaser.Scene {
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
   private idleStall = 0;
+  private wallContact = false;
+  private wallGap = Infinity;
+  private wallLean = 0;
+  private lastMoveHit = false;
+  private bumpDirection = 0;
+  private bumpAge = Infinity;
   private hudAt = 0;
   private starting = true;
   private boot = document.getElementById('loading');
@@ -395,7 +404,7 @@ export class VillageScene extends Phaser.Scene {
       const image = this.add.image(0, 0, sprite.body, actorTexture('red'));
       const face = this.add.image(0, 0, sprite.face);
       const hat = this.add.image(0, 0, 'stamp-leaf').setDisplaySize(64, 64);
-      a = { shadow, image, face, hat, left: false, stride: 0, turnDistance: 0 };
+      a = { shadow, image, face, hat, left: false, stride: 0, turnDistance: 0, walkWeight: 0 };
       this.actors.set(id, a);
     }
     return a;
@@ -413,6 +422,7 @@ export class VillageScene extends Phaser.Scene {
     sleeping = false,
     angling = 0,
     fishingDirection?: number,
+    dt = 0,
   ): void {
     const a = this.actor(id);
     const key = frameFor(kind);
@@ -425,13 +435,17 @@ export class VillageScene extends Phaser.Scene {
       if (Math.abs(a.turnDistance) >= 4.5) a.left = step.x < 0;
     } else a.turnDistance = 0;
     if (distance > 0.08) a.stride += distance * 0.165;
-    const moving = this.quiet() ? 0 : Math.min(1, distance / 2);
-    const sway = Math.sin(a.stride) * moving;
+    const quiet = this.quiet();
+    const moving = quiet ? 0 : Math.min(1, distance / 2);
+    if (id === 'player' && !quiet) a.walkWeight += (moving - a.walkWeight) * (1 - Math.exp(-dt * (moving ? 24 : 17)));
+    else a.walkWeight = moving;
+    const sway = Math.sin(a.stride) * a.walkWeight;
     const stepFrame = sway > 0.32 ? 1 : sway < -0.32 ? 2 : 0;
     const breath = this.quiet() ? 0 : Math.sin(this.app.t * 2.8) * 0.027;
     const spring = sleeping ? 0.22 + breath : id === 'player' ? this.spring : 0;
     const pull = !sleeping && id === 'player' ? this.pull : 0;
-    const tilt = sway * 0.023 + rest * 0.018 + pull + angling * (a.left ? 1 : -1);
+    const tilt =
+      sway * 0.023 + rest * 0.018 + pull + angling * (a.left ? 1 : -1) + (id === 'player' ? this.wallLean : 0);
     const { w, h } = avatarSize(s);
     const sprite = this.art.sprite(key, color);
     const origin = actorFoot(s, a.left);
@@ -487,6 +501,8 @@ export class VillageScene extends Phaser.Scene {
       width: a.image.displayWidth,
       faceWidth: a.face.displayWidth,
       faceTexture: a.face.texture.key,
+      contact: this.wallContact,
+      contactLean: this.wallLean,
       grabbed: this.grab !== null,
     };
   }
@@ -500,17 +516,6 @@ export class VillageScene extends Phaser.Scene {
     a.hat.setVisible(false);
   }
 
-  private move(dx: number, dy: number): void {
-    const p = this.app.p;
-    if (this.app.isClear(p.x + dx, p.y + dy)) {
-      p.x += dx;
-      p.y += dy;
-    } else {
-      if (this.app.isClear(p.x + dx, p.y)) p.x += dx;
-      if (this.app.isClear(p.x, p.y + dy)) p.y += dy;
-    }
-  }
-
   private walk(dt: number, x: number, y: number, analog = false): void {
     const game = this.app;
     const { x: fromX, y: fromY } = game.p;
@@ -521,8 +526,8 @@ export class VillageScene extends Phaser.Scene {
     if (!x && !y && next) {
       dx = next.x - game.p.x;
       dy = next.y - game.p.y;
-      if (Math.hypot(dx, dy) < SPEED * dt + 1.6) {
-        if (game.isClear(next.x, next.y)) game.p = { ...next };
+      if (Math.hypot(dx, dy) < SPEED * dt + 1.6 && visibleLine(game.p, next, (a, b) => game.isClear(a, b))) {
+        game.p = { ...next };
         game.route.shift();
         if (!game.route.length) {
           const done = game.target?.action ?? null;
@@ -545,7 +550,18 @@ export class VillageScene extends Phaser.Scene {
     }
     if (!length && Math.hypot(game.vx, game.vy) < 9) game.vx = game.vy = 0;
     const brush = game.layout.walking.brushesShrub(game.p.x, game.p.y) ? 0.86 : 1;
-    this.move(game.vx * dt * brush, game.vy * dt * brush);
+    const along = game.vx * dt * brush;
+    const down = game.vy * dt * brush;
+    const beforeMove = game.p;
+    const { hit, ...position } = moveAgainstObstacles(beforeMove, along, down, (a, b) => game.isClear(a, b));
+    game.p.x = position.x;
+    game.p.y = position.y;
+    this.lastMoveHit = hit;
+    if (hit && dt > 0 && !next) {
+      const braking = 1 - Math.exp(-dt * 29);
+      game.vx += ((position.x - fromX) / (dt * brush) - game.vx) * braking;
+      game.vy += ((position.y - fromY) / (dt * brush) - game.vy) * braking;
+    }
     // Another player may have placed a solid object after the route was planned.
     this.idleStall =
       game.idle === 'going-home' && next === game.route[0] && fromX === game.p.x && fromY === game.p.y
@@ -622,6 +638,7 @@ export class VillageScene extends Phaser.Scene {
     for (const f of game.fx) f.life += dt;
     game.fx = game.fx.filter((f) => f.life < f.duration);
 
+    this.lastMoveHit = false;
     if (!game.indoors && !game.arriving && !game.modal && !game.friendChat && !this.grab && game.idle !== 'sleeping') {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
       const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
@@ -644,6 +661,15 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const quiet = this.quiet();
+    if (!quiet && this.lastMoveHit && this.wallGap > 0.095 && this.bumpAge > 0.2) {
+      this.bumpAge = 0;
+      this.bumpDirection = Math.abs(game.heading.x) > 0.3 ? game.heading.x : 0;
+    } else this.bumpAge += dt;
+    this.wallGap = this.lastMoveHit ? 0 : this.wallGap + dt;
+    this.wallContact = this.lastMoveHit;
+    // A brief body settle only; no hit shake, no shove, and the feet stay put.
+    const bump = Math.min(1, this.bumpAge / 0.17);
+    this.wallLean = quiet ? 0 : this.bumpDirection * Math.sin(Math.PI * bump) * (1 - bump) * 0.067;
     const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
     const titleView = game.arriving ? game.places.plaza : undefined;
     this.cameraMotion.step(
@@ -820,6 +846,7 @@ export class VillageScene extends Phaser.Scene {
         game.idle === 'sleeping',
         angling,
         line ? line.x - game.p.x : undefined,
+        dt,
       );
     }
 

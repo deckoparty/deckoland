@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'bun:test';
+import { moveAgainstObstacles } from '../../src/client/movement';
+
+describe('footpoint contact', () => {
+  test('controls clear ground normally and cannot tunnel through a solid strip', () => {
+    expect(moveAgainstObstacles({ x: 3, y: 4 }, 8, -3, () => true)).toMatchObject({ x: 11, hit: false });
+    const wall = (x: number) => x <= 0 || x >= 3;
+    const hit = moveAgainstObstacles({ x: -5, y: 8 }, 18, 0, wall);
+    expect(hit).toMatchObject({ hit: true, y: 8 });
+    expect(hit.x).toBeGreaterThan(-0.1);
+    expect(hit.x).toBeLessThanOrEqual(0);
+    const outward = moveAgainstObstacles(hit, -4, 0, wall);
+    expect(outward.hit).toBe(false);
+    expect(outward.x).toBeCloseTo(hit.x - 4);
+  });
+
+  test('oblique input keeps its along-wall component but never adds speed', () => {
+    const wall = (x: number) => x <= 0;
+    const glancing = moveAgainstObstacles({ x: -2, y: 0 }, 7, -6, wall);
+    expect(glancing.hit).toBe(true);
+    expect(glancing.x).toBeLessThanOrEqual(0);
+    expect(glancing.y).toBeLessThan(-5.8);
+    expect(Math.hypot(glancing.x + 2, glancing.y)).toBeLessThanOrEqual(Math.hypot(7, 6));
+  });
+
+  test('walks around a curved root even with cardinal input', () => {
+    const clear = (x: number, y: number) => Math.hypot(x, y) >= 18;
+    let position = { x: -33, y: 12 };
+    let contact = false;
+    for (let i = 0; i < 39; i++) {
+      const next = moveAgainstObstacles(position, 2.2, 0, clear);
+      contact ||= next.hit;
+      expect(clear(next.x, next.y)).toBe(true);
+      expect(Math.hypot(next.x - position.x, next.y - position.y)).toBeLessThanOrEqual(2.21);
+      expect(next.x).toBeGreaterThanOrEqual(position.x);
+      position = next;
+    }
+    expect(contact).toBe(true);
+    expect(position.x).toBeGreaterThan(5);
+    expect(position.y).toBeGreaterThan(17);
+  });
+
+  test('does not twitch inside a blocked corner', () => {
+    const clear = (x: number, y: number) => x <= 0 && y <= 0;
+    const once = moveAgainstObstacles({ x: -2, y: -2 }, 18, 18, clear);
+    let p = once;
+    for (let i = 0; i < 24; i++) p = moveAgainstObstacles(p, 3, 3, clear);
+    expect(clear(p.x, p.y)).toBe(true);
+    expect(Math.hypot(p.x - once.x, p.y - once.y)).toBeLessThan(0.06);
+  });
+});

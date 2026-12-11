@@ -1,0 +1,120 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function approachHouse(page: Page): Promise<{ wall: number; approach: { x: number; y: number } }> {
+  await page.goto('/?test');
+  await expect(page.locator('#loading')).toBeHidden();
+  const geometry = await page.evaluate(() => {
+    const test = window.deckoTest;
+    const home = test.places.home!;
+    const y = home.y - 40;
+    let wall = home.x;
+    while (wall < home.x + 130 && !test.clear(wall, y)) wall++;
+    const approach = { x: wall + 52, y };
+    if (wall === home.x || !test.clear(approach.x, approach.y) || !test.go(approach))
+      throw new Error('No walkable house approach');
+    return { wall, approach };
+  });
+  await page.waitForFunction(
+    (p) => {
+      const player = window.deckoTest.get();
+      return player.route === 0 && Math.hypot(player.p.x - p.x, player.p.y - p.y) < 2.5;
+    },
+    geometry.approach,
+    { timeout: 12_000 },
+  );
+  return geometry;
+}
+
+test('a house contact settles without clipping, slides on diagonal input and releases immediately @smoke', async ({
+  page,
+}) => {
+  const { wall, approach } = await approachHouse(page);
+  await page.keyboard.down('ArrowLeft');
+  try {
+    await page.waitForFunction(() => Math.abs(window.deckoTest.avatar()?.contactLean ?? 0) > 0.007);
+    await page.waitForFunction(
+      () => window.deckoTest.avatar()?.contact && window.deckoTest.avatar()?.contactLean === 0,
+    );
+    const stopped = await page.evaluate(() => window.deckoTest.get().p);
+    expect(stopped.x).toBeGreaterThanOrEqual(wall - 0.1);
+    expect(stopped.x).toBeLessThan(wall + 1.5);
+    expect(stopped.y).toBeCloseTo(approach.y);
+    await page.keyboard.down('ArrowDown');
+    try {
+      await page.waitForFunction((y) => window.deckoTest.get().p.y > y + 14, stopped.y);
+      const slid = await page.evaluate(() => window.deckoTest.get().p);
+      expect(slid.x).toBeGreaterThanOrEqual(wall - 0.1);
+      expect(await page.evaluate(({ x, y }) => window.deckoTest.clear(x, y), slid)).toBe(true);
+    } finally {
+      await page.keyboard.up('ArrowDown');
+    }
+  } finally {
+    await page.keyboard.up('ArrowLeft');
+  }
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForFunction((edge) => window.deckoTest.get().p.x > edge + 26, wall);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
+});
+
+test('a touch stick glides along the same wall without decorative motion in reduced-motion mode', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  });
+  try {
+    const page = await context.newPage();
+    const { wall } = await approachHouse(page);
+    const cdp = await context.newCDPSession(page);
+    const pad = page.locator('#joystick');
+    await expect(pad).toBeVisible();
+    const rect = (await pad.boundingBox())!;
+    const x = rect.x + rect.width / 2 - 25;
+    const y = rect.y + rect.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
+    expect(await page.evaluate(() => window.deckoTest.avatar()?.contactLean)).toBe(0);
+    const start = await page.evaluate(() => window.deckoTest.get().p.y);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 20 }] });
+    await page.waitForFunction((from) => window.deckoTest.get().p.y > from + 14, start);
+    expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThanOrEqual(wall - 0.1);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await context.close();
+  }
+});
+
+test('the standard gamepad mapping can steer off an obstacle without a second button', async ({ page }) => {
+  await page.addInitScript(() => {
+    const axes = [0, 0];
+    const pad = {
+      connected: true,
+      mapping: 'standard',
+      axes,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+    window.addEventListener('test-axes', (event) =>
+      axes.splice(0, 2, ...(event as CustomEvent<[number, number]>).detail),
+    );
+  });
+  const { wall, approach } = await approachHouse(page);
+  const axes = (x: number, y: number) =>
+    page.evaluate((detail) => window.dispatchEvent(new CustomEvent('test-axes', { detail })), [x, y]);
+  await axes(-1, 0);
+  await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
+  await axes(-0.8, 0.5);
+  await page.waitForFunction((y) => window.deckoTest.get().p.y > y + 12, approach.y);
+  expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThanOrEqual(wall - 0.1);
+  await axes(1, 0);
+  await page.waitForFunction((edge) => window.deckoTest.get().p.x > edge + 20, wall);
+  await axes(0, 0);
+});
