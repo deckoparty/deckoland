@@ -1,0 +1,71 @@
+name: conflict-notice
+
+# main 이 바뀔 때마다 열린 PR 을 훑어, 충돌이 난 PR 에는 라벨과 해결 안내 댓글을 달고
+# 충돌이 풀린 PR 은 라벨을 뗀다. 충돌은 PR 마다 들어가 봐야 알 수 있어서 놓치기 쉬웠다.
+# 이 워크플로는 PR 코드를 내려받거나 실행하지 않고, 라벨과 댓글만 쓴다.
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: conflict-notice
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.repository == 'deckoparty/deckoland'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Label conflicting PRs and clear resolved ones
+        shell: bash
+        run: |
+          set -euo pipefail
+          LABEL='충돌'
+          MARK='<!-- conflict-notice -->'
+          gh label create "$LABEL" --color d93f0b --description 'main 과 충돌해 병합할 수 없음' --force >/dev/null
+
+          # GitHub 은 충돌 여부를 요청할 때 계산하므로 UNKNOWN 이면 잠시 뒤 다시 본다.
+          state_of() {
+            local s=UNKNOWN try
+            for try in 1 2 3 4 5; do
+              s=$(gh pr view "$1" --json mergeable -q .mergeable)
+              [[ "$s" != UNKNOWN ]] && break
+              sleep 4
+            done
+            printf '%s' "$s"
+          }
+
+          for pr in $(gh pr list --state open --base main --limit 100 --json number,isDraft -q '.[]|select(.isDraft|not)|.number'); do
+            state=$(state_of "$pr")
+            labeled=$(gh pr view "$pr" --json labels -q "[.labels[].name]|index(\"$LABEL\")!=null")
+            if [[ "$state" == CONFLICTING ]]; then
+              if [[ "$labeled" != true ]]; then
+                gh pr edit "$pr" --add-label "$LABEL" >/dev/null
+                gh pr comment "$pr" --body "$MARK
+          main 과 충돌해서 자동 병합되지 않습니다. 이 PR 을 작업하는 사람이나 AI 에이전트는 아래대로 직접 풀어 주세요.
+
+          1. \`git fetch origin main && git merge origin/main\`
+          2. 충돌한 파일을 열어 양쪽 내용을 모두 살립니다.
+          3. \`src/client/styles.css\` 는 이제 \`@import\` 목록입니다. 예전 \`styles.css\` 에 더한 CSS 는 \`src/client/styles/\` 아래 맞는 영역 파일(\`hud.css\`, \`app-dock.css\` 등)로 옮깁니다. 맞는 곳이 없으면 새 파일을 만들고 \`styles.css\` 에 \`@import\` 한 줄을 더합니다.
+          4. \`bunx biome check src tests\` 와 \`bunx tsc -p tsconfig.client.json --noEmit\` 을 돌리고 푸시합니다.
+
+          푸시하면 CI 가 다시 돌고, 통과하면 자동 병합됩니다. 충돌이 풀리면 이 라벨은 저절로 떨어집니다." >/dev/null
+                echo "PR #$pr: conflict, labeled and commented"
+              fi
+            elif [[ "$state" == MERGEABLE && "$labeled" == true ]]; then
+              gh pr edit "$pr" --remove-label "$LABEL" >/dev/null
+              echo "PR #$pr: conflict resolved, label removed"
+            fi
+          done

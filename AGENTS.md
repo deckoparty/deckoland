@@ -34,3 +34,4 @@
 - **PR은 main에서 따로 만든다.** 다른 열린 PR 위에 쌓지 않는다. 쌓은 PR은 아래 PR이 squash되면 내용이 같아도 큰 충돌이 난다.
 - **파일 옮기기·이름 바꾸기·서식 정리는 기능 PR과 섞지 않는다.** 따로 PR을 열어 먼저 병합한다.
 - 푸시 전에 `git fetch origin main && git merge origin/main`으로 최신 main을 합쳐 충돌을 미리 푼다. 초안(draft) PR은 자동 병합되지 않으니, 끝난 PR은 초안이 아니게 연다.
+- **내 PR의 충돌은 에이전트가 직접 찾아 푼다.** 작업을 시작할 때와 푸시한 뒤에 `gh pr list --author @me --state open --json number,mergeable,headRefName`로 확인한다. `CONFLICTING`이거나 `충돌` 라벨이 붙은 PR은 사용자가 말하지 않아도 그 브랜치에서 `git merge origin/main`으로 충돌을 풀고(양쪽 내용을 모두 살리고, `src/client/styles.css`에 더한 CSS는 `src/client/styles/` 영역 파일로 옮긴다) 검사를 돌려 푸시한다. 다른 사람의 PR은 건드리지 않는다. `.github/workflows/conflict-notice.yml`이 main이 바뀔 때마다 충돌 PR에 `충돌` 라벨과 안내 댓글을 단다.
