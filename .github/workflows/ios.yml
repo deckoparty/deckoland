@@ -2,6 +2,11 @@ name: iPhone app
 
 on:
   workflow_call:
+    inputs:
+      source_ref:
+        description: Exact checked-out revision to bundle
+        type: string
+        required: false
   workflow_dispatch:
     inputs:
       upload_testflight:
@@ -22,6 +27,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
