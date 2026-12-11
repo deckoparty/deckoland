@@ -1011,14 +1011,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
   buttonEl('villageShare').onclick = buttonEl('shareFromResidents').onclick = () => openPanel('share');
-  buttonEl('appWorlds').onclick = buttonEl('worldSelect').onclick = () => {
-    closePanel();
-    leaveWorld(game);
-    setPasskeyStatus('', false);
-    chatInput.value = '';
-    drawLog();
-    start.show();
-  };
+  buttonEl('appWorlds').onclick =
+    buttonEl('appVisit').onclick =
+    buttonEl('worldSelect').onclick =
+      () => {
+        closePanel();
+        leaveWorld(game);
+        setPasskeyStatus('', false);
+        chatInput.value = '';
+        drawLog();
+        start.show();
+      };
   buttonEl('closeModal').onclick = closePanel;
   chatToggle.onclick = () => toggleChat(true);
   buttonEl('chatClose').onclick = () => toggleChat();

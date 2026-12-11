@@ -3475,3 +3475,29 @@ html.frameless #stage {
   inset: 34px 0 0;
   height: auto;
 }
+
+/* App house: a way to visit other people's villages, top left. */
+#appVisit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-right: auto;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#appVisit svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
