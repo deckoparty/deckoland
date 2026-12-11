@@ -298,8 +298,8 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await b.keyboard.press('/');
   await expect(b.locator('#chatInput')).toBeFocused();
   await expect(b.getByRole('log', { name: '채팅 기록' })).toHaveText('아직 나눈 대화가 없어요.');
-  await b.keyboard.insertText('같은 마을에서 안녕');
-  await b.keyboard.press('Enter');
+  await b.locator('#chatInput').fill('같은 마을에서 안녕');
+  await b.locator('#chatInput').press('Enter');
   await expect(b.locator('#log')).toContainText('같은 마을에서 안녕');
   await expect(b.locator('#log')).not.toContainText('아직 나눈 대화가 없어요.');
   const unreadChat = a.getByRole('button', { name: '채팅, 읽지 않은 메시지 1개' });
@@ -314,11 +314,30 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await b.keyboard.press('Escape');
   await expect(b.locator('#chat')).toBeHidden();
   await expect(b.locator('#field canvas')).toBeFocused();
+  const shop = await b.evaluate(() => window.deckoTest.places.shop!);
+  expect(await b.evaluate((door) => window.deckoTest.go(door), shop)).toBe(true);
+  await b.waitForFunction((door) => {
+    const { p, route } = window.deckoTest.get();
+    return route === 0 && Math.hypot(p.x - door.x, p.y - door.y) < 8;
+  }, shop);
+  await b.keyboard.press('e');
+  await expect(b.getByRole('dialog', { name: '상점' })).toBeVisible();
+  await b.locator('[data-buy="path-kit"]').click();
+  await b.locator('#closeModal').click();
+  await b.locator('#islandBagButton').click();
+  await b.locator('#bagSlots [data-bag-cell]:has([data-item="path"])').click();
+  await b.locator('#bagSlots [data-bag-cell="2"]').click();
+  await b.locator('#closeModal').click();
   await b.keyboard.press('3');
   await expect(b.locator('#equipped')).toHaveText('흙길');
-  const patch = await b.evaluate(() =>
-    [572, 616, 660, 704].map((x) => ({ x, y: 486 })).find((p) => window.deckoTest.groundAt(p) === 'grass'),
-  );
+  const patch = await b.evaluate((door) => {
+    for (const dy of [70, 106, 142]) {
+      for (const dx of [0, 44, -44, 88, -88]) {
+        const patch = { x: door.x + dx, y: door.y + dy };
+        if (window.deckoTest.canLayPath(patch)) return patch;
+      }
+    }
+  }, shop);
   expect(patch).toBeDefined();
   await tapWorld(b, patch!.x, patch!.y);
   await expect.poll(() => a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
@@ -899,13 +918,20 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await expect(canvas).toBeFocused();
 });
 
-test('the orchard shares the same surface and the shortcut walks there from the menu', async ({ page }, testInfo) => {
+test('the orchard shares the same surface and the shortcut walks there from the map', async ({ page }, testInfo) => {
   await boot(page, '/?test');
   await clearDay(page);
   await expect(page.getByRole('button', { name: '과수원' })).toBeHidden();
   await page.keyboard.press('m');
   await expect(page.locator('#drawer')).toBeVisible();
-  await page.getByRole('button', { name: '과수원' }).click();
+  await expect(page.getByRole('button', { name: '과수원' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.locator('#mapButton').click();
+  const orchard = page.getByRole('button', { name: '과수원' });
+  const beforeHover = (await orchard.boundingBox())!;
+  await orchard.hover();
+  expect((await orchard.boundingBox())!.width).toBe(beforeHover.width);
+  await orchard.click();
   await expect(page.locator('#drawer')).toBeHidden();
   await page.waitForFunction(() => window.deckoTest.get().p.x < 24);
   const delta = await page.evaluate(() => {
