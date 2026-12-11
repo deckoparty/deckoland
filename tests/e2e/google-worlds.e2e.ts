@@ -58,3 +58,78 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     await b.close();
   }
 });
+
+test('returns to the proven guest after Google sign-in before connecting the account', async ({ browser, baseURL }) => {
+  const key = process.env.DECKO_TEST_ACCOUNT_KEY;
+  test.skip(!key, 'Run the separate local Google fixture browser test.');
+  const cookie = await new SignJWT({ sub: crypto.randomUUID().replaceAll('-', '').repeat(2) })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('deckoland')
+    .setAudience('session')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(new TextEncoder().encode(key));
+  const original = await browser.newContext({ baseURL });
+  const fresh = await browser.newContext({ baseURL });
+  try {
+    const page = await original.newPage();
+    // This legacy shared resident exists before Google is available. Only the
+    // account discovery response for creation is mocked; the room is real.
+    await page.route('**/api/account', (route) =>
+      route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
+    );
+    await page.goto('/');
+    await page.getByRole('button', { name: '월드 목록', exact: true }).click();
+    await page.locator('#arrival-new').click();
+    await page.locator('#world-name').fill('이전 마을');
+    await page.locator('#arrival-name').fill('이전 주민');
+    await page.locator('#world-submit').click();
+    await expect(page.locator('#arrival')).toBeHidden();
+    const villageId = await page.evaluate(
+      () => Object.keys(JSON.parse(localStorage.getItem('deckoland-worlds') ?? '{}'))[0],
+    );
+    expect(villageId).toMatch(/^[a-f0-9]{32}$/);
+    await page.unroute('**/api/account');
+    await page.reload();
+    await page.getByRole('button', { name: '시작하기', exact: true }).click();
+    await expect(page.locator('#arrival')).toBeHidden();
+    await menu(page, '내 덱코');
+    await expect(page.locator('#profileGoogle')).toHaveText('Google로 로그인');
+    await page.route('**/auth/google?*', async (route) => {
+      const url = new URL(route.request().url());
+      expect(url.searchParams.get('room')).toBe(villageId);
+      expect(url.searchParams.get('intent')).toBe('link');
+      // Complete only the browser-side leg with a signed synthetic session.
+      // No production credential or real Google provider is used.
+      await original.addCookies([{ url: baseURL!, name: 'deckoland-session', value: cookie, httpOnly: true }]);
+      await route.fulfill({ status: 303, headers: { location: `/?login=link#space=${villageId}` } });
+    });
+    await page.locator('#profileGoogle').click();
+    await expect(page.locator('#profileName')).toHaveValue('이전 주민');
+    await expect(page.locator('#profileGoogle')).toHaveText('Google 계정에 연결');
+    await expect(page.locator('#profileGoogleStatus')).toContainText('맞다면');
+    const before = await page.request.get('/api/account');
+    expect((await before.json()).worlds).toEqual([]);
+    await page.locator('#profileGoogle').click();
+    await expect(page.locator('#profileGoogleStatus')).toHaveText('Google 계정에 연결됐어요.');
+    await expect(page.locator('#profileGoogle')).toBeHidden();
+    await page.close();
+
+    await fresh.addCookies([{ url: baseURL!, name: 'deckoland-session', value: cookie, httpOnly: true }]);
+    const second = await fresh.newPage();
+    await second.goto('/?login=success');
+    await expect(second.getByRole('heading', { name: '내 월드', exact: true })).toBeVisible();
+    await expect(second.locator('#arrival-status')).toBeEmpty();
+    await second
+      .locator('#worlds-account')
+      .getByRole('button', { name: /이전 마을/ })
+      .click();
+    await expect(second.locator('#arrival')).toBeHidden();
+    await menu(second, '내 덱코');
+    await expect(second.locator('#profileName')).toHaveValue('이전 주민');
+    await expect(second.locator('#profileGoogle')).toBeHidden();
+  } finally {
+    await original.close();
+    await fresh.close();
+  }
+});

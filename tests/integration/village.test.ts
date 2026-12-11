@@ -783,7 +783,7 @@ test.skipIf(!!supplied)(
     const first = randomUUID().replaceAll('-', '');
     const second = randomUUID().replaceAll('-', '');
     const guestRoom = randomUUID().replaceAll('-', '');
-    const oauth = await fetch(`${origin}/auth/google?room=${first}`, { redirect: 'manual' });
+    const oauth = await fetch(`${origin}/auth/google?room=${first}&intent=link`, { redirect: 'manual' });
     const redirect = new URL(oauth.headers.get('Location')!);
     expect(redirect.hostname).toBe('accounts.google.com');
     expect(redirect.searchParams.get('scope')).toBe('openid');
@@ -811,6 +811,12 @@ test.skipIf(!!supplied)(
     const guest = connect(guestRoom, '기존 주민', null, 'green', true, '기존 정원');
     const old = await guest.get<Welcome>('welcome');
     expect(old.token).toBeTruthy();
+    expect((await guest.action('google-fixture-name', 'rename', { name: '저장된 주민' })).ok).toBe(true);
+    expect((await guest.action('google-fixture-home', 'style', { roof: 'mint' })).ok).toBe(true);
+    guest.move(1364, 383);
+    const purchased = await guest.action('google-fixture-buy', 'buy', { op: 'seeds' });
+    expect(purchased.ok).toBe(true);
+    expect(purchased.self.pocket.seeds).toBeGreaterThan(old.self.pocket.seeds);
     guest.send({ type: 'google-link' });
     await guest.get('google-linked', (message) => typeof message.error === 'string');
     const close = closed(guest.ws);
@@ -849,10 +855,31 @@ test.skipIf(!!supplied)(
     });
     const sameResident = await resumed.get<Welcome>('welcome');
     expect(sameResident.slot).toBe(old.slot);
-    expect(sameResident.self.name).toBe(old.self.name);
+    expect(sameResident.self.name).toBe('저장된 주민');
     expect(sameResident.self.kind).toBe(old.self.kind);
-    expect(sameResident.self.pocket).toEqual(old.self.pocket);
-    expect(sameResident.self.coins).toBe(old.self.coins);
+    expect(sameResident.self.roof).toBe('mint');
+    expect(sameResident.self.pocket).toEqual(purchased.self.pocket);
+    expect(sameResident.self.coins).toBe(purchased.self.coins);
+    expect(sameResident.map).toEqual(old.map);
+    const resumedClose = closed(resumed.ws);
+    resumed.ws.close();
+    await resumedClose;
+    await stop();
+    await start();
+    const restarted = connect(guestRoom, '다른 새 기기', null, undefined, false, undefined, {
+      cookie: accountCookie,
+      account: true,
+      resume: true,
+    });
+    const persisted = await restarted.get<Welcome>('welcome');
+    expect(persisted.slot).toBe(old.slot);
+    expect(persisted.self).toMatchObject({
+      name: '저장된 주민',
+      roof: 'mint',
+      pocket: purchased.self.pocket,
+      coins: purchased.self.coins,
+    });
+    expect((await account(accountCookie)).worlds.some(({ id }) => id === guestRoom)).toBe(true);
   },
 );
 

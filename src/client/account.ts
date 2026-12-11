@@ -12,6 +12,9 @@ export async function readAccount(): Promise<AccountState> {
   }
 }
 
-export function googleSignIn(room = ''): void {
-  location.assign(`/auth/google${room ? `?room=${encodeURIComponent(room)}` : ''}`);
+export function googleSignIn(room = '', link = false): void {
+  const query = new URLSearchParams();
+  if (room) query.set('room', room);
+  if (link && room) query.set('intent', 'link');
+  location.assign(query.size ? `/auth/google?${query}` : '/auth/google');
 }

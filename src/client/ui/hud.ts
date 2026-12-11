@@ -831,7 +831,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       if (game.modal === 'profile') drawPasskey();
     },
   };
-  const start = arrival(game, painter, enterWorld, hooks);
+  const start = arrival(game, painter, enterWorld, hooks, () => {
+    openPanel('profile');
+    if (!game.accountLinked) {
+      el('profileGoogleStatus').textContent = '이 주민을 연결할 Google 계정이 맞다면 아래에서 확인해 주세요.';
+      buttonEl('profileGoogle').focus();
+    }
+  });
   void watchAppInvites((room) => {
     if (game.owner || game.soloId) {
       if (room === game.activeRoom || game.indoors) {
@@ -986,7 +992,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('profileGoogle').onclick = () => {
     if (!game.owner || game.netStatus !== 'online') return;
     if (!game.accountSignedIn) {
-      googleSignIn(game.activeRoom ?? '');
+      googleSignIn(game.activeRoom ?? '', true);
       return;
     }
     game.send({ type: 'google-link' });

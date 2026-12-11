@@ -37,7 +37,13 @@ export function inviteLink(code: string): string {
 
 type Task = { mode: 'solo' | 'shared' } | { mode: 'join'; room: string };
 
-export function arrival(game: Game, painter: PropsPainter, enterWorld: () => void, hooks: NetHooks) {
+export function arrival(
+  game: Game,
+  painter: PropsPainter,
+  enterWorld: () => void,
+  hooks: NetHooks,
+  confirmGoogleLink: () => void,
+) {
   const ticket = document.querySelector<HTMLDialogElement>('#arrival')!;
   const params = new URLSearchParams(location.search);
   const library = el('arrival-library');
@@ -65,6 +71,7 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
   let accountRequest = 0;
   let arrivingInvite: string | undefined;
   let pendingAccount: Promise<void> | null = null;
+  let linkRoom: string | undefined;
   // First-time setup is one small screen: your Decko's name and colour.
   let firstRun = false;
   let terrainsDrawn = false;
@@ -117,6 +124,9 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
     ticket.classList.remove('setup');
     hideTitle();
     enterWorld();
+    const shouldConfirm = linkRoom && game.activeRoom === linkRoom;
+    linkRoom = undefined;
+    if (shouldConfirm) confirmGoogleLink();
   }
 
   const networkHooks: NetHooks = {
@@ -624,8 +634,28 @@ export function arrival(game: Game, painter: PropsPainter, enterWorld: () => voi
       if (invited) code.value = invited;
       showLibrary(invited ? buttonEl('arrival-join') : undefined);
       if (params.has('login')) {
-        status.textContent = 'Google 로그인에 실패했어요. 다시 시도해 주세요.';
+        const outcome = params.get('login');
         history.replaceState(null, '', location.pathname + location.hash);
+        if (outcome === 'success') return;
+        if (outcome === 'link' && invited && __BUILD_TARGET__ === 'web') {
+          void loadAccount()?.then(() => {
+            if (busy || library.hidden || !ticket.open) return;
+            if (!account.signedIn) {
+              status.textContent = 'Google 로그인 세션을 확인하지 못했어요. 다시 로그인해 주세요.';
+              return;
+            }
+            // A login never replaces or links a resident by itself. Restore
+            // the existing browser proof, or ask for the old passkey first.
+            linkRoom = invited;
+            const saved = game.library.shared(invited);
+            if (saved?.token) join(invited, { name: saved.name });
+            else showPasskey(invited);
+          });
+        } else if (outcome === 'unavailable') {
+          status.textContent = '지금은 Google 로그인을 사용할 수 없어요.';
+        } else {
+          status.textContent = 'Google 로그인에 실패했어요. 다시 시도해 주세요.';
+        }
       }
     },
   };

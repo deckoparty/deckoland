@@ -157,14 +157,15 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
     });
     const requestedRoom = url.searchParams.get('room') ?? '';
     const room = ROOM_PATTERN.test(requestedRoom) ? requestedRoom.toLowerCase() : '';
-    const signed = await sign(config.key, 'oauth', LOGIN_SECONDS, { state, nonce, verifier, room });
+    const intent = room && url.searchParams.get('intent') === 'link' ? 'link' : 'success';
+    const signed = await sign(config.key, 'oauth', LOGIN_SECONDS, { state, nonce, verifier, room, intent });
     return redirect(url, `${google}/o/oauth2/v2/auth?${params}`, [setCookie(url, 'oauth', signed, LOGIN_SECONDS)]);
   }
   if (url.pathname !== '/auth/google/callback' || request.method !== 'GET')
     return new Response('Not found', { status: 404 });
   const cookies = [setCookie(url, 'oauth', '', 0)];
   try {
-    const { state, nonce, verifier, room } = await verify(
+    const { state, nonce, verifier, room, intent } = await verify(
       cookie(request, cookieName(url, 'oauth')),
       config.key,
       'oauth',
@@ -207,7 +208,9 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
     cookies.push(
       setCookie(url, 'session', await sign(config.key, 'session', SESSION_SECONDS, { sub }), SESSION_SECONDS),
     );
-    return redirect(url, typeof room === 'string' && ROOM_PATTERN.test(room) ? `/#space=${room}` : '/', cookies);
+    const hasRoom = typeof room === 'string' && ROOM_PATTERN.test(room);
+    const continuation = hasRoom && intent === 'link' ? 'link' : 'success';
+    return redirect(url, `/?login=${continuation}${hasRoom ? `#space=${room}` : ''}`, cookies);
   } catch {
     return redirect(url, '/?login=failed', cookies);
   }
