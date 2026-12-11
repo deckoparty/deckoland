@@ -45,11 +45,13 @@ interface DeckoTestSnapshot {
   idle: 'awake' | 'sleeping' | 'going-home';
   autoWorking: boolean;
   riding: boolean;
+  pet: boolean;
   xp: number;
   inHut: { status: 'play' | 'caught' | 'escaped'; acorns: number; cell: number } | null;
+  friends: { id: string; slot: number; x: number; y: number; mode: string; visible: boolean }[];
   peers: Pick<
     import('../shared/protocol').Presence,
-    'id' | 'name' | 'x' | 'y' | 'busy' | 'sleeping' | 'riding' | 'autoWorking'
+    'id' | 'name' | 'x' | 'y' | 'busy' | 'sleeping' | 'riding' | 'pet' | 'autoWorking'
   >[];
   cam: { x: number; y: number } | null;
   scale: number;
@@ -82,6 +84,8 @@ interface DeckoTestHandle {
     faceTexture: string;
     held: { tool: string; x: number; y: number; rotation: number; behind: boolean } | null;
     cart: boolean;
+    /** The chameleon's shown colour, or null when it is not on the head. */
+    pet: string | null;
     grabbed: boolean;
     contact: boolean;
     contactLean: number;

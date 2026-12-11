@@ -401,6 +401,7 @@
             <h2>메뉴얼</h2>
             <div class="app-grid" role="group" aria-label="메뉴얼">
               <button id="tileBuild" type="button" class="app-icon" disabled><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20v-6a7 7 0 0 1 14 0v6M12 7v-2M9 20v-4h6v4"/></svg></i><span>건축모드</span><small>준비 중</small></button>
+              <button id="tileDex" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/></svg></i><span>도감</span></button>
               <button id="tileCamera" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></i><span>카메라</span></button>
             </div>
             <div class="app-dots" aria-hidden="true"><i class="on"></i><i></i></div>
@@ -408,10 +409,16 @@
 
           </div>
 
+          <div data-panel="dex" hidden>
+            <h2>도감</h2>
+            <div id="dexBadges" class="dex-badges" role="list" aria-label="잡은 물고기 뱃지"></div>
+          </div>
+
           <div data-panel="bag" hidden>
             <h2>보관함</h2>
             <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
             <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden></p>
+            <button id="bagPetAction" class="hudbtn green bag-pet-action" type="button" hidden></button>
             <nav id="pocketPages" class="pocket-pages" aria-label="가방 페이지" hidden>
               <button id="pocketPrev" type="button" aria-label="이전 가방 페이지">‹</button>
               <span id="pocketPage" aria-live="polite"></span>
@@ -429,6 +436,7 @@
                 <button data-tool="axe" type="button" aria-pressed="false" hidden><span class="resource-tool-art" aria-hidden="true"></span><span>도끼</span></button>
                 <button data-tool="pickaxe" type="button" aria-pressed="false" hidden><span class="resource-tool-art" aria-hidden="true"></span><span>곡괭이</span></button>
                 <button id="bagCart" type="button" aria-pressed="false" aria-keyshortcuts="B" hidden><canvas width="128" height="84" aria-hidden="true"></canvas><span>도토리 수레</span></button>
+                <button id="bagChameleon" type="button" aria-pressed="false" hidden><canvas width="128" height="84" aria-hidden="true"></canvas><span>아기 카멜레온</span></button>
               </div>
               <dl class="bag-stock">
                 <div><dt>씨앗</dt><dd id="bagSeeds">0</dd></div>

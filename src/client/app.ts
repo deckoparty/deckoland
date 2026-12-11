@@ -57,6 +57,7 @@ import {
   newMapRecipe,
   upgradeMap,
 } from '../shared/map-recipe';
+import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '../shared/npc-deckos';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
@@ -68,6 +69,8 @@ import { el } from './ui/dom';
 import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
+const PET_KEY = `${VIEW_KEY}-pet`;
+
 export type NetStatus = 'solo' | 'connecting' | 'online' | 'reconnecting';
 export type ModalName =
   | 'menu'
@@ -77,6 +80,7 @@ export type ModalName =
   | 'share'
   | 'bag'
   | 'apps'
+  | 'dex'
   | 'map'
   | 'profile'
   | 'forecast'
@@ -218,6 +222,8 @@ export class Game {
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
+  /** The title-screen friends who live in the solo village (empty in shared villages). */
+  npcs: NpcState[] = [];
   slot = 0;
   /** My player id inside the shared space, or null while solo. */
   owner: string | null = null;
@@ -239,6 +245,8 @@ export class Game {
   idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
   /** On my cart in this world; a live-only state that never goes into saves. */
   riding = false;
+  /** The chameleon stays home when I put it away; remembered on this device. */
+  petAway = loadObject(PET_KEY).away === true;
   /** The snake-hut chase while I am inside it (solo only, never saved). */
   hut: HutRun | null = null;
   autoWorking = false;
@@ -358,6 +366,8 @@ export class Game {
     this.worldTitle = title;
     this.homeSlots = [0];
     this.useMap(this.state.map);
+    this.npcs = [];
+    this.spawnNpcs();
     if (this.gearMode) this.tool = 'hand';
     this.setSlot(0);
     // One-time recovery for the former solo timer. No offline earnings for new rooms.
@@ -404,6 +414,24 @@ export class Game {
   /** Riding needs my own cart, the open village and an awake Decko. */
   get canRide(): boolean {
     return this.ownsCart && !this.arriving && !this.indoors && !this.hut && this.idle === 'awake';
+  }
+
+  get ownsPet(): boolean {
+    return this.state.pocket.chameleons > 0;
+  }
+
+  /** The chameleon rides on my head whenever I own it and have not put it away. */
+  get petShown(): boolean {
+    return this.ownsPet && !this.petAway;
+  }
+
+  togglePet(): void {
+    if (this.modal || this.arriving) return;
+    if (!this.ownsPet) return void this.notice('상점에서 아기 카멜레온을 데려오면 함께 다닐 수 있어요.');
+    this.petAway = !this.petAway;
+    storeObject(PET_KEY, { away: this.petAway });
+    this.notice(this.petAway ? '아기 카멜레온이 가방에서 쉬어요.' : '아기 카멜레온이 머리에 올라탔어요.');
+    this.publish(true);
   }
 
   toggleCart(): void {
@@ -1280,6 +1308,7 @@ export class Game {
       y: Math.round(this.p.y),
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
+      ...(this.petShown ? { pet: true } : {}),
     });
     if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
     this.sentAt = Date.now();
@@ -1306,10 +1335,38 @@ export class Game {
     this.target = null;
   }
 
+  /** Home slots taken by the friends, drawn as houses with a decko living in each. */
+  npcHomeSlots(): readonly number[] {
+    return this.npcs.length ? NPC_HOME_SLOTS : [];
+  }
+
+  private spawnNpcs(): void {
+    const { walking } = this.layout;
+    const free = (x: number, y: number) => walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]);
+    const world = { clear: free, random: Math.random };
+    this.npcs = NPC_DECKOS.filter((spec) => villageMap.homes[spec.slot]).map((spec) =>
+      createNpc(spec, walking.arrival(this.homePlace(spec.slot), free), world),
+    );
+  }
+
+  /** Let the friends stroll around and in and out of their doors. */
+  stepNpcs(dt: number): Point[] {
+    if (!this.npcs.length) return [];
+    const { walking } = this.layout;
+    const world = {
+      clear: (x: number, y: number) =>
+        walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]) &&
+        !this.layout.garden.blockedByObject(this.state.ground, x, y),
+      random: Math.random,
+    };
+    return this.npcs.map((npc) => stepNpc(npc, dt, world));
+  }
+
   /** Whether a tap on the ground is on walkable ground (used when resuming). */
   isClear(x: number, y: number): boolean {
     return (
-      this.layout.walking.clear(x, y, this.homeSlots) && !this.layout.garden.blockedByObject(this.state.ground, x, y)
+      this.layout.walking.clear(x, y, [...this.homeSlots, ...this.npcHomeSlots()]) &&
+      !this.layout.garden.blockedByObject(this.state.ground, x, y)
     );
   }
 }
