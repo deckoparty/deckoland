@@ -1,7 +1,7 @@
 // This epoch is only a shared starting point. No real-world time zone or month
 // participates in the village calendar. Keep the epoch and rates stable across releases.
 export const ISLAND_EPOCH_MS = Date.UTC(2026, 11, 11, 0);
-export const ISLAND_DAY_MS = 2 * 60 * 60 * 1000;
+export const ISLAND_DAY_MS = 130 * 60 * 1000;
 export const SEASON_DAYS = 28;
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;

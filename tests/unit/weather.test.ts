@@ -3,12 +3,13 @@ import { flakes, snowLayers } from '../../src/client/render/snowfall';
 import { forecast, resolveSky } from '../../src/shared/island-sky';
 import { ISLAND_DAY_MS, ISLAND_EPOCH_MS, islandCalendar, islandDayStart, SEASON_DAYS } from '../../src/shared/seasons';
 
-const at = (hour: number, minute = 0, day = 0) => islandDayStart(day) + ((hour * 60 + minute) * ISLAND_DAY_MS) / 1440;
+const at = (hour: number, minute = 0, day = 0) =>
+  islandDayStart(day) + Math.ceil(((hour * 60 + minute) * ISLAND_DAY_MS) / 1440);
 
 describe('village clock and weather', () => {
-  test('advances one day in exactly two real hours with six distinct phases', () => {
+  test('advances one day in 130 real minutes with six distinct phases', () => {
     expect(islandCalendar(ISLAND_EPOCH_MS)).toMatchObject({ day: 1, season: 'spring', year: 1, hour: 0 });
-    expect(at(0, 0, 1) - at(0)).toBe(2 * 60 * 60 * 1000);
+    expect(at(0, 0, 1) - at(0)).toBe(130 * 60 * 1000);
     for (const [hour, before, after] of [
       [0, 'night', 'midnight'],
       [4, 'midnight', 'dawn'],
@@ -21,6 +22,8 @@ describe('village clock and weather', () => {
       expect(resolveSky(at(hour)).time).toBe(after);
     }
     expect(resolveSky(at(8, 25)).calendar).toMatchObject({ hour: 8, minute: 25 });
+    // Returning at the same real time tomorrow does not repeat the same village hour.
+    expect(islandCalendar(at(8) + 24 * 60 * 60 * 1000).hour).not.toBe(8);
   });
 
   test('dates and years roll over after 28 days per season', () => {
