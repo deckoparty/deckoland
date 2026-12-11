@@ -7,13 +7,14 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: read
   actions: write
 
 jobs:
   merge:
     # Runs only the default-branch workflow; this write token never checks out PR code.
     if: >-
+      github.repository == 'deckoparty/deckoland' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
@@ -24,10 +25,14 @@ jobs:
       OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
       HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
+      MERGE_MODE: ${{ vars.DECKOLAND_MERGE_MODE }}
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+    outputs:
+      queue_pr_id: ${{ steps.eligible.outputs.queue_pr_id }}
+      queue_head_sha: ${{ steps.eligible.outputs.queue_head_sha }}
     steps:
-      - name: Merge the checked PR
-        id: merge
+      - name: Check the current merge mode and PR eligibility
+        id: eligible
         shell: bash
         run: |
           set -euo pipefail
@@ -55,10 +60,29 @@ jobs:
             live=$(gh api "repos/$GH_REPO/pulls/$pr")
           }
 
-          # Return a blocker from live metadata, not from the old CI result.
-          # A PR that is only behind main is not blocked: CI already checked GitHub's test
-          # merge, and main CI checks every merged result again before it can deploy.
-          # Waiting for the author to update the branch left passing PRs stuck forever.
+          # Detect the live GitHub queue even before its configuration variable
+          # is changed. An active queue is never a reason to use the direct route.
+          queue=$(gh api graphql -f query='
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) { mergeQueue(branch: "main") { id } }
+            }' -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}")
+          queue_enabled=$(jq -er '
+            if (.data.repository | type) != "object" or
+               (.data.repository | has("mergeQueue") | not)
+            then error("GitHub did not report the main merge queue.")
+            else ((.data.repository.mergeQueue | type) == "object") | tostring
+            end
+          ' <<< "$queue")
+          case "$MERGE_MODE:$queue_enabled" in
+            :false|direct:false|queue-app:true) ;;
+            :true|direct:true|queue-manual:true|queue-manual:false)
+              note 'Automatic merge is paused; maintainers can manage the queue.'
+              exit 0 ;;
+            *)
+              echo '::error::Merge mode and main queue configuration disagree; no merge attempted.'
+              exit 1 ;;
+          esac
+
           blocker() {
             jq -r --arg sha "$SHA" --arg repo "$HEAD_REPO" --arg phase "${1:-}" '
               if .state != "open" or .draft or .head.sha != $sha or
@@ -105,6 +129,12 @@ jobs:
             done
           fi
 
+          if [[ "$MERGE_MODE" == queue-app ]]; then
+            node_id=$(jq -er '.node_id | select(test("^[A-Za-z0-9_+=-]+$"))' <<< "$live")
+            printf 'queue_pr_id=%s\nqueue_head_sha=%s\n' "$node_id" "$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           # Enforced branch protection is the final authority; SHA forbids merging a new head.
           if result=$(gh api --method PUT "repos/$GH_REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA"); then
             if ! merge_sha=$(jq -er 'select(.merged == true) | .sha | select(type == "string" and length > 0)' <<< "$result"); then
@@ -125,6 +155,69 @@ jobs:
             exit 1
           fi
       - name: Dispatch main CI after a verified merge
-        if: steps.merge.outputs.merged == 'true'
+        if: steps.eligible.outputs.merged == 'true'
         # GITHUB_TOKEN merges do not trigger push workflows.
         run: gh workflow run ci.yml --ref main
+
+  enqueue:
+    # This default-branch-only job cannot merge directly and never checks out,
+    # downloads, or runs anything from the candidate PR.
+    needs: merge
+    if: needs.merge.outputs.queue_pr_id != '' && vars.DECKOLAND_MERGE_MODE == 'queue-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    environment: merge-queue
+    steps:
+      - name: Create a Deckoland-only App token
+        id: queue-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.DECKOLAND_QUEUE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DECKOLAND_QUEUE_APP_PRIVATE_KEY }}
+          owner: deckoparty
+          repositories: deckoland
+          permission-pull-requests: write
+          permission-merge-queues: ${{ vars.DECKOLAND_QUEUE_APP_MERGE_QUEUES == 'true' && 'write' || '' }}
+      - name: Enqueue exactly the PR head that passed CI
+        env:
+          GH_TOKEN: ${{ steps.queue-token.outputs.token }}
+          PR_ID: ${{ needs.merge.outputs.queue_pr_id }}
+          HEAD_SHA: ${{ needs.merge.outputs.queue_head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == deckoparty/deckoland &&
+             "$PR_ID" =~ ^[A-Za-z0-9_+=-]+$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          pr=$(gh api graphql -f query='
+            query($id: ID!) {
+              node(id: $id) {
+                ... on PullRequest {
+                  isInMergeQueue isMergeQueueEnabled headRefOid isDraft state baseRefName
+                  repository { nameWithOwner }
+                }
+              }
+            }' -F id="$PR_ID")
+          if ! jq -e --arg sha "$HEAD_SHA" '
+            .data.node | .state == "OPEN" and .isDraft == false and
+            .headRefOid == $sha and .baseRefName == "main" and
+            .repository.nameWithOwner == "deckoparty/deckoland" and
+            .isMergeQueueEnabled == true
+          ' <<< "$pr" >/dev/null; then
+            echo '::notice::The PR or queue changed; nothing was enqueued.'
+            exit 0
+          fi
+          if jq -e '.data.node.isInMergeQueue == true' <<< "$pr" >/dev/null; then
+            echo '::notice::This PR is already queued.'
+            exit 0
+          fi
+          response=$(gh api graphql -f query='
+            mutation($id: ID!, $head: GitObjectID!) {
+              enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) {
+                mergeQueueEntry { id }
+              }
+            }' -F id="$PR_ID" -F head="$HEAD_SHA")
+          jq -e '.data.enqueuePullRequest.mergeQueueEntry.id | type == "string" and length > 0' \
+            <<< "$response" >/dev/null
+          printf 'Queued exact PR head %s. Its merge group must pass CI.\n' "$HEAD_SHA" \
+            >> "$GITHUB_STEP_SUMMARY"
