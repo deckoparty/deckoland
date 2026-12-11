@@ -97,3 +97,7 @@ tests/e2e/    Playwright 브라우저 테스트
 ## UI 참고
 
 [동숲](https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Animal-Crossing-New-Horizons-1438623.html#Overview)의 접힌 메뉴와 세계에 드러나는 시간, [스타듀 밸리](https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/)의 분리된 시간·재화·도구, [팔리아](https://palia.com/news/patch-180)의 상황별 말풍선을 참고했습니다. HUD는 날씨 레이어 밖에 두고 채팅은 접히며, 플레이어의 변경은 먼저 세계에서 보입니다.
+
+## 데스크톱 앱
+
+[Tauri 데스크톱 빌드와 CI 산출물](docs/DESKTOP.md)에서 macOS·Windows 설치 파일과 혼자/온라인 모드의 차이를 확인할 수 있습니다.

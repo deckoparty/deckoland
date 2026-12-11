@@ -22,3 +22,8 @@ ios/App/App/public/
 ios/App/App/capacitor.config.json
 ios/App/App/config.xml
 **/xcuserdata/
+
+# Tauri desktop bundle and generated capabilities
+/dist-desktop/
+/src-tauri/target/
+/src-tauri/gen/

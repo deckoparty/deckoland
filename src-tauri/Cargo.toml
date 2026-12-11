@@ -1,0 +1,20 @@
+[package]
+name = "deckoland"
+description = "Deckoland's offline desktop village"
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[build-dependencies]
+tauri-build = "=2.7.5"
+
+[dependencies]
+tauri = "=2.12.6"
+tauri-plugin-opener = "=2.7.3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

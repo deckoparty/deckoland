@@ -1,0 +1,74 @@
+:root {
+  font-family: ui-rounded, system-ui, sans-serif;
+  color: #405448;
+  color-scheme: light;
+  background: #f5f1da;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  text-align: center;
+}
+
+main p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+main button {
+  position: relative;
+  display: block;
+  width: 114px;
+  height: 108px;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+main button::before {
+  position: absolute;
+  bottom: 12px;
+  left: 26px;
+  width: 61px;
+  height: 9px;
+  border-radius: 50%;
+  background: #88935e2e;
+  content: "";
+}
+
+main button span {
+  position: absolute;
+  top: 19px;
+  left: 0;
+  width: 113px;
+  height: 83px;
+  background: url("./pet-decko.webp") no-repeat -10px -19px / 135px auto;
+  transform-origin: 50% 95%;
+}
+
+main button:focus-visible {
+  border-radius: 16px;
+  outline: 2px solid #4f7556;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main button span {
+    transition: transform 170ms ease-out;
+  }
+
+  main button:hover span,
+  main button:focus-visible span {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+
+  main button:active span {
+    transform: scaleY(0.9);
+  }
+}
