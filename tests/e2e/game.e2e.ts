@@ -616,7 +616,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await host.fill('#world-name', '강 너머');
     await enterShared(host, '새싹', 'yellow');
     expect(await host.evaluate(() => window.deckoTest.get().kind)).toBe('yellow');
-    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
+    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 4 });
     await expect(host.locator('#quickSlots [data-empty]')).toHaveCount(5);
     expect(await host.evaluate(() => window.deckoTest.get().pocket.benches)).toBe(0);
     await openMenuItem(host, '#villageShare');
@@ -859,10 +859,11 @@ test('a saved solo island keeps its rendered map and edits after reload', async 
     const y = (canvas.height - bounds.h * scale) / 2 + (pond.y - bounds.y) * scale;
     // Sample the far half of the pond, including points clear of the label at this map scale.
     const g = canvas.getContext('2d')!;
+    const sea = g.getImageData(1, 1, 1, 1).data;
     const water = [0, 34, -34, 60, -60].some((dx) =>
-      [105, 110, 100].some((dy) => {
+      [30, 45, 60, 75, 90, 105].some((dy) => {
         const [r, green, blue] = g.getImageData(Math.round(x + dx * scale), Math.round(y - dy * scale), 1, 1).data;
-        return r === 129 && green === 169 && blue === 175;
+        return r === sea[0] && green === sea[1] && blue === sea[2];
       }),
     );
     return { x: (x * canvas.clientWidth) / canvas.width, y: (y * canvas.clientHeight) / canvas.height, water };
@@ -1168,7 +1169,7 @@ test('single-file build runs offline and refuses to join a space @smoke', async 
   await createSolo(page, '바닷가', '덱코');
   await expect(page.locator('#netState')).toHaveText('혼자 월드');
   expect(await page.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
-  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 3 });
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 4 });
   expect(await page.evaluate(() => window.deckoTest.go(window.deckoTest.places.harbor!))).toBe(true);
   await expect(page.locator('#actionLabel')).toHaveText('다른 마을 가기', { timeout: 35_000 });
   await page.keyboard.press('e');

@@ -22,7 +22,15 @@ export function visibleLine(a: Point, b: Point, walkable = clear): boolean {
 }
 
 /** Grid BFS from the nearest walkable cell to `origin`, then a line-of-sight smoothing pass. */
-export function plan(origin: Point, goal: Point, walkable = clear): Point[] {
+export function plan(
+  origin: Point,
+  goal: Point,
+  walkable = clear,
+  edge?: (from: Point, to: Point) => boolean,
+): Point[] {
+  // Preserve the same straight path the smoother would select, without a full-world search.
+  if (edge?.(origin, goal)) return [goal];
+  const lineClear = (from: Point, to: Point) => (edge ? edge(from, to) : visibleLine(from, to, walkable));
   const nx = Math.floor((WIDTH - X_MIN) / GRID);
   const ny = Math.floor(HEIGHT / GRID);
   const n = nx * ny;
@@ -31,13 +39,22 @@ export function plan(origin: Point, goal: Point, walkable = clear): Point[] {
     y: Y_MIN + (Math.floor(i / nx) + 0.5) * GRID,
   });
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < nx && y < ny;
+  const walkableCells = new Uint8Array(n);
+  const canVisit = (i: number): boolean => {
+    const cached = walkableCells[i];
+    if (cached) return cached === 1;
+    const q = cell(i);
+    const pass = walkable(q.x, q.y);
+    walkableCells[i] = pass ? 1 : 2;
+    return pass;
+  };
   const closest = (g: Point): number => {
     let best = -1;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < n; i++) {
       const q = cell(i);
       const l = distance(g, q);
-      if (l < bestDistance && walkable(q.x, q.y)) {
+      if (l < bestDistance && canVisit(i) && (!edge || g !== origin || edge(g, q))) {
         best = i;
         bestDistance = l;
       }
@@ -70,12 +87,10 @@ export function plan(origin: Point, goal: Point, walkable = clear): Point[] {
       if (!inside(x + dx, y + dy)) continue;
       const v = u + dx + dy * nx;
       const q = cell(v);
-      if (prev[v]! >= 0 || !walkable(q.x, q.y)) continue;
+      if (prev[v]! >= 0 || !canVisit(v) || (edge && !edge(cell(u), q))) continue;
       // Diagonal steps may not cut a corner between two blocked cells.
       if (dx !== 0 && dy !== 0) {
-        const sideX = cell(u + dx);
-        const sideY = cell(u + dy * nx);
-        if (!walkable(sideX.x, sideX.y) || !walkable(sideY.x, sideY.y)) continue;
+        if (!canVisit(u + dx) || !canVisit(u + dy * nx)) continue;
       }
       prev[v] = u;
       queue.push(v);
@@ -87,13 +102,13 @@ export function plan(origin: Point, goal: Point, walkable = clear): Point[] {
   for (let i = end; i !== start; i = prev[i]!) line.push(cell(i));
   line.reverse();
   line.unshift(cell(start));
-  if (walkable(goal.x, goal.y) && visibleLine(line.at(-1)!, goal, walkable)) line.push(goal);
+  if (walkable(goal.x, goal.y) && lineClear(line.at(-1)!, goal)) line.push(goal);
 
   const smooth: Point[] = [];
   let cursor = origin;
   for (let i = 0; i < line.length; ) {
     let j = line.length - 1;
-    while (j > i && !visibleLine(cursor, line[j]!, walkable)) j--;
+    while (j > i && !lineClear(cursor, line[j]!)) j--;
     const next = line[j]!;
     smooth.push(next);
     cursor = next;

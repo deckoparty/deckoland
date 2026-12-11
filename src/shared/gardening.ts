@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { GROW_MS } from './content';
+import { createElevationMovement } from './elevation-movement';
 import { farmGroundSchema } from './farming';
 import {
   FURNITURE,
@@ -15,6 +16,17 @@ import {
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { inRect } from './map';
 import { hasIslandFinish, type MapRecipe, seededRandom } from './map-recipe';
+import {
+  changeOutdoorStock,
+  isOutdoorRotation,
+  type OutdoorId,
+  type OutdoorPlacement,
+  outdoorPlacementCells,
+  outdoorPlacementIssue,
+  outdoorSpec,
+  reclaimOutdoor,
+} from './outdoor-catalog';
+import type { Pocket } from './pocket';
 import { gatherKind, RESOURCE_GROW_MS, type Resource } from './resources';
 import { type Point, villageMap } from './village';
 import { legacyWalkable, type Walkable } from './walkable';
@@ -33,14 +45,57 @@ const objectSchema = z.object({
   picked: z.number(),
 });
 export type GridObject = z.infer<typeof objectSchema>;
+const outdoorPlacementSchema = z
+  .object({
+    id: z.custom<OutdoorId>((id) => outdoorSpec(id) !== undefined),
+    anchor: z.number().int().nonnegative(),
+    rotation: z.custom<OutdoorPlacement['rotation']>(isOutdoorRotation),
+    ownerId: z.string().regex(/^[0-5]$/),
+  })
+  .refine((placement) => outdoorPlacementCells(placement) !== undefined);
 export const groundSchema = z.object({
   // Negative values are permanent land edits; positive values are seed timestamps.
   cells: z.record(z.string().regex(/^\d{1,4}$/), z.number().min(TILLED)),
   objects: z.record(z.string().regex(/^\d{1,4}$/), objectSchema.nullable()).default({}),
   farm: farmGroundSchema.optional(),
+  outdoor: z
+    .record(z.string().regex(/^\d{1,4}$/), outdoorPlacementSchema)
+    .refine((objects) => {
+      if (Object.keys(objects).length > OUTDOOR_WORLD_LIMIT) return false;
+      const seen = new Set<number>();
+      for (const [key, item] of Object.entries(objects)) {
+        if (key !== String(item.anchor)) return false;
+        for (const id of outdoorPlacementCells(item)!) {
+          if (seen.has(id)) return false;
+          seen.add(id);
+        }
+      }
+      return true;
+    })
+    .optional(),
   gathered: z.record(z.string().regex(/^\d{1,4}$/), z.number().nonnegative()).optional(),
 });
 export type GroundState = z.infer<typeof groundSchema>;
+export const OUTDOOR_WORLD_LIMIT = 160;
+
+const occupiedOutdoor = new WeakMap<NonNullable<GroundState['outdoor']>, Map<number, OutdoorPlacement>>();
+
+export function outdoorAt(state: GroundState, index: number): OutdoorPlacement | undefined {
+  const items = state.outdoor;
+  if (!items) return;
+  let indexed = occupiedOutdoor.get(items);
+  if (!indexed) {
+    indexed = new Map<number, OutdoorPlacement>();
+    for (const placement of Object.values(items)) {
+      for (const cell of outdoorPlacementCells(placement) ?? []) indexed.set(cell, placement);
+    }
+    occupiedOutdoor.set(items, indexed);
+  }
+  return indexed.get(index);
+}
+
+export type OutdoorActionResult = { ok: boolean; message: string };
+
 export const TOOLS = [
   'hand',
   'hoe',
@@ -115,9 +170,12 @@ function legacyTrees(): Map<number, GridObject> {
 
 export type Garden = ReturnType<typeof createGarden>;
 
-export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, recipe?: MapRecipe) {
+export function createGarden(
+  { brushesShrub, clear, elevation, gardenClear, isWater, starterReserved }: Walkable,
+  recipe?: MapRecipe,
+) {
   function workable(p: Point, west: boolean): boolean {
-    if (inRect(BRIDGE_RESERVE, p.x, p.y)) return false;
+    if (inRect(BRIDGE_RESERVE, p.x, p.y) || starterReserved(p.x, p.y)) return false;
     if (
       villageMap.homes.some(
         ({ door, decor }) =>
@@ -227,6 +285,8 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
   function blockedByObject(state: GroundState, x: number, y: number): boolean {
     const center = cellAt({ x, y });
     if (center < 0) return false;
+    const placed = outdoorAt(state, center);
+    if (placed && outdoorSpec(placed.id)?.blocking) return true;
     for (const i of [center, ...adjoining(center)]) {
       const obj = objectAt(state, i);
       if (!obj) continue;
@@ -358,7 +418,7 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
   } satisfies Record<Exclude<GroundOp, `place-${Furniture}` | `lift-${Furniture}`>, string>;
 
   function landAction(state: GroundState, tool: Tool, index: number, now: number): LandAction | null {
-    if (state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
+    if (outdoorAt(state, index) || state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
     const obj = objectAt(state, index);
     const action = (op: keyof typeof LABELS): LandAction => ({ op, index, label: LABELS[op] });
     const canEdit = editableCell(index);
@@ -413,7 +473,7 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
   /** One command changes one cell (or tree). Explicit operations prevent concurrent toggles from undoing each other. */
   function tendGround(state: GroundState, actor: Point, op: unknown, index: unknown, now: number): string | null {
     if (typeof index !== 'number' || !Number.isInteger(index) || typeof op !== 'string') return null;
-    if (state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
+    if (outdoorAt(state, index) || state.farm?.crops[index] || state.farm?.sprinklers[index]) return null;
     const spot = actionSpot(index);
     if (
       !spot ||
@@ -496,7 +556,108 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     return null;
   }
 
+  function tendOutdoor(
+    state: GroundState,
+    pocket: Pocket,
+    actor: Point,
+    ownerId: string,
+    op: unknown,
+    index: unknown,
+    kind: unknown,
+    rotation: unknown,
+    occupants: readonly Point[] = [],
+  ): OutdoorActionResult {
+    const fail = (message: string): OutdoorActionResult => ({ ok: false, message });
+    if (
+      typeof index !== 'number' ||
+      !Number.isSafeInteger(index) ||
+      index < 0 ||
+      cellAt(cellCenter(index)) !== index ||
+      !/^[0-5]$/.test(ownerId)
+    )
+      return fail('이 자리는 사용할 수 없어요.');
+    const spot = cellCenter(index);
+    if (
+      !Number.isFinite(actor.x) ||
+      !Number.isFinite(actor.y) ||
+      !clear(actor.x, actor.y) ||
+      blockedByObject(state, actor.x, actor.y) ||
+      Math.hypot(actor.x - spot.x, actor.y - spot.y) > REACH
+    )
+      return fail('배치할 자리에 가까이 가 주세요.');
+    if (op === 'lift-outdoor') {
+      const item = outdoorAt(state, index);
+      if (!item) return fail('그 자리에 건물이나 장식이 없어요.');
+      if (item.ownerId !== ownerId) return fail('놓아 둔 주민만 거둘 수 있어요.');
+      const next = reclaimOutdoor(pocket.outdoor ?? {}, item, ownerId);
+      if (!next) return fail('가방에 더 넣을 자리가 없어요.');
+      const objects = { ...state.outdoor };
+      delete objects[item.anchor];
+      state.outdoor = objects;
+      pocket.outdoor = next;
+      return { ok: true, message: `${outdoorSpec(item.id)!.name} · 가방에 넣었어요.` };
+    }
+    const spec = outdoorSpec(kind);
+    if (op !== 'place-outdoor' || !spec || !isOutdoorRotation(rotation)) return fail('놓을 물건을 다시 골라 주세요.');
+    const item: OutdoorPlacement = { id: spec.id, anchor: index, rotation, ownerId };
+    const next = changeOutdoorStock(pocket.outdoor ?? {}, spec.id, -1);
+    if (!next) return fail('가방에 필요한 물건이 없어요.');
+    if (Object.keys(state.outdoor ?? {}).length >= OUTDOOR_WORLD_LIMIT) return fail('마을에 더 놓을 자리가 없어요.');
+    const tier = elevation?.blueprint.heightAt(index);
+    const connector =
+      spec.use === 'stairs' && elevation
+        ? createElevationMovement(elevation, state, (x, y) => clear(x, y) && !blockedByObject(state, x, y))
+            .canPlaceConnector
+        : undefined;
+    const issue = outdoorPlacementIssue(item, {
+      editable: (id) => {
+        const center = cellCenter(id);
+        if (elevation && spec.use !== 'stairs' && elevation.blueprint.heightAt(id) !== tier) return false;
+        if (editableCell(id)) return true;
+        // Shore objects may use the dry bank strip; repeat house/bridge reserves and
+        // sample the actual dry footprint rather than letting the object cover water.
+        if (spec.use !== 'shore' && spec.use !== 'stairs') return false;
+        return [-1, 1].every((a) =>
+          [-1, 1].every((b) => workable({ x: center.x + a * 16, y: center.y + b * 12 }, true)),
+        );
+      },
+      occupied: (id) => {
+        const p = cellCenter(id);
+        return (
+          !!outdoorAt(state, id) ||
+          !!state.farm?.crops[id] ||
+          !!state.farm?.sprinklers[id] ||
+          !!objectAt(state, id) ||
+          rockAt(state, id) ||
+          ['seed', 'ready', 'soil'].includes(groundKind(state, id, 0)) ||
+          (spec.blocking &&
+            [actor, ...occupants].some(
+              (other) => Math.abs(other.x - p.x) <= CELL_W / 2 + 8 && Math.abs(other.y - p.y) <= CELL_H / 2 + 8,
+            ))
+        );
+      },
+      connector,
+      nearWater: (id) => {
+        const p = cellCenter(id);
+        return [
+          [CELL_W, 0],
+          [0, CELL_H],
+          [-CELL_W, 0],
+          [0, -CELL_H],
+        ].some(([x = 0, y = 0]) => isWater(p.x + x, p.y + y));
+      },
+    });
+    if (issue === 'not-a-connector') return fail('높이가 한 단 차이 나는 두 칸을 이어 주세요.');
+    if (issue === 'not-near-water') return fail('물가의 마른 땅에 놓아 주세요.');
+    if (issue === 'occupied') return fail('그 자리가 비어 있지 않아요.');
+    if (issue) return fail('그 자리에 놓을 수 없어요.');
+    state.outdoor = { ...state.outdoor, [index]: item };
+    pocket.outdoor = next;
+    return { ok: true, message: `${spec.name} · 마을에 놓았어요.` };
+  }
+
   return {
+    tendOutdoor,
     editableCell,
     WILD_TREES,
     WEEDS,

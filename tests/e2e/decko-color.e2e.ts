@@ -12,7 +12,7 @@ test('preset color takes one tap and the optional color picker retains exact sha
   const picker = page.locator('#arrival-color-custom');
   const portrait = page.locator('#arrival-avatars canvas').first();
   const before = await portrait.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
-  await expect(picker).toBeHidden();
+  await expect(picker).toBeVisible();
   await palette.getByRole('radio', { name: '귤' }).tap();
   await expect(palette.getByRole('radio', { name: '귤' })).toBeChecked();
   expect(await portrait.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toEqual(before);
@@ -20,7 +20,6 @@ test('preset color takes one tap and the optional color picker retains exact sha
   await expect(palette.getByRole('radio', { name: '새잎' })).toBeChecked();
   await page.screenshot({ path: info.outputPath('quick-colors-phone.png'), animations: 'disabled' });
 
-  await palette.getByText('직접 고르기', { exact: true }).tap();
   await expect(picker).toBeVisible();
   await picker.fill('#2a7c6c');
   await expect(palette.locator('legend')).toContainText('내 색');
@@ -32,7 +31,7 @@ test('preset color takes one tap and the optional color picker retains exact sha
   await page.locator('#myDecko').tap();
   await page.locator('#deckoStyleTab').tap();
   const wardrobePicker = page.locator('#avatarColor-custom');
-  await expect(wardrobePicker).toBeHidden();
+  await expect(wardrobePicker).toBeVisible();
   await expect(wardrobePicker).toHaveValue('#2a7c6c');
   await page.locator('#avatarColor').getByRole('radio', { name: '바다' }).tap();
   await expect(wardrobePicker).toHaveValue('#557cca');

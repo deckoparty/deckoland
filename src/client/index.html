@@ -99,6 +99,15 @@
           <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
+        <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
+          <strong id="outdoorCurrent"></strong>
+          <p id="outdoorHint" role="status"></p>
+          <div>
+            <button id="outdoorCancel" type="button" aria-keyshortcuts="Escape">그만하기</button>
+            <button id="outdoorRotate" type="button" aria-keyshortcuts="R">돌리기</button>
+            <button id="outdoorConfirm" type="button" aria-keyshortcuts="E" class="green">놓기</button>
+          </div>
+        </section>
         <div class="world-actions">
           <button class="world-chip" id="wave" hidden>인사</button>
           <button id="go" class="world-chip primary-action" hidden><span id="actionLabel"></span><kbd id="actionKey" aria-hidden="true">E</kbd></button>
@@ -200,14 +209,17 @@
 
       <dialog id="arrival" aria-labelledby="arrival-title">
         <div id="setup-preview" class="setup-preview" aria-hidden="true">
-          <div class="sp sp-hero"><canvas id="sp-hero" width="480" height="344"></canvas></div>
+          <div class="sp-hero"><canvas id="sp-hero" width="480" height="344"></canvas></div>
+          <div class="sp-village"><canvas id="sp-village" width="480" height="272"></canvas></div>
+          <p id="setup-caption" class="setup-caption"></p>
         </div>
         <div class="arrival-title-art" aria-hidden="true">
           <svg viewBox="0 0 80 43" width="67" height="36"><path d="M3 32c10-4 16 4 25 0s16-4 25 0 15 3 24 0M17 40c6-3 12 3 18 0m14 0c6-3 12 3 18 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M24 28c-3-5 0-11 6-13 2-8 8-11 13-9 6 1 8 7 13 7 4 0 7-4 5-8 8 7 3 15-5 15v8z" fill="currentColor"/><path d="M32 21v1m12-1v1" stroke="#314238" stroke-width="3" stroke-linecap="round"/></svg>
           <span>DECKOLAND</span>
         </div>
         <div class="arrival-content">
-          <h1 id="arrival-title">내 월드</h1>
+          <h1 id="arrival-title" tabindex="-1">내 월드</h1>
+          <p id="arrival-step" class="arrival-step" hidden></p>
           <div id="arrival-library" class="world-library">
             <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
               <h2 id="worlds-solo-title">저장된 혼자 마을</h2>
@@ -241,26 +253,29 @@
             <button type="button" class="textbtn" id="arrival-resume-back">← 마을 목록</button>
           </form>
           <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
-            <div><label id="world-title-field" for="world-name">마을 이름 <input id="world-name" required autocomplete="off" placeholder="예: 포근한 마을" /></label></div>
-            <div class="stack">
-              <label for="arrival-name">내 이름 <input id="arrival-name" maxlength="24" required autocomplete="nickname" /></label>
-              <fieldset class="join-avatars">
-                <legend>캐릭터</legend>
-                <div class="avatar-options" id="arrival-avatars"></div>
-              </fieldset>
+            <label id="world-title-field" class="arrival-nameplate" for="world-name">마을 이름 <input id="world-name" required autocomplete="off" placeholder="예: 포근한 마을" /></label>
+            <div id="avatar-identity-fields" class="stack">
+              <label class="arrival-nameplate" for="arrival-name">덱코 이름 <input id="arrival-name" maxlength="24" required autocomplete="nickname" /></label>
               <div id="arrival-color"></div>
-              <fieldset class="join-avatars">
-                <legend>꾸미기</legend>
-                <div class="chip-options" id="arrival-accessories"></div>
-              </fieldset>
             </div>
-            <button type="button" class="textbtn" id="arrival-advanced" aria-expanded="false" aria-controls="terrain-field" hidden>마을 자세히 설정</button>
-            <fieldset id="terrain-field" hidden>
-              <legend>어떤 땅에서 시작할까요?</legend>
-              <div class="avatar-options terrain-options" id="arrival-terrains"></div>
+            <fieldset class="join-avatars">
+              <legend>덱코 모습</legend>
+              <div class="avatar-options" id="arrival-avatars"></div>
             </fieldset>
-            <button class="hudbtn green" id="world-submit">마을 만들기</button>
-            <button type="button" class="textbtn" id="arrival-back">← 마을 목록</button>
+            <fieldset class="join-avatars" id="arrival-accessory-field">
+              <legend>꾸미기</legend>
+              <div class="chip-options" id="arrival-accessories"></div>
+            </fieldset>
+            <fieldset id="terrain-field" hidden>
+              <legend>살고 싶은 섬</legend>
+              <div class="terrain-options" id="arrival-terrains"></div>
+            </fieldset>
+            <div class="arrival-actions">
+              <button type="button" class="textbtn" id="arrival-avatar-back" hidden>← 덱코</button>
+              <button type="button" class="textbtn" id="arrival-back">← 마을 목록</button>
+              <button type="button" class="arrival-confirm" id="arrival-next" hidden>마을 정하기 <span aria-hidden="true">›</span></button>
+              <button type="submit" class="arrival-confirm" id="world-submit">마을 만들기</button>
+            </div>
           </form>
           <p role="status" id="arrival-status"></p>
         </div>
@@ -339,6 +354,8 @@
             <div class="shop-sign" aria-hidden="true"><span>덱코 상점</span></div>
             <h2>상점</h2>
             <p class="shop-wallet">가진 코인 <b id="shopCoins">0</b></p>
+            <label class="outdoor-shop-label" for="outdoorShop">매대</label>
+            <select id="outdoorShop"></select>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
             <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
           </div>
@@ -374,6 +391,7 @@
                 <div hidden><dt>돌</dt><dd id="bagStone">0</dd></div>
               </dl>
             </div>
+            <button id="outdoorLift" type="button" hidden>놓아 둔 물건 거두기</button>
             <details id="fishingJournal" class="fishing-journal" hidden>
               <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
               <ul id="fishingCatches" aria-label="잡은 물고기"></ul>

@@ -1,11 +1,11 @@
 import { CROP_IDS, CROPS, type CropId } from '../../shared/farming';
 import type { Tool } from '../../shared/gardening';
+import { OUTDOOR_CATALOG, type OutdoorItemKey, outdoorFromKey, outdoorKey } from '../../shared/outdoor-catalog';
 import type { Profile } from '../app';
 
 export const QUICK_COUNT = 5;
 export const BAG_SIZE = 20;
 export const POCKET_ROWS = BAG_SIZE - QUICK_COUNT;
-const MAX_BAG_SIZE = BAG_SIZE + POCKET_ROWS * 2;
 const FIELD = {
   seeds: 'seeds',
   tree: 'saplings',
@@ -23,7 +23,18 @@ const FIELD = {
 } as const;
 export type ToolItem = Exclude<keyof typeof FIELD, 'seeds'>;
 export type FarmItem = 'farm:can' | 'farm:sprinkler' | `farm:seed:${CropId}` | `farm:produce:${CropId}`;
-export type Item = FarmItem | ToolItem | 'seeds' | 'harvest' | 'fruit' | 'fish' | 'pot' | 'wood' | 'stone' | 'cart';
+export type Item =
+  | FarmItem
+  | OutdoorItemKey
+  | ToolItem
+  | 'seeds'
+  | 'harvest'
+  | 'fruit'
+  | 'fish'
+  | 'pot'
+  | 'wood'
+  | 'stone'
+  | 'cart';
 
 const FARM_NAMES = Object.fromEntries([
   ['farm:can', '물뿌리개'],
@@ -33,6 +44,10 @@ const FARM_NAMES = Object.fromEntries([
     [`farm:produce:${id}`, CROPS[id].name],
   ]),
 ]) as Record<FarmItem, string>;
+const OUTDOOR_NAMES = Object.fromEntries(OUTDOOR_CATALOG.map(({ id, name }) => [outdoorKey(id), name])) as Record<
+  OutdoorItemKey,
+  string
+>;
 export const ITEM_LABEL: Record<Item, string> = {
   seeds: '씨앗',
   harvest: '작물',
@@ -55,8 +70,11 @@ export const ITEM_LABEL: Record<Item, string> = {
   pickaxe: '곡괭이',
   cart: '도토리 수레',
   ...FARM_NAMES,
+  ...OUTDOOR_NAMES,
 };
 const ITEMS = Object.keys(ITEM_LABEL) as Item[];
+// Every possible owned stack still fits when the player keeps all quick slots empty.
+const MAX_BAG_SIZE = QUICK_COUNT + Math.ceil(ITEMS.length / POCKET_ROWS) * POCKET_ROWS;
 
 export function itemCount(
   profile: Pick<Profile, 'pocket' | 'harvest' | 'fruit' | 'fish' | 'bought' | 'potted'>,
@@ -66,6 +84,8 @@ export function itemCount(
   if (key === 'wood' || key === 'stone') return profile.pocket[key];
   if (key === 'pot') return profile.bought && !profile.potted ? 1 : 0;
   if (key === 'cart') return profile.pocket.carts;
+  const outdoor = outdoorFromKey(key);
+  if (outdoor) return profile.pocket.outdoor?.[outdoor] ?? 0;
   const farm = profile.pocket.farm;
   if (key === 'farm:can') return farm?.can ? 1 : 0;
   if (key === 'farm:sprinkler') return farm?.sprinklers ?? 0;

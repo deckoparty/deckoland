@@ -18,15 +18,17 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
   await page.mouse.click(420, 200);
   await expect(title).toHaveClass(/setup-mode/);
   await expect(page.locator('#arrival-identity')).toBeVisible();
-  // Only the Decko's name and colour are asked: no village name, land, shape or accessory, and nothing to go back to.
+  // Character first: the next scene asks where to settle.
   await expect(page.locator('#world-title-field')).toBeHidden();
-  await expect(page.locator('#arrival-avatars')).toBeHidden();
+  await expect(page.locator('#arrival-avatars')).toBeVisible();
   await expect(page.locator('#arrival-color')).toBeVisible();
   await expect(page.locator('#terrain-field')).toBeHidden();
   await expect(page.locator('#arrival-back')).toBeHidden();
   await expect(page.locator('#arrival-name')).toBeFocused();
   await page.screenshot({ path: info.outputPath('character.png') });
   await page.locator('#arrival-name').fill('새싹');
+  await page.locator('#arrival-next').click();
+  await expect(page.locator('#sp-village')).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(title).toBeHidden();
@@ -98,13 +100,13 @@ test('the optional first-run settings keep the land preset and custom village na
   await expect(page.locator('#title-start')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#arrival-name')).toBeFocused();
-  await page.getByRole('button', { name: '마을 자세히 설정' }).click();
+  await page.locator('#arrival-name').fill('새싹');
+  await page.locator('#arrival-next').click();
   await expect(page.locator('#terrain-field')).toBeVisible();
-  await expect(page.locator('#arrival-terrains input')).toHaveCount(TERRAIN_PRESETS.length);
+  await expect(page.locator('#arrival-terrains input')).toHaveCount(TERRAIN_PRESETS.length + 1);
   const preset = TERRAIN_PRESETS[2];
   await page.getByRole('radio', { name: preset.name, exact: true }).check();
   await page.locator('#world-name').fill('노을 마을');
-  await page.locator('#arrival-name').fill('새싹');
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   const saved = await page.evaluate(() => {
@@ -113,7 +115,7 @@ test('the optional first-run settings keep the land preset and custom village na
     const state = JSON.parse(localStorage.getItem(`deckoland-solo-${world.id}`) ?? '{}');
     return { title: world.title, terrain: state.map };
   });
-  expect(saved).toEqual({ title: '노을 마을', terrain: { version: 3, seed: preset.seed } });
+  expect(saved).toEqual({ title: '노을 마을', terrain: preset.recipe });
 });
 
 test('the compact app preview opens and resumes directly inside the house', async ({ page }) => {
@@ -124,8 +126,10 @@ test('the compact app preview opens and resumes directly inside the house', asyn
   await expect(start).toBeFocused();
   await expect(start).toHaveCSS('outline-style', 'solid');
   await start.click();
-  await expect(page.locator('#arrival-advanced')).toBeHidden();
+  await expect(page.locator('#terrain-field')).toBeHidden();
   await page.locator('#arrival-name').fill('새싹');
+  await page.locator('#arrival-next').click();
+  await expect(page.locator('#terrain-field')).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#focusRoom')).toBeVisible();
   await expect(page.locator('#focus')).toHaveAttribute('aria-label', '산책가기');

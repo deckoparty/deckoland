@@ -7,6 +7,15 @@ export type { Point };
 
 export const villageMap = surroundVillage(compileVillageMap(tiledMapSchema.parse(rawMap)));
 
+// The painted deck above the protected original crossing.
+const BRIDGE_SHOULDER = 23;
+export const BRIDGE_LANDING = {
+  ...villageMap.bridge,
+  y: villageMap.bridge.y - BRIDGE_SHOULDER,
+  w: villageMap.bridge.w + 8,
+  h: villageMap.bridge.h + BRIDGE_SHOULDER * 2,
+};
+
 export const PLOT_COUNT = villageMap.plots.length;
 
 /** Standing spots in front of each home door (also the server's "at home" anchor). */
