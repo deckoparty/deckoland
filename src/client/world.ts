@@ -28,6 +28,8 @@ export function plan(
   walkable = clear,
   edge?: (from: Point, to: Point) => boolean,
 ): Point[] {
+  // Preserve the same straight path the smoother would select, without a full-world search.
+  if (edge?.(origin, goal)) return [goal];
   const lineClear = (from: Point, to: Point) => (edge ? edge(from, to) : visibleLine(from, to, walkable));
   const nx = Math.floor((WIDTH - X_MIN) / GRID);
   const ny = Math.floor(HEIGHT / GRID);
@@ -37,13 +39,22 @@ export function plan(
     y: Y_MIN + (Math.floor(i / nx) + 0.5) * GRID,
   });
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < nx && y < ny;
+  const walkableCells = new Uint8Array(n);
+  const canVisit = (i: number): boolean => {
+    const cached = walkableCells[i];
+    if (cached) return cached === 1;
+    const q = cell(i);
+    const pass = walkable(q.x, q.y);
+    walkableCells[i] = pass ? 1 : 2;
+    return pass;
+  };
   const closest = (g: Point): number => {
     let best = -1;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < n; i++) {
       const q = cell(i);
       const l = distance(g, q);
-      if (l < bestDistance && walkable(q.x, q.y) && (!edge || g !== origin || edge(g, q))) {
+      if (l < bestDistance && canVisit(i) && (!edge || g !== origin || edge(g, q))) {
         best = i;
         bestDistance = l;
       }
@@ -76,12 +87,10 @@ export function plan(
       if (!inside(x + dx, y + dy)) continue;
       const v = u + dx + dy * nx;
       const q = cell(v);
-      if (prev[v]! >= 0 || !walkable(q.x, q.y) || (edge && !edge(cell(u), q))) continue;
+      if (prev[v]! >= 0 || !canVisit(v) || (edge && !edge(cell(u), q))) continue;
       // Diagonal steps may not cut a corner between two blocked cells.
       if (dx !== 0 && dy !== 0) {
-        const sideX = cell(u + dx);
-        const sideY = cell(u + dy * nx);
-        if (!walkable(sideX.x, sideX.y) || !walkable(sideY.x, sideY.y)) continue;
+        if (!canVisit(u + dx) || !canVisit(u + dy * nx)) continue;
       }
       prev[v] = u;
       queue.push(v);
