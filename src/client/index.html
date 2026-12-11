@@ -43,7 +43,7 @@
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
           <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>
           <b id="where">강변</b>
-          <span><time id="clock">--:--</time><span class="readout-dot" aria-hidden="true">·</span><span id="weatherLabel">맑음</span></span>
+          <span><time id="clock">--:--</time><span class="readout-dot" aria-hidden="true">·</span><span id="weatherLabel">맑음</span><span id="seasonMark" class="readout-dot" aria-hidden="true">·</span><span id="seasonLabel">겨울</span></span>
         </button>
         <div class="world-shortcuts">
           <span id="coinChip" class="world-chip coin-chip">
@@ -352,6 +352,10 @@
                 <select id="set-weather"><option value="auto">자동</option><option value="clear">맑음</option><option value="rain">비</option><option value="snow">눈</option></select>
               </label>
             </div>
+            <label id="season-setting">계절
+              <select id="set-season" aria-describedby="season-hint"><option value="auto">자동 · 한국 달력</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select>
+            </label>
+            <p class="form-status" id="season-hint">직접 고른 계절과 날씨는 내 화면에만 보여요.</p>
             <div class="stack">
               <button class="hudbtn" id="sound" aria-pressed="false">소리 끔</button>
               <label id="cameraRangeRow" hidden>야외 시야

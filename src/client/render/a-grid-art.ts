@@ -49,29 +49,29 @@ function traceSand(g: CanvasRenderingContext2D, shape: GridShape): void {
   }
 }
 
-function tile(kind: 'grass' | 'sand' | 'water', size: number): HTMLCanvasElement {
+function tile(kind: 'grass' | 'sand' | 'water', size: number, winter: boolean): HTMLCanvasElement {
   const sheet = document.createElement('canvas');
   sheet.width = sheet.height = size;
-  paintASurface(sheet.getContext('2d')!, kind, size, size);
+  paintASurface(sheet.getContext('2d')!, kind, size, size, winter);
   return sheet;
 }
 
-export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: GridTerrain): void {
-  const grass = g.createPattern(tile('grass', 480), 'repeat')!;
-  const sandTile = tile('sand', 192);
+export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: GridTerrain, winter = false): void {
+  const grass = g.createPattern(tile('grass', 480, winter), 'repeat')!;
+  const sandTile = tile('sand', 192, winter);
   const sand = g.createPattern(sandTile, 'repeat')!;
   const seabed = document.createElement('canvas');
   seabed.width = seabed.height = sandTile.width;
   const seabedInk = seabed.getContext('2d')!;
   seabedInk.drawImage(sandTile, 0, 0);
-  seabedInk.fillStyle = '#6caeaa9a';
+  seabedInk.fillStyle = winter ? '#82aeb69a' : '#6caeaa9a';
   seabedInk.fillRect(0, 0, seabed.width, seabed.height);
   const underwaterSand = g.createPattern(seabed, 'repeat')!;
-  const water = g.createPattern(tile('water', 256), 'repeat')!;
+  const water = g.createPattern(tile('water', 256, winter), 'repeat')!;
   g.save();
   g.translate(-box.x, -box.y);
   const wash = g.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h);
-  wash.addColorStop(0, '#55959c26');
+  wash.addColorStop(0, winter ? '#526d8c26' : '#55959c26');
   wash.addColorStop(0.56, '#c0eee000');
   wash.addColorStop(1, '#44777f30');
   const paintWater = () => {
@@ -122,7 +122,7 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
 
   // Wet sand follows the actual waterline only.
   traceGrid(g, grid.land);
-  glaze(g, '#ad8f65', 53, 2, 2.8, 0.024);
+  glaze(g, winter ? '#8a8d81' : '#ad8f65', 53, 2, 2.8, 0.024);
   g.restore();
 
   // Feather the shallows away at the mouth on the ocean side only.
@@ -155,14 +155,14 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
     traceGrid(g, shape);
     g.clip('evenodd');
     paintWater();
-    glaze(g, '#c4d9aa', 37, 3, 3.2, 0.019);
+    glaze(g, winter ? '#d7e8d9' : '#c4d9aa', 37, 3, 3.2, 0.019);
     // The screen-facing wall has a little depth. The opposite bank stays flush
     // and fades into water, so the channel is not outlined evenly on both sides.
     ribbon(g, shape, 0, 18, '#2d646122');
     ribbon(g, shape, 0, 13, '#37676242');
-    ribbon(g, shape, 0, 9, '#a58861');
-    ribbon(g, shape, 0, 6, '#b69a70');
-    ribbon(g, shape, 0, 1.5, '#70865355');
+    ribbon(g, shape, 0, 9, winter ? '#989c95' : '#a58861');
+    ribbon(g, shape, 0, 6, winter ? '#bacac2' : '#b69a70');
+    ribbon(g, shape, 0, 1.5, winter ? '#eef6f0a0' : '#70865355');
     g.restore();
   }
   g.restore();

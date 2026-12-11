@@ -14,6 +14,7 @@ import { VillageCamera } from './camera';
 import { GardenPainter } from './garden';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
 import type { PropsPainter } from './props';
+import { SnowTrail, snowyFooting } from './snow-trail';
 import type { Atmosphere, Sky } from './weather';
 import { STAMP_FOOT } from './world-art';
 
@@ -75,6 +76,7 @@ export class VillageScene extends Phaser.Scene {
   private springSpeed = 0;
   private pull = 0;
   private landscape!: Landscape;
+  private snowTrail!: SnowTrail;
   private decorations: Phaser.GameObjects.Image[] = [];
   private postboxes: Phaser.GameObjects.Image[] = [];
   private newLetter!: Phaser.GameObjects.Graphics;
@@ -139,7 +141,8 @@ export class VillageScene extends Phaser.Scene {
     this.client.painter.setAvatarArt(this.art);
     this.buildStamps();
 
-    this.landscape = new Landscape(this, this.app.layout.terrain);
+    this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season === 'winter');
+    this.snowTrail = new SnowTrail(this);
     this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
     this.client.painter.setGridArt((key) => {
       const texture = `${this.app.gearMode ? 'a-' : ''}grid-${key}`;
@@ -488,6 +491,10 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
+  inspectSnow(): number {
+    return this.snowTrail?.count ?? 0;
+  }
+
   inspectPlayer() {
     const a = this.actors.get('player');
     if (!a) return null;
@@ -609,12 +616,16 @@ export class VillageScene extends Phaser.Scene {
   override update(ms: number): void {
     if (document.hidden) return;
     const game = this.app;
+    const winter = game.season === 'winter';
+    this.snowTrail.active(winter && !game.arriving, game.peers);
     if (this.landscape.terrain !== game.layout.terrain) {
       this.landscape.destroy();
-      this.landscape = new Landscape(this, game.layout.terrain);
+      this.landscape = new Landscape(this, game.layout.terrain, winter);
+      this.snowTrail.reset();
       this.snapView = true;
       this.hover = null;
     }
+    this.landscape.setWinter(winter);
     const input = this.client.input;
     if (game.modal || game.arriving) {
       input.keys.clear();
@@ -651,6 +662,7 @@ export class VillageScene extends Phaser.Scene {
     this.travel = game.indoors ? { x: 0, y: 0 } : { x: game.p.x - before.x, y: game.p.y - before.y };
     game.walked = Math.hypot(this.travel.x, this.travel.y) > 0.4;
     if (game.walked) {
+      this.snowTrail.walk('me', before, game.p, ms / 1000, (x, y) => snowyFooting(game, x, y));
       if (castBeforeWalking && game.state.fishing === castBeforeWalking) game.cancelFishing();
       const angle = Math.round(Math.atan2(this.travel.y, this.travel.x) / (Math.PI / 4)) * (Math.PI / 4);
       game.heading = { x: Math.cos(angle), y: Math.sin(angle) };
@@ -687,8 +699,10 @@ export class VillageScene extends Phaser.Scene {
     const sky = this.client.atmosphere.tick(ms, {
       time: game.state.time,
       weather: game.state.weather,
+      season: game.state.season,
+      worldNow: game.worldNow(),
       reducedMotion: quiet,
-      scroll: { x: this.cam.x * this.zoom, y: this.cam.y * this.zoom },
+      view: { ...this.cam, zoom: this.zoom },
     });
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;
@@ -719,7 +733,8 @@ export class VillageScene extends Phaser.Scene {
       game.sync();
       this.client.refreshHud(ms, sky);
     }
-    this.paint(dt);
+    this.paint(dt, ms / 1000);
+    this.snowTrail.paint(ms / 1000);
     if (this.boot && this.hudAt > 0) {
       this.boot.hidden = true;
       this.boot = null;
@@ -745,7 +760,7 @@ export class VillageScene extends Phaser.Scene {
     g.restore();
   }
 
-  private paint(dt: number): void {
+  private paint(dt: number, at: number): void {
     const game = this.app;
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
     for (const [i, layers] of this.roomLayers.entries()) {
@@ -864,6 +879,7 @@ export class VillageScene extends Phaser.Scene {
       const ease = 1 - Math.exp(-dt * 17);
       m.drawX = a + (mx - a) * ease;
       m.drawY = b + (my - b) * ease;
+      this.snowTrail.walk(m.id, { x: a, y: b }, { x: m.drawX, y: m.drawY }, at, (x, y) => snowyFooting(game, x, y));
       this.showActor(
         `peer:${m.id}`,
         m.drawX,

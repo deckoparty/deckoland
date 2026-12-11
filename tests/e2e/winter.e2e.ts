@@ -1,0 +1,131 @@
+import { pathToFileURL } from 'node:url';
+import { expect, type Page, test } from '@playwright/test';
+
+const seed = 'e9553817880e93a3b5c1113df5d3a0f5';
+const title = '눈 덮인 해안';
+
+async function openSavedIsland(page: Page) {
+  const file = pathToFileURL('덱코랜드 - 플레이.html');
+  file.search = '?test&intro';
+  await page.clock.install({ time: new Date('2026-12-10T03:00:00Z') });
+  await page.goto(file.href);
+  await page.waitForFunction(() => document.getElementById('loading')!.hidden);
+  await page.evaluate(
+    ({ seed, title }) => {
+      localStorage.setItem('deckoland-worlds', JSON.stringify({ [seed]: { id: seed, title, mode: 'solo' } }));
+      localStorage.setItem(
+        `deckoland-solo-${seed}`,
+        JSON.stringify({ name: '겨울 덱코', map: { version: 3, seed }, weather: 'clear', time: 'day' }),
+      );
+    },
+    { seed, title },
+  );
+  await page.reload();
+  await page.getByRole('button', { name: title, exact: true }).press('Enter');
+  await expect(page.locator('#arrival')).toBeHidden();
+  await expect(page.locator('#stage')).toHaveAttribute('data-season', 'winter');
+}
+
+async function settings(page: Page, choices: { weather?: string; season?: string }) {
+  await page.locator('#menuToggle').press('Enter');
+  await page.locator('#settings').press('Enter');
+  if (choices.weather) await page.locator('#set-weather').selectOption(choices.weather);
+  if (choices.season) await page.locator('#set-season').selectOption(choices.season);
+  await page.locator('#closeModal').press('Enter');
+  await expect(page.locator('#drawer')).toBeHidden();
+}
+
+async function snowPixels(page: Page) {
+  return page.locator('#weather').evaluate((canvas: HTMLCanvasElement) => {
+    const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let particles = 0;
+    for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! >= 65) particles++;
+    return particles;
+  });
+}
+
+test('winter ground, world-space snowfall and walking marks are independent of weather @smoke', async ({
+  page,
+}, info) => {
+  await openSavedIsland(page);
+  await expect(page.locator('#seasonLabel')).toHaveText('겨울');
+  await expect(page.locator('#weatherLabel')).toHaveText('맑음');
+  const field = async () =>
+    page.evaluate(() => {
+      const { cam, scale } = window.deckoTest.get();
+      const canvas = document.querySelector<HTMLCanvasElement>('#field canvas')!;
+      const dpr = canvas.width / window.innerWidth;
+      const x = Math.round((507 - cam!.x) * scale * dpr);
+      const y = Math.round((510 - cam!.y) * scale * dpr);
+      return [...canvas.getContext('2d')!.getImageData(x, y, 1, 1).data];
+    });
+  const geometry = async () =>
+    page.evaluate(() =>
+      [
+        [448, 435],
+        [448, 399],
+        [510, 480],
+        [572, 1206],
+        [572, 1600],
+      ].map(([x, y]) => window.deckoTest.clear(x!, y!)),
+    );
+  const before = await geometry();
+  expect(before).toContain(true);
+  expect(before).toContain(false);
+  const winter = await field();
+  expect(Math.min(...winter.slice(0, 3))).toBeGreaterThan(205);
+  expect(await snowPixels(page)).toBe(0);
+
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().snowPrints)).toBeGreaterThanOrEqual(4);
+  await page.keyboard.up('ArrowRight');
+  await page.screenshot({ path: info.outputPath('clear-winter-footprints.png'), animations: 'disabled' });
+  await page.clock.fastForward(8000);
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().snowPrints)).toBe(0);
+
+  await settings(page, { weather: 'snow' });
+  await expect(page.locator('#weatherLabel')).toHaveText('눈');
+  await expect.poll(() => snowPixels(page)).toBeGreaterThan(0);
+  const camX = await page.evaluate(() => window.deckoTest.get().cam!.x);
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().cam!.x)).toBeGreaterThan(camX + 18);
+  await page.keyboard.up('ArrowRight');
+  await page.screenshot({ path: info.outputPath('winter-moving-snow.png'), animations: 'disabled' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => snowPixels(page)).toBe(0);
+
+  await settings(page, { season: 'summer' });
+  await expect(page.locator('#stage')).toHaveAttribute('data-season', 'summer');
+  await expect(page.locator('#weatherLabel')).toHaveText('눈'); // Manual snowfall does not turn the ground into winter.
+  expect(await geometry()).toEqual(before);
+  await page.reload();
+  await page.getByRole('button', { name: title, exact: true }).press('Enter');
+  await expect(page.locator('#stage')).toHaveAttribute('data-season', 'summer');
+  const meadow = await field();
+  expect(meadow[1]! - meadow[2]!).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toEqual({ version: 3, seed });
+});
+
+test('a phone-sized touch walk makes the same small winter trail without covering the controls', async ({
+  browser,
+}, info) => {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await openSavedIsland(page);
+    const cdp = await context.newCDPSession(page);
+    const pad = page.locator('#joystick');
+    await expect(pad).toBeVisible();
+    const box = (await pad.boundingBox())!;
+    const x = box.x + box.width * 0.81;
+    const y = box.y + box.height * 0.5;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expect.poll(() => page.evaluate(() => window.deckoTest.get().snowPrints)).toBeGreaterThanOrEqual(3);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(pad).toBeInViewport();
+    await expect(page.locator('#seasonLabel')).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('phone-winter.png'), animations: 'disabled' });
+  } finally {
+    await context.close();
+  }
+});

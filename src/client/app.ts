@@ -50,6 +50,7 @@ import {
 } from '../shared/map-recipe';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
+import { islandSeason, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
 import { buyItem, withObject } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
@@ -116,6 +117,7 @@ export interface Profile extends Identity {
   roof: string;
   decor: string;
   weather: 'auto' | 'clear' | 'rain' | 'snow';
+  season: SeasonSetting;
   time: 'auto' | 'dawn' | 'morning' | 'day' | 'evening' | 'night';
   lowMotion: boolean;
   cameraRange: 'near' | 'wide';
@@ -171,15 +173,22 @@ export const defaultProfile = (): Profile => ({
   roof: 'original',
   decor: 'none',
   weather: 'auto',
+  season: 'auto',
   time: 'auto',
   lowMotion: false,
   cameraRange: 'near',
 });
 
 function viewSettings(raw: Record<string, unknown>) {
-  const { time, weather, lowMotion, cameraRange } = raw;
+  const { time, weather, season, lowMotion, cameraRange } = raw;
   return {
-    ...((time === 'auto' || time === 'day' || time === 'evening' || time === 'night') && { time }),
+    ...((time === 'auto' ||
+      time === 'dawn' ||
+      time === 'morning' ||
+      time === 'day' ||
+      time === 'evening' ||
+      time === 'night') && { time }),
+    ...(validSeason(season) && { season }),
     ...((weather === 'auto' || weather === 'clear' || weather === 'rain' || weather === 'snow') && { weather }),
     ...(typeof lowMotion === 'boolean' && { lowMotion }),
     ...((cameraRange === 'near' || cameraRange === 'wide') && { cameraRange }),
@@ -310,6 +319,7 @@ export class Game {
       ...this.view,
       ...identity,
       map: recipe,
+      season: this.view.season ?? (validSeason(other.season) ? other.season : 'auto'),
       career: careerLevel(other.career),
       fishing: null,
       catches: catchesSchema.parse(other.catches),
@@ -407,6 +417,10 @@ export class Game {
     if (this.distanceTo(door) > 24) return;
     if (this.netStatus === 'online') this.locationAction('auto-work-start');
     else if (this.netStatus === 'solo') this.enterSoloHome();
+  }
+
+  get season(): Season {
+    return islandSeason(this.worldNow(), this.state.season);
   }
 
   /** Server time, corrected by the latest observed clock skew. */
