@@ -189,10 +189,8 @@ function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
   }
 }
 
-const WALK_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="m9 21 2.5-6-2-2.5 1-4.5L8 10l-1 3M12.5 8.5l2.5 3 3 .5M11.5 15l3 2 1 4"/></svg>';
 const VILLAGE_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg>';
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.4 3.2 14.6 0 18M12 3c-3.2 3.4-3.2 14.6 0 18"/></svg>';
 
 /** Action-button copy per spot. */
 const ACTION_LABELS: Record<string, string> = {
@@ -252,6 +250,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const slotsPicker = el('bagSlots');
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
+  const bagPetAction = buttonEl('bagPetAction');
   const quickRowLabel = document.createElement('span');
   quickRowLabel.className = 'inventory-quick-label';
   quickRowLabel.textContent = '빠른 슬롯';
@@ -360,6 +359,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         return;
       } else moving = -1;
       drawSlots();
+      if (event.detail === 0 && !event.shiftKey && slots[moving] === 'chameleon') bagPetAction.focus();
     };
     slotsPicker.append(cell.button);
     return cell;
@@ -499,7 +499,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     for (const b of legacyBarButtons) b.hidden = show;
     buttonEl('bagButton').hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
-    if (!show) return;
+    if (!show) {
+      bagPetAction.hidden = true;
+      return;
+    }
     readSlots();
     for (const [i, cell] of hotbar.entries()) {
       drawCell(cell, i, true);
@@ -518,7 +521,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawCell(cell, absolute, false);
     }
     const picked = moving >= 0 ? slots[moving] : null;
-    const hint = picked ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : '';
+    bagPetAction.hidden = picked !== 'chameleon';
+    if (!bagPetAction.hidden) bagPetAction.textContent = game.petShown ? '가방에서 쉬기' : '함께 다니기';
+    const hint = picked && picked !== 'chameleon' ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : '';
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
@@ -549,9 +554,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawSlots();
       return;
     }
+    if (slots[index] === 'chameleon') return void togglePet();
     game.farmSelection = null;
     if (slots[index] === 'cart') return void toggleCart();
-    if (slots[index] === 'chameleon') return void togglePet();
     const tool = itemTool(slots[index]);
     if (!tool || !game.canEquip(tool)) {
       activeSlot = slots[index] ? -1 : index;
@@ -585,6 +590,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   function drawBagArt(): void {
     cartPreview(document.querySelector<HTMLCanvasElement>('#bagCart canvas')!);
+    if (game.ownsPet && !game.bagGrid) petPreview(document.querySelector<HTMLCanvasElement>('#bagChameleon canvas')!);
     for (const button of toolButtons) {
       const canvas = button.querySelector('canvas');
       if (canvas && button.dataset.tool) painter.itemPreview(canvas, button.dataset.tool);
@@ -614,6 +620,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const cart = buttonEl('bagCart');
     cart.hidden = !game.ownsCart;
     cart.setAttribute('aria-pressed', String(game.riding));
+    const pet = buttonEl('bagChameleon');
+    pet.hidden = !game.ownsPet;
+    pet.setAttribute('aria-pressed', String(game.petShown));
     for (const tool of ['axe', 'pickaxe'] as const) {
       const button = document.querySelector<HTMLButtonElement>(`.bag-legacy [data-tool="${tool}"]`);
       if (button) button.hidden = !game.canEquip(tool);
@@ -845,7 +854,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.modal = name;
     const title = {
       map: '섬 지도',
-      bag: '가방',
+      bag: '보관함',
+      apps: '앱 모음',
       profile: '내 덱코',
       style: '내 덱코',
       residents: '마을 주민',
@@ -1160,6 +1170,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('bagCart').onclick = toggleCart;
+  buttonEl('bagChameleon').onclick = bagPetAction.onclick = togglePet;
   buttonEl('hutLeave').onclick = leaveHut;
   buttonEl('wave').onclick = () => {
     if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
@@ -1176,6 +1187,79 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     });
   for (const b of toolButtons) b.addEventListener('click', () => equip(b.dataset.tool as Tool));
   buttonEl('islandBagButton').onclick = buttonEl('bagButton').onclick = () => openPanel('bag');
+  buttonEl('dockBag').onclick = () => openPanel('bag');
+  buttonEl('dockMap').onclick = () => openPanel('map');
+  buttonEl('dockApps').onclick = () => openPanel('apps');
+  // The tool shortcut opens a small pick of the four real tools; picking the active one again puts it away.
+  const TOOLS: [Tool, string, string][] = [
+    ['axe', '도끼', '<path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/>'],
+    ['pickaxe', '곡괭이', '<path d="M12 7 6 20M4 10c4-5.5 12-5.5 16 0"/>'],
+    ['hoe', '괭이', '<path d="M17 4 6 20M14 6l6 4-3 3-5-4"/>'],
+    ['rod', '낚싯대', '<path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/>'],
+  ];
+  const pick = el('toolPick');
+  const dockTools = buttonEl('dockTools');
+  const dockToolsArt = dockTools.innerHTML;
+  const syncDockTool = (): void => {
+    const current = TOOLS.find(([tool]) => tool === game.tool);
+    const art = current ? `<svg viewBox="0 0 24 24" aria-hidden="true">${current[2]}</svg>` : dockToolsArt;
+    if (dockTools.dataset.art !== (current?.[0] ?? '')) {
+      dockTools.innerHTML = art;
+      dockTools.dataset.art = current?.[0] ?? '';
+    }
+    dockTools.setAttribute('aria-label', current ? `도구함 (${current[1]})` : '도구함');
+    dockTools.setAttribute('aria-pressed', String(!!current));
+  };
+  const closePick = (): void => {
+    pick.hidden = true;
+    dockTools.setAttribute('aria-expanded', 'false');
+  };
+  for (const [tool, name, glyph] of TOOLS) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.dataset.pickTool = tool;
+    option.setAttribute('aria-label', name);
+    option.title = name;
+    option.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${glyph}</svg>`;
+    option.onclick = () => {
+      equip(game.tool === tool ? 'hand' : tool);
+      closePick();
+      syncDockTool();
+    };
+    pick.append(option);
+  }
+  dockTools.onclick = () => {
+    pick.hidden = !pick.hidden;
+    dockTools.setAttribute('aria-expanded', String(!pick.hidden));
+    for (const option of pick.querySelectorAll<HTMLButtonElement>('[data-pick-tool]'))
+      option.setAttribute('aria-pressed', String(option.dataset.pickTool === game.tool));
+  };
+  document.addEventListener('pointerdown', (event) => {
+    if (
+      !pick.hidden &&
+      event.target instanceof Node &&
+      !pick.contains(event.target) &&
+      !dockTools.contains(event.target)
+    )
+      closePick();
+  });
+  syncDockTool();
+  buttonEl('tileCamera').onclick = () => {
+    closePanel();
+    // Wait for the drawer to close and the next frame to be drawn, then keep what is on screen.
+    setTimeout(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#field canvas');
+      if (!canvas) return;
+      requestAnimationFrame(() => {
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        link.download = `deckoland-${stamp}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        game.notice('사진을 찍었어요.');
+      });
+    }, 250);
+  };
   buttonEl('forecastButton').onclick = () => openPanel('forecast');
   buttonEl('mapButton').onclick = () => openPanel('map');
   canvasEl('fullMap').onclick = (e) => {
@@ -1187,12 +1271,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
   if (APP_MODE) {
-    // The house's two actions are icon buttons; the words stay as accessible names and tooltips.
-    const walkButton = buttonEl('focus');
-    walkButton.innerHTML = WALK_ICON;
-    walkButton.setAttribute('aria-label', '산책가기');
-    walkButton.title = '산책가기';
-    // Dragging Decko performs the same action as the accessible walk button.
+    // The walk has no visible button: the Decko is dragged out of the house window. The hidden button stays for screen readers.
+    buttonEl('focus').setAttribute('aria-label', '산책가기');
     game.walkOut = () => void walk();
     const village = buttonEl('app-village');
     village.hidden = false;
@@ -1220,7 +1300,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
   buttonEl('villageShare').onclick = buttonEl('shareFromResidents').onclick = () => openPanel('share');
-  buttonEl('appWorlds').onclick = buttonEl('worldSelect').onclick = () => {
+  buttonEl('worldSelect').onclick = () => {
     closePanel();
     leaveWorld(game);
     setPasskeyStatus('', false);
@@ -1228,6 +1308,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     drawLog();
     start.show();
   };
+  // Other villages are reached from the village itself, never from inside the house.
+  if (APP_MODE) buttonEl('worldSelect').textContent = '다른 마을 가기';
   buttonEl('closeModal').onclick = closePanel;
   chatToggle.onclick = () => toggleChat(true);
   buttonEl('chatClose').onclick = () => toggleChat();
@@ -1541,6 +1623,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     paintMap(canvasEl('miniMap'), game, false);
     if (game.modal === 'map') paintMap(canvasEl('fullMap'), game, true);
     if (game.modal === 'bag') drawBag();
+    syncDockTool();
     if (game.modal === 'shop') drawShop();
 
     buttonEl('wave').hidden =

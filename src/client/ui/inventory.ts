@@ -5,7 +5,6 @@ import type { Profile } from '../app';
 export const QUICK_COUNT = 5;
 export const BAG_SIZE = 20;
 export const POCKET_ROWS = BAG_SIZE - QUICK_COUNT;
-const MAX_BAG_SIZE = BAG_SIZE + POCKET_ROWS * 2;
 const FIELD = {
   seeds: 'seeds',
   tree: 'saplings',
@@ -69,6 +68,8 @@ export const ITEM_LABEL: Record<Item, string> = {
   ...FARM_NAMES,
 };
 const ITEMS = Object.keys(ITEM_LABEL) as Item[];
+// Allow every owned stack to stay accessible even if the quick row is deliberately empty.
+const MAX_BAG_SIZE = QUICK_COUNT + Math.ceil(ITEMS.length / POCKET_ROWS) * POCKET_ROWS;
 
 export function itemCount(
   profile: Pick<Profile, 'pocket' | 'harvest' | 'fruit' | 'fish' | 'bought' | 'potted'>,
