@@ -59,15 +59,19 @@ export function anglingPose(
   const follow = casting && q >= WINDUP ? Math.sin(fling * Math.PI) : 0;
   // World directions project onto the same grip: depth changes reach and lift,
   // not which side of the Decko's body the tool seems to originate from.
+  const depthFacing = 1 - Math.abs(direction.x);
   const grip = {
-    x: player.x + direction.x * 12,
+    x: player.x + direction.x * 12 + depthFacing * 5.5,
     y: player.y - 17 + direction.y * 3,
   };
   const reach = 37 - wind * 60 - release * 60 + follow * 12 - recoil * 16;
-  const lift = 19 + wind * 23 + release * 23 - follow * 7 + recoil * 20;
-  const tip = { x: grip.x + direction.x * reach, y: grip.y + direction.y * reach * 0.62 - lift };
+  const restingLift = 24 + Math.max(0, direction.y) * 9;
+  const lift = restingLift + wind * 23 + release * 23 - follow * 7 + recoil * 20;
+  // A little outward elbow room keeps a north/south cast readable from above.
+  const side = depthFacing * 6.2;
+  const tip = { x: grip.x + direction.x * reach + side, y: grip.y + direction.y * reach * 0.62 - lift };
   const bend = {
-    x: grip.x + direction.x * reach * 0.58,
+    x: grip.x + direction.x * reach * 0.58 + side * 0.64,
     y: grip.y + direction.y * reach * 0.34 - lift * 0.7 + follow * 7 + recoil * 4,
   };
   const butt = { x: grip.x - direction.x * 6, y: grip.y + 4 - direction.y * 3 };
@@ -85,8 +89,8 @@ export function anglingPose(
     else if (flying) {
       // Leave from the exact eye position at release, independently of the
       // subsequent moving/bending rod tip. Land at the actual water target.
-      const releaseX = grip.x + direction.x * (-23 + 3);
-      const releaseY = grip.y + direction.y * -23 * 0.62 - 42 + 8;
+      const releaseX = grip.x + direction.x * (-23 + 3) + side;
+      const releaseY = grip.y + direction.y * -23 * 0.62 - restingLift - 23 + 8;
       float = {
         x: mix(releaseX, line.x, fling),
         y: mix(releaseY, waterY, fling) - Math.sin(fling * Math.PI) * 28,
