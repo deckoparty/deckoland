@@ -3815,3 +3815,28 @@ html.app #appDock svg {
 .pocket-pages button:disabled {
   opacity: 0.45;
 }
+
+/* App window: the action button floats beside its object, with a small tail pointing down at it. */
+html.app .world-actions[data-floating] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 4;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+html.app .world-actions[data-floating] > * {
+  pointer-events: auto;
+}
+html.app .world-actions[data-floating]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--forest);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 3px;
+  z-index: -1;
+}

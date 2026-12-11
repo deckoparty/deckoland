@@ -658,6 +658,9 @@ export class Game {
     this.friendChat = false;
   }
 
+  /** Set by the scene: world point to screen point, so the action bubble can sit next to its object. */
+  screenOf?: (point: Point) => Point;
+
   /** Set by the HUD: the Decko was dragged out of the house window. */
   walkOut?: () => void;
 

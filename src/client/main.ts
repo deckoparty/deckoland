@@ -58,6 +58,7 @@ const client: Client = {
   refreshHud: (_now, sky) => hud.refresh(sky),
 };
 scene = new VillageScene(client);
+game.screenOf = (point) => scene!.toScreen(point.x, point.y);
 
 // Canvas keeps alpha cutouts intact across the tested browsers; Phaser 4's WebGL path clipped quads.
 // The scene supplies a HiDPI backing store and prefilters the painted character textures.

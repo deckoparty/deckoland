@@ -379,6 +379,12 @@ export class VillageScene extends Phaser.Scene {
     sh.dir = dir;
   }
 
+  /** Where a world point lands on the screen, for HUD bubbles that sit next to things. */
+  toScreen(x: number, y: number): Point {
+    const b = this.game.canvas.getBoundingClientRect();
+    return { x: b.left + (x - this.cam.x) * this.zoom, y: b.top + (y - this.cam.y) * this.zoom };
+  }
+
   private bindHouseDrag(): void {
     if (!APP_MODE) return;
     const canvas = this.game.canvas;

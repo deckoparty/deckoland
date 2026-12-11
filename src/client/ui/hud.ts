@@ -4,11 +4,12 @@ import { avatarColor } from '../../shared/avatar';
 import { MAX_PLAYERS } from '../../shared/content';
 import { CROPS, type CropId } from '../../shared/farming';
 import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
-import type { Tool } from '../../shared/gardening';
+import { cellCenter, type Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
+import type { Point } from '../../shared/map';
 import { islandDay, SEASON_NAMES, validSeason } from '../../shared/seasons';
 import { farmShelfOwned, type ShopItem, shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
@@ -1274,6 +1275,27 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
+  // App window: the action button floats next to the thing it acts on (the house, a bed, a stall) instead of sitting in a corner.
+  const actions = buttonEl('go').parentElement!;
+  function placeActionBubble(
+    landIndex: number | undefined,
+    farmIndex: number | undefined,
+    nearPlace: string | null,
+  ): void {
+    if (!game.screenOf || buttonEl('go').hidden) return void actions.removeAttribute('data-floating');
+    let target: Point | undefined;
+    const cell = landIndex ?? farmIndex;
+    if (cell !== undefined && cell >= 0) target = cellCenter(cell);
+    else if (nearPlace && game.places[nearPlace]) target = game.places[nearPlace];
+    target ??= game.p;
+    const at = game.screenOf({ x: target.x, y: target.y - 62 });
+    const stage = el('stage').getBoundingClientRect();
+    const x = Math.min(stage.right - 70, Math.max(stage.left + 70, at.x));
+    const y = Math.min(stage.bottom - 150, Math.max(stage.top + 110, at.y));
+    actions.dataset.floating = '';
+    actions.style.left = `${Math.round(x)}px`;
+    actions.style.top = `${Math.round(y)}px`;
+  }
   buttonEl('deckoIdentityTab').onclick = () => {
     if (game.modal !== 'profile') openPanel('profile');
     buttonEl('deckoIdentityTab').focus();
@@ -1602,6 +1624,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
     buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat;
+    if (APP_MODE) placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
