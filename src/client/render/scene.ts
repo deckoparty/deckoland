@@ -673,6 +673,7 @@ export class VillageScene extends Phaser.Scene {
     const game = this.app;
     const { x: fromX, y: fromY } = game.p;
     const speed = SPEED * (game.riding ? CART_SPEED : 1);
+    const elevation = game.elevationMovement();
     let dx = x;
     let dy = y;
     const next = game.route[0];
@@ -680,7 +681,10 @@ export class VillageScene extends Phaser.Scene {
     if (!x && !y && next) {
       dx = next.x - game.p.x;
       dy = next.y - game.p.y;
-      if (Math.hypot(dx, dy) < speed * dt + 1.6 && visibleLine(game.p, next, (a, b) => game.isClear(a, b))) {
+      if (
+        Math.hypot(dx, dy) < speed * dt + 1.6 &&
+        (elevation?.segment(game.p, next) ?? visibleLine(game.p, next, (a, b) => game.isClear(a, b)))
+      ) {
         game.p = { ...next };
         game.route.shift();
         if (!game.route.length) {
@@ -707,7 +711,13 @@ export class VillageScene extends Phaser.Scene {
     const along = game.vx * dt * brush;
     const down = game.vy * dt * brush;
     const beforeMove = game.p;
-    const { hit, ...position } = moveAgainstObstacles(beforeMove, along, down, (a, b) => game.isClear(a, b));
+    const { hit, ...position } = moveAgainstObstacles(
+      beforeMove,
+      along,
+      down,
+      (a, b) => game.isClear(a, b),
+      elevation?.segment,
+    );
     game.p.x = position.x;
     game.p.y = position.y;
     this.lastMoveHit = hit;
@@ -797,7 +807,15 @@ export class VillageScene extends Phaser.Scene {
     game.fx = game.fx.filter((f) => f.life < f.duration);
 
     this.lastMoveHit = false;
-    if (!game.indoors && !game.arriving && !game.modal && !game.friendChat && !this.grab && game.idle !== 'sleeping') {
+    if (
+      !game.indoors &&
+      !game.arriving &&
+      !game.modal &&
+      !game.friendChat &&
+      !this.grab &&
+      !game.jumpPending &&
+      game.idle !== 'sleeping'
+    ) {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
       const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
       const down = +(input.keys.has('s') || input.keys.has('arrowdown'));

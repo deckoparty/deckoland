@@ -105,6 +105,7 @@ export function connect(
     `${networkOrigin().replace(/^http/, 'ws')}/village?room=${encodeURIComponent(room.toLowerCase())}`,
   );
   game.socket = ws;
+  game.resetElevationConnection();
 
   let failure = '';
   const expire = () => {
@@ -172,7 +173,15 @@ export function connect(
       return;
     }
     const type = m.type;
-    if (type === 'passkey-options' && (m.mode === 'register' || m.mode === 'sign-in')) {
+    if (
+      (type === 'elevation-position' || type === 'elevation-jump-result') &&
+      typeof m.x === 'number' &&
+      typeof m.y === 'number'
+    ) {
+      if (type === 'elevation-position') game.correctElevationPosition(m.x, m.y);
+      else if (typeof m.sequence === 'number' && typeof m.hunger === 'number')
+        game.receiveElevationJump(m.sequence, m.ok === true, m.x, m.y, m.hunger);
+    } else if (type === 'passkey-options' && (m.mode === 'register' || m.mode === 'sign-in')) {
       void finishPasskey(m.mode, m.options);
     } else if (type === 'google-linked') {
       const announced = game.accountLinked !== (m.linked === true);
@@ -213,7 +222,10 @@ export function connect(
       game.useMap(recipe.data);
       game.world(m.world as never);
       game.setSlot(m.slot as number);
-      if (resuming && oldLayout === game.layout && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y))
+      const position = m.position as Partial<Point> | undefined;
+      if (typeof position?.x === 'number' && typeof position.y === 'number')
+        game.correctElevationPosition(position.x, position.y);
+      else if (resuming && oldLayout === game.layout && oldSlot === game.slot && game.isClear(oldPos.x, oldPos.y))
         game.p = oldPos;
       game.netStatus = 'online';
       game.retryCount = 0;
@@ -227,7 +239,7 @@ export function connect(
       if (!resuming) game.queued = 0;
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
       game.palette(m.self as SelfState);
-      if (arriveByBoat && !resuming && !game.indoors) {
+      if (arriveByBoat && !position && !resuming && !game.indoors) {
         game.p = game.layout.walking.arrival(HARBOR, (x, y) => game.isClear(x, y));
       }
       game.worldTitle = game.worldState?.title || sharedLabel(room);
