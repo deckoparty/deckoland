@@ -39,6 +39,7 @@ import {
 import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '../shared/growth';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
+import type { TimeSetting } from '../shared/island-sky';
 import { loadLayout } from '../shared/layout';
 import { houseMailbox, MAIL_REACH } from '../shared/mail';
 import {
@@ -121,7 +122,7 @@ export interface Profile extends Identity, Growth {
   decor: string;
   weather: 'auto' | 'clear' | 'rain' | 'snow';
   season: SeasonSetting;
-  time: 'auto' | 'dawn' | 'morning' | 'day' | 'evening' | 'night';
+  time: TimeSetting;
   lowMotion: boolean;
   cameraRange: 'near' | 'wide';
 }
@@ -190,7 +191,8 @@ function viewSettings(raw: Record<string, unknown>) {
       time === 'morning' ||
       time === 'day' ||
       time === 'evening' ||
-      time === 'night') && { time }),
+      time === 'night' ||
+      time === 'midnight') && { time }),
     ...(validSeason(season) && { season }),
     ...((weather === 'auto' || weather === 'clear' || weather === 'rain' || weather === 'snow') && { weather }),
     ...(typeof lowMotion === 'boolean' && { lowMotion }),
@@ -455,7 +457,7 @@ export class Game {
   }
 
   get season(): Season {
-    return islandSeason(this.worldNow(), this.state.season);
+    return islandSeason(this.worldNow(), this.owner ? 'auto' : this.state.season);
   }
 
   /** Server time, corrected by the latest observed clock skew. */

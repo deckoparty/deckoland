@@ -844,9 +844,9 @@ export class VillageScene extends Phaser.Scene {
     game.publish();
 
     const sky = this.client.atmosphere.tick(ms, {
-      time: game.state.time,
-      weather: game.state.weather,
-      season: game.state.season,
+      time: game.owner ? 'auto' : game.state.time,
+      weather: game.owner ? 'auto' : game.state.weather,
+      season: game.owner ? 'auto' : game.state.season,
       worldNow: game.worldNow(),
       reducedMotion: quiet,
       view: { ...this.cam, zoom: this.zoom },
