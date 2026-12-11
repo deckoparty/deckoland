@@ -11,6 +11,8 @@ trap 'rm -rf "$temp"' EXIT
 branch="$(gh api "repos/$repo/branches/main")"
 [[ "$(jq -er .protected <<< "$branch")" == true ]] || { echo '::error::Main is not protected.' >&2; exit 1; }
 main_sha="$(jq -er .commit.sha <<< "$branch")"
+pinned="${DOWNLOAD_SHA:-}"
+[[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]] || exit 1
 git fetch --tags origin refs/heads/main
 [[ "$(git rev-parse FETCH_HEAD)" == "$main_sha" ]] || { echo '::notice::Main changed while reading; retry at next wake.' >&2; exit 0; }
 
@@ -33,7 +35,7 @@ base_sha="$(git rev-parse --verify "refs/tags/$base^{commit}")"
 rollout="$(git log --first-parent --diff-filter=A --format=%H "$main_sha" -- .github/workflows/desktop-downloads.yml | tail -1)"
 [[ "$rollout" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::No trusted Downloads rollout on main.' >&2; exit 1; }
 git rev-list --first-parent "$main_sha" > "$temp/history"
-ordered="$(bun "$policy/desktop-download-cadence.ts" order "$temp/history" "$base_sha" "$rollout")"
+ordered="$(bun "$policy/desktop-download-cadence.ts" order "$temp/history" "$base_sha" "$rollout" "$pinned")"
 
 while IFS= read -r sha; do
   [[ -n "$sha" ]] || continue
@@ -43,23 +45,35 @@ while IFS= read -r sha; do
     echo "::notice::$sha is not an exact merged main PR; no desktop version allocated." >&2
     continue
   fi
+  if git diff --quiet "$base_sha" "$sha" -- src desktop src-tauri maps licenses       package.json bun.lock scripts/build.ts scripts/build-desktop.ts; then
+    echo "::notice::PR #$associated $sha adds no desktop changes after $base; skipping this snapshot." >&2
+    continue
+  fi
   if [[ "$(git tag --points-at "$sha" | grep -Fxv "$reservation" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)" != '' ]]; then
-    echo "::error::PR #$associated $sha already has a reserved tag without a completed stable release. Finish its verified draft before later versions." >&2
+    echo "::error::PR #$associated $sha already has a reserved tag without a completed stable release; do not retag it." >&2
     exit 1
   fi
-  gh api --paginate --slurp "repos/$repo/actions/workflows/ci.yml/runs?branch=main&head_sha=$sha&per_page=100" > "$temp/ci"
+  if [[ -n "$pinned" ]]; then
+    saved_id="${DOWNLOAD_CI_RUN:?}"
+    saved_attempt="${DOWNLOAD_CI_ATTEMPT:?}"
+    [[ "$saved_id" =~ ^[0-9]+$ && "$saved_attempt" =~ ^[0-9]+$ ]] || exit 1
+    gh api "repos/$repo/actions/runs/$saved_id/attempts/$saved_attempt" |
+      jq -c '[{workflow_runs:[.]}]' > "$temp/ci"
+  else
+    gh api --paginate --slurp "repos/$repo/actions/workflows/ci.yml/runs?branch=main&head_sha=$sha&per_page=100" > "$temp/ci"
+  fi
   ci="$(bun "$policy/desktop-download-cadence.ts" ci "$temp/ci" "$sha" "$repo")"
   ci_id="$(jq -r 'sort_by(.created_at) | last | .id // empty' <<< "$ci")"
   run_attempt="$(jq -r 'sort_by(.created_at) | last | .run_attempt // empty' <<< "$ci")"
   if [[ -z "$ci_id" || -z "$run_attempt" ]]; then
-    echo "::warning::PR #$associated $sha has no exact main CI. A coalesced merge-queue intermediate must be tested on that SHA before the lane can advance." >&2
-    exit 0
+    echo "::notice::PR #$associated $sha has no exact on-main CI. This snapshot is not eligible." >&2
+    continue
   fi
   jobs="$(gh api --paginate --slurp "repos/$repo/actions/runs/$ci_id/attempts/$run_attempt/jobs?per_page=100")"
   checked="$(jq -r '[.[].jobs[] | select(.name=="check")][0].conclusion // "pending"' <<< "$jobs")"
   if [[ "$checked" != success ]]; then
-    echo "::warning::PR #$associated $sha awaits a successful exact main check (result: $checked; run $ci_id). No later candidate will pass it." >&2
-    exit 0
+    echo "::notice::PR #$associated $sha does not have a successful exact main check (result: $checked; run $ci_id)." >&2
+    continue
   fi
   source="$(git show "$sha:package.json" | jq -er .version)"
   result="$(plan_version "$source")"
@@ -72,4 +86,4 @@ while IFS= read -r sha; do
     '{sha:$sha,source:$source,version:$version,base:$base,base_sha:$base_sha,ci_run:$ci_run,ci_attempt:$ci_attempt}'
   exit 0
 done <<< "$ordered"
-echo '::notice::No unreleased protected-main PR.' >&2
+echo '::notice::No eligible unreleased protected-main desktop snapshot.' >&2

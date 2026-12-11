@@ -10,6 +10,13 @@ export function unreleasedMain(history: readonly string[], released: string, rol
   return history.slice(0, Math.min(after, floor + 1)).reverse();
 }
 
+/** Newest first for coalescing; an in-flight build stays pinned to its proven candidate. */
+export function reviewCandidates(history: readonly string[], released: string, rollout: string, pinned?: string) {
+  const pending = unreleasedMain(history, released, rollout);
+  if (pinned) return pending.includes(pinned) ? [pinned] : [];
+  return pending.reverse();
+}
+
 export function isMainCi(
   run: {
     head_sha?: string;
@@ -35,7 +42,7 @@ if (import.meta.main) {
   if (!file || !requested || !baseline) throw new Error('Expected an inventory and exact reference inputs.');
   if (op === 'order') {
     const history = (await readFile(file, 'utf8')).split('\n').filter(Boolean);
-    console.log(unreleasedMain(history, requested, baseline).join('\n'));
+    console.log(reviewCandidates(history, requested, baseline, process.argv[6]).join('\n'));
   } else if (op === 'ci') {
     const pages = JSON.parse(await readFile(file, 'utf8')) as { workflow_runs: Parameters<typeof isMainCi>[0][] }[];
     const trusted = pages
