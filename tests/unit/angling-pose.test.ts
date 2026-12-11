@@ -37,7 +37,8 @@ test('all eight headings plant the grip and cast from it before reaching the sel
     expect(flight.flying).toBe(true);
     expect(flight.float!.y).toBeLessThan(line.y);
     expect(landing.float).toEqual({ x: line.x, y: line.y });
-    expect(landing.tip.x - landing.grip.x).toBeCloseTo((heading.x * 37) / Math.hypot(heading.x, heading.y));
+    const horizontal = heading.x / Math.hypot(heading.x, heading.y);
+    expect(landing.tip.x - landing.grip.x).toBeCloseTo(horizontal * 37 + (1 - Math.abs(horizontal)) * 6.2);
     expect(Math.abs(landing.grip.x - body.x)).toBeLessThan(15);
     expect(landing.grip.y).toBeLessThan(body.y - 10);
   }
@@ -45,6 +46,7 @@ test('all eight headings plant the grip and cast from it before reaching the sel
   const south = anglingPose(body, headings[4]!, lineFor(headings[4]!), undefined, born + CAST_FLIGHT, 0, false);
   expect(north.tip.x).toBe(south.tip.x);
   expect(north.tip.y).toBeLessThan(south.tip.y - 42);
+  expect(south.tip.y).toBeLessThan(south.grip.y - 9);
 });
 
 test('quiet mode is steady while the full bite makes the bobber sink', () => {
