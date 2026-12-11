@@ -1172,8 +1172,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
   if (APP_MODE) {
-    // The walk has no visible button: the Decko is dragged out of the house window. The hidden button stays for screen readers.
-    buttonEl('focus').setAttribute('aria-label', '산책가기');
+    // Pointer play uses the drag gesture; keyboard users get an explicit button on focus.
+    const walkButton = buttonEl('focus');
+    walkButton.textContent = '산책가기';
+    walkButton.setAttribute('aria-label', '산책가기');
     game.walkOut = () => void walk();
     const village = buttonEl('app-village');
     village.hidden = false;

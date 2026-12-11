@@ -95,8 +95,16 @@ test('the bundled desktop game loads its art and resumes an offline save under t
   expect(await nativeCalls()).not.toContain('start_walk');
   await page.getByRole('button', { name: '집에 들어가기' }).click();
   await expect(room).toBeVisible();
-  // The walk starts by dragging the Decko out; the button stays in the page for screen readers only.
-  await room.getByRole('button', { name: '산책가기' }).dispatchEvent('click');
+  const walk = room.getByRole('button', { name: '산책가기' });
+  const globe = room.getByRole('button', { name: '마을 둘러보기' });
+  await expect(walk).toHaveCSS('clip-path', 'inset(50%)');
+  await globe.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(walk).toBeFocused();
+  await expect(walk).toHaveCSS('clip-path', 'none');
+  expect((await walk.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(globe).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect.poll(nativeCalls).toContain('start_walk');
   expect(blocked).toEqual([]);
   expect(network).toEqual([]);

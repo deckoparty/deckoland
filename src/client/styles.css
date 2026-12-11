@@ -3151,14 +3151,29 @@ html.app #focusRoom {
   box-shadow: none;
   backdrop-filter: none;
 }
-/* The walk has no button: drag the sitting Decko out of the window (E also works). The button stays for screen readers only. */
-html.app #focus {
+/* Drag Decko to walk with a pointer. Keep a visible target only when reached by keyboard. */
+html.app #focus:not(:focus-visible) {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+html.app #focus:focus-visible {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+  box-shadow: var(--shadow);
 }
 html.app #app-village {
   display: grid;
