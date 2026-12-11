@@ -1,5 +1,6 @@
 import type { AccountState, AccountWorld } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
+import type { Carry } from '../../shared/carry';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
 import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '../../shared/house-style';
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
@@ -139,13 +140,22 @@ export function arrival(
 
   const networkHooks: NetHooks = {
     ...hooks,
-    closePanel: () => (ticket.open ? finish() : hooks.closePanel()),
+    closePanel: () => {
+      if (convertFrom && game.owner) {
+        game.library.forget(convertFrom);
+        convertFrom = undefined;
+      }
+      return ticket.open ? finish() : hooks.closePanel();
+    },
     connectFailed: (message) => {
+      convertFrom = undefined;
       if (!ticket.open) return;
       setBusy(false, message);
       retryFocus?.focus();
     },
   };
+
+  let convertFrom: string | undefined;
 
   function join(
     room: string,
@@ -153,6 +163,8 @@ export function arrival(
     title?: string,
     useAccount = false,
     accountResume = false,
+    map?: MapRecipe,
+    carry?: Carry,
   ): void {
     if (__IOS_SOLO__) return;
     retryFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -161,15 +173,26 @@ export function arrival(
     setBusy(true);
     content.inert = true;
     crossing.hidden = false;
-    connect(game, room, identity.name, networkHooks, { ...identity, title, arriveByBoat, useAccount, accountResume });
+    connect(game, room, identity.name, networkHooks, {
+      ...identity,
+      title,
+      arriveByBoat,
+      useAccount,
+      accountResume,
+      map,
+      carry,
+    });
   }
 
   function drawLibrary(): void {
     const libraryEntries = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
+    // The app keeps one village of your own: once there is one, there is nothing more to create.
+    const hasOwn = APP_MODE && libraryEntries.some((entry) => entry.mode === 'solo' || entry.founder === true);
     const soloWorlds = libraryEntries.some((entry) => entry.mode === 'solo');
     el('worlds-solo-section').hidden = __BUILD_TARGET__ === 'web' && !soloWorlds;
     buttonEl('arrival-solo').hidden = __BUILD_TARGET__ === 'web';
     buttonEl('arrival-new').hidden = __BUILD_TARGET__ === 'solo';
+    if (hasOwn) buttonEl('arrival-solo').hidden = buttonEl('arrival-new').hidden = true;
     el('worlds-solo-title').hidden = !soloWorlds;
     el('worlds-shared-title').hidden = !libraryEntries.some((entry) => entry.mode === 'shared');
     for (const mode of ['solo', 'shared'] as const) {
@@ -716,6 +739,34 @@ export function arrival(
         code.value = room;
         showLibrary(buttonEl('arrival-join'));
       }
+    },
+    /** Turns the solo village that is open now into a shared one with the same island, so friends can be invited. */
+    convert() {
+      if (__IOS_SOLO__ || !game.soloId || game.owner) return;
+      const { kind, color } = game.state;
+      const name = game.state.name || game.library.identity?.name || '덱코';
+      convertFrom = game.soloId;
+      game.save();
+      showLibrary();
+      const s = game.state;
+      const carry: Carry = {
+        ground: s.ground,
+        pocket: s.pocket,
+        coins: Math.min(99_999, Math.floor(s.coins)),
+        harvest: s.harvest,
+        fruit: s.fruit,
+        fish: s.fish,
+        catches: s.catches,
+        bought: s.bought,
+        potted: s.potted,
+        accessory: s.accessory,
+        roof: s.roof,
+        decor: s.decor,
+        xp: s.xp,
+        affection: s.affection,
+        hunger: s.hunger,
+      };
+      join(newWorldId(), { name, kind, color }, game.worldTitle, account.signedIn, false, game.layout.recipe, carry);
     },
     visit(room: string) {
       if (__IOS_SOLO__) return;

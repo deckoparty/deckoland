@@ -1337,6 +1337,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
   buttonEl('villageShare').onclick = buttonEl('shareFromResidents').onclick = () => openPanel('share');
+  buttonEl('shareConvert').onclick = () => {
+    closePanel();
+    start.convert();
+  };
   buttonEl('worldSelect').onclick = () => {
     closePanel();
     leaveWorld(game);
@@ -1513,6 +1517,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     village.hidden = !shared;
     if (shared && village.textContent !== game.worldTitle) village.textContent = game.worldTitle;
     el('shareActions').hidden = !shared;
+    // In the app the village starts out solo; one button turns it into a shared one.
+    buttonEl('shareConvert').hidden = !(APP_MODE && !shared && !!game.soloId && __BUILD_TARGET__ !== 'solo');
     const help = !shared
       ? __BUILD_TARGET__ === 'solo'
         ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'

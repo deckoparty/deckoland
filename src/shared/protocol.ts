@@ -3,12 +3,13 @@
 
 import { z } from 'zod';
 import { AVATAR_COLOR_PATTERN } from './avatar';
+import { carrySchema } from './carry';
 import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
 import type { Catches, Fishing } from './fishing';
 import type { GroundState } from './gardening';
 import { HOME_STYLES, type HomeStyle } from './house-style';
 import { type MailResponse, mailOpen, mailSend } from './mail';
-import type { MapRecipe } from './map-recipe';
+import { type MapRecipe, mapRecipeSchema } from './map-recipe';
 import type { Pocket } from './pocket';
 
 export const moveFields = z.object({
@@ -40,6 +41,10 @@ export const joinSchema = z.object({
   create: z.boolean().optional(),
   title: z.string().optional(),
   resume: z.boolean().optional(),
+  /** Only read when a village is created: lets a solo island become a shared village with the same terrain. */
+  map: mapRecipeSchema.optional(),
+  /** Only read when a village is created: the solo village's belongings, carried over as they are. */
+  carry: carrySchema.optional(),
 });
 
 /** Action payloads stay loosely typed here; `applyAction` reports bad fields as a failed result. */

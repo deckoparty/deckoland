@@ -108,6 +108,12 @@ export class WorldLibrary {
     storeObject(IDENTITY_KEY, identity);
   }
 
+  /** Takes a world off the list. Its saved data stays in storage; it just stops being offered. */
+  forget(id: string): void {
+    this.readSavedWorlds();
+    if (this.worlds.delete(id)) storeObject(LIBRARY_KEY, Object.fromEntries(this.worlds));
+  }
+
   remember(world: SavedWorld): boolean {
     // Include worlds saved in other tabs since this picker was opened.
     this.readSavedWorlds();
