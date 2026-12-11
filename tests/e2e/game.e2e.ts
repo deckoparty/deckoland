@@ -481,6 +481,10 @@ test('directional steps stay grounded, including at a stop on a HiDPI canvas', a
 });
 
 test('the minimap opens the island map, and shore fishing adds a saved fish to the bag', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    const key = 'decko-village-riverside-v2';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ fish: 4, catches: { minnow: 2 } }));
+  });
   await boot(page, '/?test');
   await clearDay(page);
   await expect(page.getByRole('navigation', { name: '도구 슬롯' })).toBeVisible();
@@ -496,22 +500,46 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
     timeout: 23_000,
   });
   await page.getByRole('button', { name: '낚싯대' }).click();
-  // Casting at water out of reach walks to the shore first. The bobber is interactive in the bite window.
+  // Walk towards the shoreline so this click lands above the toolbar regardless of viewport rounding.
+  await page.keyboard.down('ArrowDown');
+  await page.waitForFunction(() => window.deckoTest.get().p.y > 1270, null, { timeout: 3500 });
+  await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(320);
+  // The bobber is interactive in the bite window.
   const before = await page.evaluate(() => window.deckoTest.get().scale);
+  // The clock is pinned only for this real cast/reel; world movement and input stay real.
+  await page.evaluate(
+    (epoch) => {
+      Date.now = () => epoch;
+    },
+    islandDayStart(0) + ISLAND_DAY_MS / 2 + 3308,
+  );
   await tapWorld(page, 510, 1350);
+  await page.waitForFunction(() => window.deckoTest.get().fishing, null, { timeout: 7000 });
+  expect(await page.evaluate(() => window.deckoTest.get().fishing)).toMatchObject({ species: 'clownfish' });
+  const biteAt = await page.evaluate(() => window.deckoTest.get().fishing!.biteAt);
+  await page.evaluate((epoch) => {
+    Date.now = () => epoch;
+  }, biteAt + 1);
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().scale)).toBeGreaterThan(before * 1.04);
   await expect(page.locator('#actionLabel')).toHaveText('입질! 낚아채기', { timeout: 9000 });
   await page.screenshot({ path: testInfo.outputPath('shore-bite.png') });
   await page.keyboard.press('e');
+  await expect(page.locator('#note[data-catch]')).toHaveText('흰동가리 한 마리를 잡았어요!');
   await page.keyboard.press('q');
-  await expect(page.locator('#bagFish')).toHaveText('1');
+  await expect(page.locator('#bagFish')).toHaveText('5');
   await page.locator('#fishingJournal summary').click();
-  await expect(page.locator('#fishingCatches')).toContainText(/(고등어|넙치|참돔) · 바다/);
+  await expect(page.locator('#fishingCatches li').nth(0)).toHaveText('흰동가리 · 바다1마리');
+  await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
+  await expect(page.locator('#fishingCatches')).toContainText('예전에 잡은 물고기2마리');
   await page.screenshot({ path: testInfo.outputPath('fishing-journal.png') });
   await page.reload();
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   await page.click('#bagButton');
-  await expect(page.locator('#bagFish')).toHaveText('1');
+  await expect(page.locator('#bagFish')).toHaveText('5');
+  await page.locator('#fishingJournal summary').click();
+  await expect(page.locator('#fishingCatches')).toContainText('흰동가리 · 바다1마리');
+  await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
 });
 
 test('shape changes preserve the dye, and dragging a Decko squishes its body without resizing its eyes', async ({

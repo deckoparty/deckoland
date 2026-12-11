@@ -9,8 +9,8 @@ test('the app window settings tab switches night mode and remembers it', async (
   await expect(page.locator('#appSettingsButton')).toBeVisible();
   await page.click('#appSettingsButton');
   await expect(page.locator('#appSettingsPanel')).toBeVisible();
-  await page.click('#tab-worlds');
-  await expect(page.locator('#appWorlds')).toBeVisible();
+  // Other villages are not reachable from the house settings.
+  await expect(page.locator('#tab-worlds')).toHaveCount(0);
   // Update history is a plain list; checking for updates only exists in the packaged app.
   await page.click('#tab-update');
   await expect(page.locator('#changelog li').first()).toContainText('v1.0.2');
