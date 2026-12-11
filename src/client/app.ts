@@ -1,9 +1,11 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
 import { gatherKind, type Resource } from '../shared/resources';
 import type { ToolGesture } from './render/held-tool-art';
+
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
+import { CLIMB_NPC, CLIMB_REWARD, type ClimbRun, createClimbRun } from '../shared/climb';
 import {
   COIN_EVERY_MS,
   COINS_PER_TICK,
@@ -46,7 +48,18 @@ import {
   treeObject,
 } from '../shared/gardening';
 import { CELL_H, CELL_W } from '../shared/grid';
-import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth, viewGrowth } from '../shared/growth';
+import {
+  award,
+  beginWalk,
+  eat,
+  endWalk,
+  type Food,
+  type Growth,
+  loadGrowth,
+  MAX_STAT,
+  newGrowth,
+  viewGrowth,
+} from '../shared/growth';
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
@@ -61,6 +74,7 @@ import {
   newMapRecipe,
   upgradeMap,
 } from '../shared/map-recipe';
+import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '../shared/npc-deckos';
 import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
 import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
@@ -73,6 +87,8 @@ import { el } from './ui/dom';
 import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
+const PET_KEY = `${VIEW_KEY}-pet`;
+
 export type NetStatus = 'solo' | 'connecting' | 'online' | 'reconnecting';
 export type ModalName =
   | 'menu'
@@ -82,6 +98,7 @@ export type ModalName =
   | 'share'
   | 'bag'
   | 'apps'
+  | 'dex'
   | 'map'
   | 'profile'
   | 'forecast'
@@ -91,6 +108,7 @@ export type ModalName =
 export type ActionKey =
   | 'rename'
   | 'home-enter'
+  | 'eat'
   | 'walk-start'
   | 'walk-end'
   | 'focus-stop'
@@ -224,6 +242,8 @@ export class Game {
   soloId: string | null = null;
   worldTitle = '';
   homeSlots: readonly number[] = [];
+  /** The title-screen friends who live in the solo village (empty in shared villages). */
+  npcs: NpcState[] = [];
   slot = 0;
   /** My player id inside the shared space, or null while solo. */
   owner: string | null = null;
@@ -245,8 +265,12 @@ export class Game {
   idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
   /** On my cart in this world; a live-only state that never goes into saves. */
   riding = false;
+  /** The chameleon stays home when I put it away; remembered on this device. */
+  petAway = loadObject(PET_KEY).away === true;
   /** The snake-hut chase while I am inside it (solo only, never saved). */
   hut: HutRun | null = null;
+  /** The acorn tree climb while I am on it (solo only, never saved). */
+  climb: ClimbRun | null = null;
   autoWorking = false;
   private homePaidAt = 0;
   private idleSince = performance.now();
@@ -293,6 +317,8 @@ export class Game {
   harborAction: (() => void) | null = null;
   /** Opens the shop counter (hud.ts); acting at the shop door goes in instead of buying one thing. */
   shopAction: (() => void) | null = null;
+  /** What Dami is saying in its speech bubble, or null when it is quiet. */
+  squirrelTalk: 'ask' | 'rules' | 'solo' | null = null;
   mailAction: ((slot: number | null, dropbox?: number) => void) | null = null;
   unreadLetters = 0;
   readonly sound = new Sound();
@@ -307,6 +333,7 @@ export class Game {
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
     this.places.harbor = { ...HARBOR, label: '선착장' };
     this.places.hut = { ...HUT_DOOR, label: '뱀 오두막' };
+    this.places.climb = { ...CLIMB_NPC, label: '도토리나무' };
     this.places.farm!.label = '들판';
     this.places.trail!.label = '과수원';
     this.places.shop!.label = '상점';
@@ -336,6 +363,8 @@ export class Game {
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
     this.riding = false;
     this.hut = null;
+    this.climb = null;
+    this.squirrelTalk = null;
     this.farmSelection = null;
     this.cancelOutdoor();
     const { ground, plots, pocket, messages, map, career, ...other } = loadObject(soloKey(id));
@@ -371,6 +400,8 @@ export class Game {
     this.worldTitle = title;
     this.homeSlots = [0];
     this.useMap(this.state.map);
+    this.npcs = [];
+    this.spawnNpcs();
     if (this.gearMode) this.tool = 'hand';
     this.setSlot(0);
     // One-time recovery for the former solo timer. No offline earnings for new rooms.
@@ -416,12 +447,31 @@ export class Game {
 
   /** Riding needs my own cart, the open village and an awake Decko. */
   get canRide(): boolean {
-    return this.ownsCart && !this.arriving && !this.indoors && !this.hut && this.idle === 'awake';
+    return this.ownsCart && !this.arriving && !this.indoors && !this.hut && !this.climb && this.idle === 'awake';
+  }
+
+  get ownsPet(): boolean {
+    return this.state.pocket.chameleons > 0;
+  }
+
+  /** The chameleon rides on my head whenever I own it and have not put it away. */
+  get petShown(): boolean {
+    return this.ownsPet && !this.petAway;
+  }
+
+  togglePet(): void {
+    if (this.modal || this.arriving) return;
+    if (!this.ownsPet) return void this.notice('상점에서 아기 카멜레온을 데려오면 함께 다닐 수 있어요.');
+    this.petAway = !this.petAway;
+    storeObject(PET_KEY, { away: this.petAway });
+    this.notice(this.petAway ? '아기 카멜레온이 가방에서 쉬어요.' : '아기 카멜레온이 머리에 올라탔어요.');
+    this.publish(true);
   }
 
   toggleCart(): void {
     if (this.modal || this.arriving || this.indoors) return;
     if (this.hut) return void this.notice('오두막 안에서는 수레를 탈 수 없어요.');
+    if (this.climb) return void this.notice('나무를 오르는 동안에는 수레를 탈 수 없어요.');
     if (!this.ownsCart) return void this.notice('상점에서 수레를 사면 탈 수 있어요.');
     this.riding = !this.riding;
     // Hands go on the pedals: whatever tool was out is put away while riding.
@@ -435,7 +485,7 @@ export class Game {
 
   /** The snake hut is a solo game: shared villages see the door but it stays shut. */
   enterHut(): void {
-    if (this.hut || this.indoors || this.arriving) return;
+    if (this.hut || this.climb || this.indoors || this.arriving) return;
     if (this.owner || !this.soloId) return void this.notice('뱀 오두막은 혼자 마을에서만 열려요.');
     if (this.tool === 'rod') this.cancelFishing();
     this.tool = 'hand';
@@ -471,6 +521,53 @@ export class Game {
     else this.notice('오두막에서 나왔어요.');
   }
 
+  /** The squirrel's tree is a solo game too: in shared villages it only says so. */
+  talkToSquirrel(): void {
+    if (this.hut || this.climb || this.indoors || this.arriving) return;
+    // Talking again while it asks is the same as saying yes.
+    if (this.squirrelTalk === 'ask' || this.squirrelTalk === 'rules') return void this.enterClimb();
+    this.squirrelTalk = this.owner || !this.soloId ? 'solo' : 'ask';
+  }
+
+  /** Dami stops talking when the Decko walks off or anything else takes over the screen. */
+  quietSquirrel(): void {
+    if (!this.squirrelTalk) return;
+    const far = Math.hypot(this.p.x - CLIMB_NPC.x, this.p.y - CLIMB_NPC.y) > 110;
+    if (far || this.modal || this.indoors || this.arriving || this.hut || this.climb || this.friendChat)
+      this.squirrelTalk = null;
+  }
+
+  enterClimb(): void {
+    if (this.hut || this.climb || this.indoors || this.arriving || this.owner || !this.soloId) return;
+    if (this.tool === 'rod') this.cancelFishing();
+    this.tool = 'hand';
+    this.farmSelection = null;
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+    if (this.riding) this.riding = false;
+    this.squirrelTalk = null;
+    this.climb = createClimbRun();
+    this.notice('꼭대기의 황금 도토리까지 올라가요! 쉼터 가지는 중간에 하나뿐이에요.');
+  }
+
+  /** Back down at the squirrel: from the top (reward) or by choice. */
+  leaveClimb(): void {
+    const run = this.climb;
+    if (!run) return;
+    this.climb = null;
+    this.p = this.layout.walking.arrival({ x: CLIMB_NPC.x, y: CLIMB_NPC.y + 14 }, (x, y) => this.isClear(x, y));
+    this.vx = this.vy = 0;
+    if (run.status === 'done') {
+      this.state.coins += CLIMB_REWARD;
+      const gain = award(this.state, 'climb', this.worldNow());
+      this.save();
+      this.sound.beep(880, 0.12);
+      const level = gain.levelUp ? ` 레벨 ${gain.levelUp}이 됐어요!` : '';
+      this.notice(`황금 도토리에 닿았어요! ${CLIMB_REWARD}코인과 경험치 ${gain.xp}을 받았어요.${level}`);
+    } else this.notice('나무에서 내려왔어요. 다람이가 기다리고 있어요.');
+  }
+
   /** Wakes before the input is handled, so the same input can move or act. */
   recordActivity(): void {
     this.resetIdle();
@@ -495,7 +592,7 @@ export class Game {
       this.publish(true);
     }
     // Nobody dozes off with a snake around.
-    if (this.hut) return void this.resetIdle();
+    if (this.hut || this.climb) return void this.resetIdle();
     if (
       heldInput ||
       this.arriving ||
@@ -671,12 +768,58 @@ export class Game {
     this.friendChat = false;
   }
 
+  /** Set by the scene: world point to screen point, so the action bubble can sit next to its object. */
+  screenOf?: (point: Point) => Point;
+
   /** Set by the HUD: the Decko was dragged out of the house window. */
   walkOut?: () => void;
 
   /** Solo play applies growth here; online the server does and the next state carries it back. */
   private grow(event: 'fish' | 'fruit' | 'harvest'): void {
     if (this.netStatus === 'solo') award(this.state, event, this.worldNow());
+  }
+
+  /** Eat one fruit, fish or crop from the bag: the Decko's hunger fills. Returns what to tell the player. */
+  eat(food: Food): string {
+    if (this.state[food] <= 0) return '먹을 게 없어요.';
+    if (this.netStatus !== 'solo') {
+      this.locationAction('eat', { food });
+      return '';
+    }
+    if (viewGrowth(this.state, this.worldNow()).hunger >= MAX_STAT) return '배가 불러서 더 먹을 수 없어요.';
+    const filled = eat(this.state, food, this.worldNow());
+    this.state[food]--;
+    this.save();
+    return `맛있게 먹었어요. 배고픔 +${filled}`;
+  }
+
+  /** A tilled bed close enough to sow, or null: seeds can only be used there. */
+  sowSpot(): LandAction | null {
+    if (this.indoors) return null;
+    const { landAction } = this.layout.garden;
+    const now = this.worldNow();
+    let best: LandAction | null = null;
+    let nearest = REACH + 1;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const index = cellAt({ x: this.p.x + dx * CELL_W, y: this.p.y + dy * CELL_H });
+        if (index < 0) continue;
+        const action = landAction(this.state.ground, 'hand', index, now);
+        const d = this.distanceTo(cellCenter(index));
+        if (action?.op === 'sow' && d < nearest) {
+          best = action;
+          nearest = d;
+        }
+      }
+    return best;
+  }
+
+  /** Sow one seed on the nearest bed; false when there is none within reach. */
+  useSeeds(): boolean {
+    const spot = this.sowSpot();
+    if (!spot) return false;
+    this.tend(spot);
+    return true;
   }
 
   /** The Decko leaves for a walk on the desktop; the time away is what it earns from. */
@@ -1367,6 +1510,7 @@ export class Game {
     }
     if (key === undefined) key = this.near();
     if (key === 'hut' && !this.state.start) return void this.enterHut();
+    if (key === 'climb' && !this.state.start) return void this.talkToSquirrel();
     if (key === 'shop' && !this.state.start && this.shopAction) return void this.shopAction();
     if (this.owner) {
       if (this.state.start) return void this.locationAction('focus-stop');
@@ -1547,6 +1691,7 @@ export class Game {
       y: coordinate(this.p.y),
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
+      ...(this.petShown ? { pet: true } : {}),
     });
     if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
     this.sentAt = Date.now();
@@ -1573,10 +1718,38 @@ export class Game {
     this.target = null;
   }
 
+  /** Home slots taken by the friends, drawn as houses with a decko living in each. */
+  npcHomeSlots(): readonly number[] {
+    return this.npcs.length ? NPC_HOME_SLOTS : [];
+  }
+
+  private spawnNpcs(): void {
+    const { walking } = this.layout;
+    const free = (x: number, y: number) => walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]);
+    const world = { clear: free, random: Math.random };
+    this.npcs = NPC_DECKOS.filter((spec) => villageMap.homes[spec.slot]).map((spec) =>
+      createNpc(spec, walking.arrival(this.homePlace(spec.slot), free), world),
+    );
+  }
+
+  /** Let the friends stroll around and in and out of their doors. */
+  stepNpcs(dt: number): Point[] {
+    if (!this.npcs.length) return [];
+    const { walking } = this.layout;
+    const world = {
+      clear: (x: number, y: number) =>
+        walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]) &&
+        !this.layout.garden.blockedByObject(this.state.ground, x, y),
+      random: Math.random,
+    };
+    return this.npcs.map((npc) => stepNpc(npc, dt, world));
+  }
+
   /** Whether a tap on the ground is on walkable ground (used when resuming). */
   isClear(x: number, y: number): boolean {
     return (
-      this.layout.walking.clear(x, y, this.homeSlots) && !this.layout.garden.blockedByObject(this.state.ground, x, y)
+      this.layout.walking.clear(x, y, [...this.homeSlots, ...this.npcHomeSlots()]) &&
+      !this.layout.garden.blockedByObject(this.state.ground, x, y)
     );
   }
 }

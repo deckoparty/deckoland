@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test';
-import { arrangeBag, decodeBag, farmItemChoice, type Item, itemCount, itemTool } from '../../src/client/ui/inventory';
+import {
+  arrangeBag,
+  decodeBag,
+  farmItemChoice,
+  ITEM_LABEL,
+  type Item,
+  itemCount,
+  itemTool,
+  QUICK_COUNT,
+} from '../../src/client/ui/inventory';
 import { CROP_IDS } from '../../src/shared/farming';
 import { OUTDOOR_IDS, outdoorKey } from '../../src/shared/outdoor-catalog';
 import { canSpend, pocketSchema, starterPocket } from '../../src/shared/pocket';
@@ -74,4 +83,13 @@ test('all outdoor stacks share the farm bag without displacing saved quick slots
   expect(bag).toEqual(expect.arrayContaining(CROP_IDS.flatMap((id) => [`farm:seed:${id}`, `farm:produce:${id}`])));
   expect(decodeBag(bag)).toEqual(bag);
   expect(itemCount(state, 'outdoor:picnic-basket')).toBe(2);
+});
+
+test('a saved pet and every other stack remain available even with five intentionally empty shortcuts', () => {
+  const keys = Object.keys(ITEM_LABEL) as Item[];
+  const saved = [...Array.from({ length: QUICK_COUNT }, () => null), ...keys];
+  const slots = arrangeBag(decodeBag(saved), () => 1);
+  expect(slots.slice(0, QUICK_COUNT)).toEqual(saved.slice(0, QUICK_COUNT));
+  expect(slots.slice(QUICK_COUNT)).toEqual(keys);
+  expect(slots).toContain('chameleon');
 });

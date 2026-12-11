@@ -4,11 +4,12 @@ import { avatarColor } from '../../shared/avatar';
 import { MAX_PLAYERS } from '../../shared/content';
 import { CROPS, type CropId } from '../../shared/farming';
 import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
-import type { Tool } from '../../shared/gardening';
+import { cellCenter, type Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
+import type { Point } from '../../shared/map';
 import { OUTDOOR_GROUPS, outdoorFromKey, outdoorSpec } from '../../shared/outdoor-catalog';
 import { islandDay, SEASON_NAMES, validSeason } from '../../shared/seasons';
 import { type ShopItem, shopItems, shopOwned } from '../../shared/shop';
@@ -20,6 +21,7 @@ import { leaveWorld, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
 import { previewPrefix } from '../preview-mode';
 import { cartPreview } from '../render/cart-art';
+import { petPreview } from '../render/pet-art';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
 import { loadObject, storeObject } from '../world-library';
@@ -198,6 +200,7 @@ const ACTION_LABELS: Record<string, string> = {
   home: '집에 들어가기',
   shop: '상점 들어가기',
   hut: '오두막 들어가기',
+  climb: '다람이에게 말 걸기',
   plaza: '채팅 열기',
   pot: '화분 놓기',
 };
@@ -250,6 +253,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const slotsPicker = el('bagSlots');
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
+  const bagPetAction = buttonEl('bagPetAction');
   const quickRowLabel = document.createElement('span');
   quickRowLabel.className = 'inventory-quick-label';
   quickRowLabel.textContent = '빠른 슬롯';
@@ -343,6 +347,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     cell.button.onclick = (event) => {
       if (swallowDragClick) return;
       const absolute = bagIndex(i);
+      if (APP_MODE) return askUse(absolute);
       const key = slots[absolute];
       const farm = farmItemChoice(key);
       const outdoor = key ? outdoorFromKey(key) : undefined;
@@ -361,10 +366,97 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         return;
       } else moving = -1;
       drawSlots();
+      if (event.detail === 0 && !event.shiftKey && slots[moving] === 'chameleon') bagPetAction.focus();
     };
     slotsPicker.append(cell.button);
     return cell;
   });
+
+  // App window: tapping a thing in the storage asks whether to use it, instead of arranging slots.
+  const itemAsk = el('itemAsk');
+  const closeAsk = (): void => {
+    itemAsk.hidden = true;
+  };
+  function showAsk(text: string, yes: () => string | undefined): void {
+    el('itemAskText').textContent = text;
+    el('itemAskButtons').hidden = false;
+    itemAsk.hidden = false;
+    buttonEl('itemAskYes').onclick = () => {
+      const result = yes();
+      if (result) {
+        el('itemAskText').textContent = result;
+        el('itemAskButtons').hidden = true;
+      } else closeAsk();
+    };
+    buttonEl('itemAskNo').onclick = closeAsk;
+  }
+  function showNote(text: string): void {
+    showAsk(text, () => undefined);
+    el('itemAskButtons').hidden = true;
+  }
+  function askUse(index: number): void {
+    const item = slots[index];
+    closeAsk();
+    if (!item) return;
+    const name = ITEM_LABEL[item];
+    if (item === 'fruit' || item === 'fish' || item === 'harvest') {
+      showAsk(`${name}을(를) 먹을까요?`, () => game.eat(item));
+      return;
+    }
+    if (item === 'chameleon') {
+      showAsk(game.petShown ? '카멜레온을 가방에서 쉬게 할까요?' : '카멜레온과 함께 다닐까요?', () => {
+        togglePet();
+        return undefined;
+      });
+      return;
+    }
+    const outdoor = outdoorFromKey(item);
+    if (outdoor) {
+      showAsk(`${name}을(를) 놓을까요?`, () => {
+        closePanel();
+        game.chooseOutdoor(outdoor);
+        return undefined;
+      });
+      return;
+    }
+    const farm = farmItemChoice(item);
+    if (farm) {
+      showAsk(`${name}을(를) 쓸까요?`, () => {
+        closePanel();
+        game.chooseFarm(farm.op, 'crop' in farm ? farm.crop : undefined);
+        return undefined;
+      });
+      return;
+    }
+    if (item === 'seeds') {
+      if (!game.sowSpot()) {
+        showNote('여기선 못 써요. 밭에서 써 보세요.');
+        return;
+      }
+      showAsk('씨앗을 심을까요?', () => {
+        equip('hand');
+        closePanel();
+        if (!game.useSeeds()) game.notice('여기선 못 써요.');
+        return undefined;
+      });
+      return;
+    }
+    if (item === 'cart') {
+      toggleCart();
+      return;
+    }
+    const tool = itemTool(item);
+    if (!tool) {
+      showNote(`${name}은(는) 여기선 쓸 수 없어요.`);
+      return;
+    }
+    if (!game.canEquip(tool)) {
+      showNote('상점에서 먼저 사야 해요.');
+      return;
+    }
+    equip(tool);
+    closePanel();
+  }
 
   function moveItem(from: number, to: number): void {
     if (from === to || !slots[from]) return;
@@ -388,7 +480,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     return cell && slotsPicker.contains(cell) ? cell : undefined;
   };
   slotsPicker.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0 || APP_MODE) return;
     const cell = bagCellAt(e.clientX, e.clientY);
     if (!cell) return;
     const from = Number(cell.dataset.bagCell);
@@ -455,6 +547,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       canvas.width = 128;
       canvas.height = 84;
       if (item === 'cart') cartPreview(canvas);
+      else if (item === 'chameleon') petPreview(canvas);
       else if (item.startsWith('farm:produce:')) drawFarmProduceIcon(canvas, item.slice(13) as CropId);
       else if (item.startsWith('farm:'))
         drawFarmShopIcon(canvas, item.split(':').at(-1) as NonNullable<ShopItem['farmItem']>);
@@ -474,13 +567,15 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         outside
           ? item === 'cart'
             ? game.riding
-            : i === activeSlot &&
-              (item?.startsWith('outdoor:')
-                ? game.outdoorMode?.id === outdoorFromKey(item)
-                : farmItemChoice(item)
-                  ? !!game.farmSelection
-                  : !game.outdoorMode &&
-                    (item ? itemTool(item) === game.tool : game.tool === 'hand' && !game.farmSelection))
+            : item === 'chameleon'
+              ? game.petShown
+              : i === activeSlot &&
+                (item?.startsWith('outdoor:')
+                  ? game.outdoorMode?.id === outdoorFromKey(item)
+                  : farmItemChoice(item)
+                    ? !!game.farmSelection
+                    : !game.outdoorMode &&
+                      (item ? itemTool(item) === game.tool : game.tool === 'hand' && !game.farmSelection))
           : i === moving,
       ),
     );
@@ -498,7 +593,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     for (const b of legacyBarButtons) b.hidden = show;
     buttonEl('bagButton').hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
-    if (!show) return;
+    if (!show) {
+      bagPetAction.hidden = true;
+      return;
+    }
     readSlots();
     for (const [i, cell] of hotbar.entries()) {
       drawCell(cell, i, true);
@@ -517,7 +615,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawCell(cell, absolute, false);
     }
     const picked = moving >= 0 ? slots[moving] : null;
-    const hint = picked ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : '';
+    bagPetAction.hidden = picked !== 'chameleon';
+    if (!bagPetAction.hidden) bagPetAction.textContent = game.petShown ? '가방에서 쉬기' : '함께 다니기';
+    const hint =
+      picked && picked !== 'chameleon'
+        ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.`
+        : APP_MODE
+          ? '물건을 누르면 쓸 수 있어요.'
+          : '';
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
@@ -563,6 +668,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawSlots();
       return;
     }
+    if (slots[index] === 'chameleon') return void togglePet();
     game.farmSelection = null;
     game.cancelOutdoor();
     if (slots[index] === 'cart') return void toggleCart();
@@ -600,6 +706,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   function drawBagArt(): void {
     cartPreview(document.querySelector<HTMLCanvasElement>('#bagCart canvas')!);
+    if (game.ownsPet && !game.bagGrid) petPreview(document.querySelector<HTMLCanvasElement>('#bagChameleon canvas')!);
     for (const button of toolButtons) {
       const canvas = button.querySelector('canvas');
       if (canvas && button.dataset.tool) painter.itemPreview(canvas, button.dataset.tool);
@@ -618,6 +725,34 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   let catchSignature = '';
+  // The dex is a wall of badges: a caught species shows its fish, the rest stay as dim outlines.
+  const WATER_RING = { river: '#6aa6c8', pond: '#79b27a', sea: '#4c8fa0' } as const;
+  function drawDex(): void {
+    const { catches } = game.state;
+    const wall = el('dexBadges');
+    wall.replaceChildren();
+    for (const id of FISH_IDS) {
+      const species = FISH[id];
+      const got = (catches[id] ?? 0) > 0;
+      const ring = WATER_RING[species.water as keyof typeof WATER_RING] ?? '#c6ad8b';
+      const badge = document.createElement('span');
+      badge.className = 'dex-badge';
+      badge.setAttribute('role', 'listitem');
+      badge.dataset.got = String(got);
+      badge.setAttribute('aria-label', got ? `${species.name}, ${catches[id]}마리` : '아직 못 잡은 물고기');
+      badge.title = got ? species.name : '?';
+      const s = species.size;
+      badge.innerHTML = got
+        ? `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#fff8e7" stroke="${ring}" stroke-width="3"/><g transform="translate(24 24) scale(${s}) translate(-24 -24)"><path d="M33 24 42 17v14z" fill="${species.color}"/><ellipse cx="22" cy="24" rx="13" ry="8" fill="${species.color}"/><path d="M20 17c3 4 3 10 0 14" fill="none" stroke="${species.accent}" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.5" cy="22" r="1.7" fill="#3a2a1c"/></g></svg>`
+        : `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#e9dfc8" stroke="#cdbf9f" stroke-width="3" stroke-dasharray="4 4"/><g opacity=".45"><path d="M33 24 42 17v14z" fill="#b9ab8c"/><ellipse cx="22" cy="24" rx="13" ry="8" fill="#b9ab8c"/></g></svg>`;
+      wall.append(badge);
+    }
+  }
+  drawDex();
+  buttonEl('tileDex').onclick = () => {
+    drawDex();
+    openPanel('dex');
+  };
   buttonEl('farmCancel').onclick = () => {
     game.farmSelection = null;
     focusCanvas();
@@ -629,6 +764,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const cart = buttonEl('bagCart');
     cart.hidden = !game.ownsCart;
     cart.setAttribute('aria-pressed', String(game.riding));
+    const pet = buttonEl('bagChameleon');
+    pet.hidden = !game.ownsPet;
+    pet.setAttribute('aria-pressed', String(game.petShown));
     for (const tool of ['axe', 'pickaxe'] as const) {
       const button = document.querySelector<HTMLButtonElement>(`.bag-legacy [data-tool="${tool}"]`);
       if (button) button.hidden = !game.canEquip(tool);
@@ -688,6 +826,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       }
       const old = fish - entries.reduce((sum, id) => sum + (catches[id] ?? 0), 0);
       if (old > 0) add('예전에 잡은 물고기', old);
+      drawDex();
     }
 
     drawSlots();
@@ -774,6 +913,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             c.height = 84;
             c.setAttribute('aria-hidden', 'true');
             if (item.id === 'cart') cartPreview(c);
+            else if (item.id === 'chameleon') petPreview(c);
             else if (item.outdoorId) painter.itemPreview(c, item.id);
             else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
             else if (item.art) painter.itemPreview(c, item.art);
@@ -923,7 +1063,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const title = {
       map: '섬 지도',
       bag: '보관함',
-      apps: '앱 모음',
+      apps: '메뉴얼',
+      dex: '도감',
       profile: '내 덱코',
       style: '내 덱코',
       residents: '마을 주민',
@@ -1020,6 +1161,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       inputEl('profileInvite').hidden = true;
       drawPasskey();
     }
+    closeAsk();
     if (name === 'menu') buttonEl('currentWorld').textContent = game.worldTitle || '마을 메뉴';
     if (name === 'residents') drawResidents();
     if (name === 'share') {
@@ -1121,8 +1263,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     else toggleChat(true);
   };
 
-  function leaveHut(): void {
-    game.leaveHut();
+  function leavePlay(): void {
+    if (game.climb) game.leaveClimb();
+    else game.leaveHut();
     focusCanvas();
   }
   /** The cart is ridden from its quick slot, the legacy bag button or B; play goes back to the world. */
@@ -1131,6 +1274,13 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     game.toggleCart();
     if (game.riding) activeSlot = -1;
+    focusCanvas();
+    drawSlots();
+  }
+  /** The chameleon hops on or off from its quick slot or bag cell; play goes back to the world. */
+  function togglePet(): void {
+    if (game.modal === 'bag') closePanel();
+    game.togglePet();
     focusCanvas();
     drawSlots();
   }
@@ -1144,7 +1294,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     toggleChat,
     openChat,
     toggleCart,
-    leaveHut,
+    leavePlay,
   });
   window.visualViewport?.addEventListener('resize', fitChat);
   drawer.addEventListener('cancel', (e) => {
@@ -1232,7 +1382,34 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('bagCart').onclick = toggleCart;
-  buttonEl('hutLeave').onclick = leaveHut;
+  buttonEl('hutLeave').onclick = leavePlay;
+  buttonEl('climbLeave').onclick = leavePlay;
+  // Dami's speech bubble: its buttons answer, and play always goes back to the world.
+  buttonEl('climbStart').onclick = () => {
+    game.enterClimb();
+    focusCanvas();
+  };
+  buttonEl('climbRules').onclick = () => {
+    game.squirrelTalk = 'rules';
+    focusCanvas();
+  };
+  buttonEl('climbLater').onclick = () => {
+    game.squirrelTalk = null;
+    focusCanvas();
+  };
+  // The touch jump button is held like a key; it never takes focus away from the world.
+  const jump = buttonEl('climbJump');
+  jump.onpointerdown = (e) => {
+    e.preventDefault();
+    jump.setPointerCapture(e.pointerId);
+    input.touchJump = true;
+  };
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    jump.addEventListener(end, () => {
+      input.touchJump = false;
+    });
+  jump.oncontextmenu = (e) => e.preventDefault();
+  buttonEl('bagChameleon').onclick = bagPetAction.onclick = togglePet;
   buttonEl('wave').onclick = () => {
     if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
     if (game.locationAction('wave')) {
@@ -1361,6 +1538,28 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.jump();
   };
   buttonEl('go').before(elevationJump);
+  // App window: the action button floats next to the thing it acts on (the house, a bed, a stall) instead of sitting in a corner.
+  const actions = buttonEl('go').parentElement!;
+  function placeActionBubble(
+    landIndex: number | undefined,
+    farmIndex: number | undefined,
+    nearPlace: string | null,
+  ): void {
+    if (!game.screenOf || (buttonEl('go').hidden && elevationJump.hidden))
+      return void actions.removeAttribute('data-floating');
+    let target: Point | undefined;
+    const cell = landIndex ?? farmIndex;
+    if (cell !== undefined && cell >= 0) target = cellCenter(cell);
+    else if (nearPlace && game.places[nearPlace]) target = game.places[nearPlace];
+    target ??= game.p;
+    const at = game.screenOf({ x: target.x, y: target.y - 62 });
+    const stage = el('stage').getBoundingClientRect();
+    const x = Math.min(stage.right - 70, Math.max(stage.left + 70, at.x));
+    const y = Math.min(stage.bottom - 150, Math.max(stage.top + 110, at.y));
+    actions.dataset.floating = '';
+    actions.style.left = `${Math.round(x)}px`;
+    actions.style.top = `${Math.round(y)}px`;
+  }
   buttonEl('deckoIdentityTab').onclick = () => {
     if (game.modal !== 'profile') openPanel('profile');
     buttonEl('deckoIdentityTab').focus();
@@ -1606,7 +1805,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   // ---- throttled readout ----
   function refresh(sky: Sky): void {
     start.ready();
-    elevationJump.hidden = game.jumpTarget() === undefined;
+    const jumpTarget = game.jumpTarget();
+    elevationJump.hidden = jumpTarget === undefined;
     syncChat();
     const near = game.near();
     if (game.friendChat && game.netStatus === 'online' && el('chatStatus').textContent) {
@@ -1663,7 +1863,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             ? mailLabel
             : (land?.label ??
               (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
-                ? ACTION_LABELS[near ?? '']
+                ? near === 'climb' && (game.squirrelTalk === 'ask' || game.squirrelTalk === 'rules')
+                  ? '나무 오르기'
+                  : ACTION_LABELS[near ?? '']
                 : ''));
     const heldFarm = buttonEl('farmCancel');
     const held = game.farmSelection;
@@ -1693,6 +1895,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     buttonEl('go').classList.toggle('bite', !!bite);
     buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat || !!game.outdoorMode;
     drawOutdoorControls();
+    if (APP_MODE) {
+      if (buttonEl('go').hidden) placeActionBubble(jumpTarget, undefined, null);
+      else placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
+    }
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));

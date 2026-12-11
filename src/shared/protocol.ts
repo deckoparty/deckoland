@@ -14,6 +14,7 @@ export const moveFields = z.object({
   y: z.number(),
   sleeping: z.boolean().optional(),
   riding: z.boolean().optional(),
+  pet: z.boolean().optional(),
 });
 
 export const jumpMessage = z.object({
@@ -52,6 +53,7 @@ export const actionSchema = z.object({
   roof: z.unknown().optional(),
   decor: z.unknown().optional(),
   name: z.unknown().optional(),
+  food: z.unknown().optional(),
 });
 
 export const passkeyMode = z.enum(['register', 'sign-in']);
@@ -139,6 +141,8 @@ export interface Presence {
   busy: boolean;
   sleeping?: boolean;
   riding?: boolean;
+  /** A baby chameleon on the Decko's head (only for a resident who owns one). */
+  pet?: boolean;
   autoWorking?: boolean;
   accessory: string;
   roof: string;

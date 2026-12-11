@@ -58,6 +58,7 @@ const client: Client = {
   refreshHud: (_now, sky) => hud.refresh(sky),
 };
 scene = new VillageScene(client);
+game.screenOf = (point) => scene!.toScreen(point.x, point.y);
 
 // Canvas keeps alpha cutouts intact across the tested browsers; Phaser 4's WebGL path clipped quads.
 // The scene supplies a HiDPI backing store and prefilters the painted character textures.
@@ -92,16 +93,28 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         idle: game.idle,
         autoWorking: game.autoWorking,
         riding: game.riding,
+        pet: game.petShown,
         xp: game.state.xp,
         inHut: game.hut
           ? { status: game.hut.status, acorns: game.hut.acorns.length, cell: game.hut.player.from }
+          : null,
+        inClimb: game.climb
+          ? { status: game.climb.status, y: game.climb.y, rest: game.climb.rest, vine: game.climb.vine >= 0 }
           : null,
         tool: game.tool,
         season: game.season,
         snowPrints: scene?.inspectSnow() ?? 0,
         snowRuts: scene?.inspectSnowRuts() ?? 0,
         waterBursts: game.fx.filter((f) => f.kind === 'water').length,
-        peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, riding, autoWorking }) => ({
+        friends: game.npcs.map(({ spec, x, y, mode, visible }) => ({
+          id: spec.id,
+          slot: spec.slot,
+          x,
+          y,
+          mode,
+          visible,
+        })),
+        peers: [...game.peers.values()].map(({ id, name, x, y, busy, sleeping, riding, pet, autoWorking }) => ({
           id,
           name,
           x,
@@ -109,6 +122,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
           busy,
           sleeping,
           riding,
+          pet,
           autoWorking,
         })),
         cam: scene ? { ...scene.view.cam } : null,
@@ -116,6 +130,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
       }) satisfies DeckoTestSnapshot,
     act: (key) => game.act(key),
     hut: () => game.hut,
+    climb: () => game.climb,
     sync: () => game.sync(),
     imageSizes: () => scene?.imageSizes() ?? {},
     renderer: () => scene?.rendererName() ?? 'none',
