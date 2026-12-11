@@ -323,7 +323,9 @@ export class VillageScene extends Phaser.Scene {
 
     this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season === 'winter');
     this.snowTrail = new SnowTrail(this);
-    this.client.painter.setHouseArt((canvas, slot, roof) => this.landscape.housePreview(canvas, slot, roof));
+    this.client.painter.setHouseArt((canvas, slot, roof, shape) =>
+      this.landscape.housePreview(canvas, slot, roof, shape),
+    );
     this.client.painter.setGridArt((key) => {
       const texture = `${this.app.gearMode ? 'a-' : ''}grid-${key}`;
       return this.textures.exists(texture) ? (this.textures.get(texture).getSourceImage() as HTMLCanvasElement) : null;
@@ -1229,12 +1231,14 @@ export class VillageScene extends Phaser.Scene {
     );
     for (const [i, decor] of this.decorations.entries()) {
       const mine = i === game.slot;
-      const occupied = game.homeSlots.includes(i);
-      const home = !occupied
-        ? undefined
-        : mine
-          ? (game.draft ?? game.state)
-          : game.worldState?.homes.find((h) => h.slot === i);
+      const friendHome = game.npcHomeSlots().includes(i);
+      const occupied = game.homeSlots.includes(i) || friendHome;
+      const home =
+        !occupied || friendHome
+          ? undefined
+          : mine
+            ? (game.draft ?? game.state)
+            : game.worldState?.homes.find((h) => h.slot === i);
       this.landscape.setHouse(i, occupied, home?.roof, mine ? 1 - roomAlpha : 1);
       const planter = home?.decor === 'planter' || (home && 'potted' in home && home.potted);
       const redraw = planter && game.gearMode;
@@ -1246,7 +1250,9 @@ export class VillageScene extends Phaser.Scene {
     const postboxTexture = game.gearMode ? 'a-grid-mailbox' : 'grid-mailbox';
     for (const [slot, box] of this.postboxes.entries()) {
       if (box.texture.key !== postboxTexture) box.setTexture(postboxTexture);
-      box.setVisible(game.homeSlots.includes(slot)).setAlpha(slot === game.slot ? 1 - roomAlpha : 1);
+      box
+        .setVisible(game.homeSlots.includes(slot) || game.npcHomeSlots().includes(slot))
+        .setAlpha(slot === game.slot ? 1 - roomAlpha : 1);
     }
     const ownBox = this.postboxes[game.slot];
     this.newLetter.setVisible(!!ownBox?.visible && !game.indoors && !game.arriving && game.unreadLetters > 0);
@@ -1372,6 +1378,17 @@ export class VillageScene extends Phaser.Scene {
         game.riding,
         game.petShown,
       );
+    }
+
+    // The friends who live in this village: out for a stroll, or indoors with the door closed.
+    const steps = game.arriving ? [] : game.stepNpcs(dt);
+    for (const [i, npc] of game.npcs.entries()) {
+      const id = `friend:${npc.spec.id}`;
+      if (!npc.visible || game.arriving) {
+        this.hideActor(id);
+        continue;
+      }
+      this.showActor(id, npc.x, npc.y, npc.spec.kind, npc.spec.color, steps[i] ?? { x: 0, y: 0 });
     }
 
     for (const id of this.actors.keys()) if (id.startsWith('peer:') && !game.peers.has(id.slice(5))) this.hideActor(id);

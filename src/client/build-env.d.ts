@@ -49,6 +49,7 @@ interface DeckoTestSnapshot {
   xp: number;
   inHut: { status: 'play' | 'caught' | 'escaped'; acorns: number; cell: number } | null;
   inClimb: { status: 'play' | 'done'; y: number; rest: number; vine: boolean } | null;
+  friends: { id: string; slot: number; x: number; y: number; mode: string; visible: boolean }[];
   peers: Pick<
     import('../shared/protocol').Presence,
     'id' | 'name' | 'x' | 'y' | 'busy' | 'sleeping' | 'riding' | 'pet' | 'autoWorking'
