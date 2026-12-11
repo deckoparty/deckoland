@@ -80,7 +80,15 @@ export interface Space {
 /** A connected, joined player: their live socket state plus the persisted profile. */
 export interface User {
   profile: Profile;
-  player: { id: string; x?: number; y?: number; sleeping?: boolean; riding?: boolean; autoWorking?: boolean };
+  player: {
+    id: string;
+    x?: number;
+    y?: number;
+    sleeping?: boolean;
+    riding?: boolean;
+    pet?: boolean;
+    autoWorking?: boolean;
+  };
 }
 
 export interface ActionOutcome {
@@ -236,6 +244,7 @@ export function presence(user: User, now: number): Presence {
     base.y = player.y;
     if (player.sleeping) base.sleeping = true;
     if (player.riding) base.riding = true;
+    if (player.pet) base.pet = true;
   }
   return base;
 }

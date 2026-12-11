@@ -68,6 +68,8 @@ import { el } from './ui/dom';
 import { plan } from './world';
 import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
+const PET_KEY = `${VIEW_KEY}-pet`;
+
 export type NetStatus = 'solo' | 'connecting' | 'online' | 'reconnecting';
 export type ModalName =
   | 'menu'
@@ -239,6 +241,8 @@ export class Game {
   idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
   /** On my cart in this world; a live-only state that never goes into saves. */
   riding = false;
+  /** The chameleon stays home when I put it away; remembered on this device. */
+  petAway = loadObject(PET_KEY).away === true;
   /** The snake-hut chase while I am inside it (solo only, never saved). */
   hut: HutRun | null = null;
   autoWorking = false;
@@ -404,6 +408,24 @@ export class Game {
   /** Riding needs my own cart, the open village and an awake Decko. */
   get canRide(): boolean {
     return this.ownsCart && !this.arriving && !this.indoors && !this.hut && this.idle === 'awake';
+  }
+
+  get ownsPet(): boolean {
+    return this.state.pocket.chameleons > 0;
+  }
+
+  /** The chameleon rides on my head whenever I own it and have not put it away. */
+  get petShown(): boolean {
+    return this.ownsPet && !this.petAway;
+  }
+
+  togglePet(): void {
+    if (this.modal || this.arriving) return;
+    if (!this.ownsPet) return void this.notice('상점에서 아기 카멜레온을 데려오면 함께 다닐 수 있어요.');
+    this.petAway = !this.petAway;
+    storeObject(PET_KEY, { away: this.petAway });
+    this.notice(this.petAway ? '아기 카멜레온이 가방에서 쉬어요.' : '아기 카멜레온이 머리에 올라탔어요.');
+    this.publish(true);
   }
 
   toggleCart(): void {
@@ -1280,6 +1302,7 @@ export class Game {
       y: Math.round(this.p.y),
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
+      ...(this.petShown ? { pet: true } : {}),
     });
     if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
     this.sentAt = Date.now();
