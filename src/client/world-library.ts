@@ -14,9 +14,18 @@ export interface Identity {
   color: string;
 }
 
-export type SavedWorld =
-  | { mode: 'solo'; id: string; title: string }
-  | { mode: 'shared'; id: string; title: string; name: string; token?: string; founder?: boolean };
+export interface SharedWorld {
+  mode: 'shared';
+  id: string;
+  title: string;
+  name: string;
+  token?: string;
+  founder?: boolean;
+  /** The recoverable original is kept in storage but hidden from the village picker. */
+  convertedFrom?: string;
+}
+
+export type SavedWorld = { mode: 'solo'; id: string; title: string } | SharedWorld;
 
 export function loadObject(key: string): Record<string, unknown> {
   try {
@@ -95,10 +104,16 @@ export class WorldLibrary {
 
   entries(): SavedWorld[] {
     this.readSavedWorlds();
-    return [...this.worlds.values()].reverse();
+    const entries = [...this.worlds.values()];
+    const converted = new Set(
+      entries.flatMap((entry) =>
+        entry.mode === 'shared' && entry.token && entry.convertedFrom ? [entry.convertedFrom] : [],
+      ),
+    );
+    return entries.filter((entry) => entry.mode === 'shared' || !converted.has(entry.id)).reverse();
   }
 
-  shared(id: string): Extract<SavedWorld, { mode: 'shared' }> | undefined {
+  shared(id: string): SharedWorld | undefined {
     const entry = this.worlds.get(id);
     return entry?.mode === 'shared' ? entry : undefined;
   }
@@ -108,17 +123,25 @@ export class WorldLibrary {
     storeObject(IDENTITY_KEY, identity);
   }
 
-  /** Takes a world off the list. Its saved data stays in storage; it just stops being offered. */
-  forget(id: string): void {
+  rememberConversion(source: string, world: SharedWorld & { token: string }): boolean {
     this.readSavedWorlds();
-    if (this.worlds.delete(id)) storeObject(LIBRARY_KEY, Object.fromEntries(this.worlds));
+    const shared = { ...world, convertedFrom: source };
+    if (!storeObject(LIBRARY_KEY, { ...Object.fromEntries(this.worlds), [world.id]: shared })) return false;
+    this.worlds.set(world.id, shared);
+    return true;
   }
 
   remember(world: SavedWorld): boolean {
     // Include worlds saved in other tabs since this picker was opened.
     this.readSavedWorlds();
+    const previous = this.shared(world.id);
     this.worlds.delete(world.id);
-    this.worlds.set(world.id, world);
+    this.worlds.set(
+      world.id,
+      world.mode === 'shared' && previous?.convertedFrom
+        ? { ...world, convertedFrom: previous.convertedFrom, token: world.token ?? previous.token }
+        : world,
+    );
     return storeObject(LIBRARY_KEY, Object.fromEntries(this.worlds));
   }
 }

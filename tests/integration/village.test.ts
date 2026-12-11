@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { SignJWT } from 'jose';
 import type { AccountState } from '../../src/shared/account';
 import { CLIMB_NPC } from '../../src/shared/climb';
-import { GROW_MS, MAX_PLAYERS } from '../../src/shared/content';
+import { GROW_MS, MAX_MESSAGE_BYTES, MAX_PLAYERS } from '../../src/shared/content';
 import { farmWeather } from '../../src/shared/farm-weather';
 import { CROP_IDS, CROPS } from '../../src/shared/farming';
 import { FISH, type FishId } from '../../src/shared/fishing';
@@ -18,7 +18,8 @@ import { cellAt, cellCenter, type GroundState } from '../../src/shared/gardening
 import { loadLayout } from '../../src/shared/layout';
 import { houseMailbox, type Letter } from '../../src/shared/mail';
 import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
-import type { Pocket } from '../../src/shared/pocket';
+import { type Pocket, starterPocket } from '../../src/shared/pocket';
+import { type ImportVillageMessage, MAX_VILLAGE_IMPORT_BYTES } from '../../src/shared/protocol';
 import { islandDay, islandSeason } from '../../src/shared/seasons';
 import { HOME_SPOTS, villageMap } from '../../src/shared/village';
 
@@ -163,6 +164,7 @@ function connect(
     resume?: boolean;
     extraHeaders?: Record<string, string>;
     homeStyle?: unknown;
+    initial?: object;
   } = {},
 ) {
   // Bun's WebSocket accepts a headers option (the DOM type only lists subprotocols).
@@ -188,18 +190,20 @@ function connect(
     }
   };
   ws.addEventListener('open', () =>
-    send({
-      type: 'join',
-      room,
-      name,
-      token,
-      kind,
-      create,
-      title,
-      account: options.account,
-      resume: options.resume,
-      homeStyle: options.homeStyle,
-    }),
+    send(
+      options.initial ?? {
+        type: 'join',
+        room,
+        name,
+        token,
+        kind,
+        create,
+        title,
+        account: options.account,
+        resume: options.resume,
+        homeStyle: options.homeStyle,
+      },
+    ),
   );
   return {
     ws,
@@ -813,20 +817,21 @@ test.skipIf(!!supplied)(
   60_000,
 );
 
+async function cookieFor(id: string): Promise<string> {
+  const jwt = await new SignJWT({ sub: id })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer('deckoland')
+    .setAudience('session')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(new TextEncoder().encode(sessionKey));
+  return `deckoland-session=${jwt}`;
+}
+
 test.skipIf(!!supplied)(
   'Google account shares multiple world records and links only a proven existing resident',
   async () => {
     await start();
-    const cookieFor = async (id: string) => {
-      const jwt = await new SignJWT({ sub: id })
-        .setProtectedHeader({ alg: 'HS256' })
-        .setIssuer('deckoland')
-        .setAudience('session')
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(new TextEncoder().encode(sessionKey));
-      return `deckoland-session=${jwt}`;
-    };
     const accountCookie = await cookieFor('a'.repeat(64));
     const secondCookie = await cookieFor('b'.repeat(64));
     const account = (cookie?: string) =>
@@ -935,6 +940,77 @@ test.skipIf(!!supplied)(
     expect((await account(accountCookie)).worlds.some(({ id }) => id === guestRoom)).toBe(true);
   },
 );
+
+test.skipIf(!!supplied)('a solo import is all or nothing and keeps a local recovery path with Google', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const cookie = await cookieFor('c'.repeat(64));
+  const initial = {
+    type: 'import-village',
+    room,
+    name: '솔이',
+    title: '소나무섬',
+    homeStyle: 'porch',
+    account: true,
+    map: { version: 4, seed: 'e9553817880e93a3b5c1113df5d3a0f5' },
+    carry: {
+      ground: { cells: { 120: -2 }, objects: {} },
+      pocket: starterPocket(),
+      coins: 100_077,
+      harvest: 0,
+      fruit: 3,
+      fish: 1,
+      catches: { carp: 1 },
+      bought: false,
+      potted: false,
+      accessory: 'none',
+      roof: 'mint',
+      decor: 'none',
+      xp: 120,
+      affection: 50,
+      hunger: 70,
+    },
+  } satisfies ImportVillageMessage;
+  const attempt = (message: object) =>
+    connect(room, initial.name, null, undefined, false, undefined, { initial: message, cookie });
+  expect(await attempt({ ...initial, carry: { ...initial.carry, coins: -1 } }).get('error')).toMatchObject({
+    message: expect.stringContaining('원래 마을은 그대로 있어요'),
+  });
+  expect(await attempt({ ...initial, type: 'join', create: true }).get('error')).toMatchObject({
+    message: expect.stringContaining('업데이트'),
+  });
+  await closed(attempt({ ...initial, padding: 'x'.repeat(MAX_VILLAGE_IMPORT_BYTES) }).ws);
+  await closed(
+    attempt({ type: 'join', room, name: initial.name, create: true, padding: 'x'.repeat(MAX_MESSAGE_BYTES) }).ws,
+  );
+  expect(await connect(room, '방문객', null).get('error')).toMatchObject({
+    message: expect.stringContaining('아직 열리지 않은 마을'),
+  });
+
+  const founder = attempt(initial);
+  const imported = await founder.get<Welcome>('welcome');
+  expect(imported.token).toBeTruthy();
+  expect(imported.map).toEqual(initial.map);
+  expect(imported.self).toMatchObject({
+    coins: 100_077,
+    roof: 'mint',
+    pocket: initial.carry.pocket,
+    xp: 120,
+    catches: initial.carry.catches,
+  });
+  expect(imported.world.ground).toEqual(initial.carry.ground);
+  expect(imported.world.homes[0]?.homeStyle).toBe('porch');
+  expect(await founder.get('google-linked')).toMatchObject({ linked: true });
+  expect(await attempt({ ...initial, title: '다른 마을' }).get('error')).toBeDefined();
+
+  await stop();
+  await start();
+  const reopened = await connect(room, '솔이', imported.token).get<Welcome>('welcome');
+  expect(reopened.world.title).toBe(initial.title);
+  expect(reopened.world.ground).toEqual(imported.world.ground);
+  expect(reopened.world.homes).toEqual(imported.world.homes);
+  expect(reopened.self.pocket).toEqual(imported.self.pocket);
+});
 
 test('gathering tools and stone stock remain private and persist with the shared rock cooldown', async () => {
   await start();
