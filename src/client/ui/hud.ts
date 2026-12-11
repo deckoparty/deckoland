@@ -11,7 +11,7 @@ import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
 import { islandDay, islandSeason, SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { farmShelfOwned, shopItems } from '../../shared/shop';
+import { farmShelfOwned, type ShopItem, shopItems } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
@@ -41,6 +41,75 @@ import {
 import { mapClick, paintMap } from './island-map';
 import { villageMail } from './mail';
 import { toolArt } from './tool-art';
+
+/** Tiny illustrations give farm goods recognizable shelf silhouettes. */
+function drawFarmShopIcon(canvas: HTMLCanvasElement, item: NonNullable<ShopItem['farmItem']>): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#64574228';
+  g.beginPath();
+  g.ellipse(64, 70, 28, 7, 0, 0, Math.PI * 2);
+  g.fill();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  if (item === 'can') {
+    g.lineWidth = 6;
+    g.strokeStyle = '#617c78';
+    g.beginPath();
+    g.arc(88, 45, 12, -Math.PI * 0.7, Math.PI * 0.65);
+    g.moveTo(46, 55);
+    g.lineTo(29, 32);
+    g.lineTo(21, 34);
+    g.stroke();
+    g.fillStyle = '#829d95';
+    g.beginPath();
+    g.roundRect(43, 35, 46, 29, 8);
+    g.fill();
+    g.fillStyle = '#496763';
+    g.beginPath();
+    g.ellipse(64, 37, 13, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    return;
+  }
+  if (item === 'sprinkler') {
+    g.lineWidth = 5;
+    g.strokeStyle = '#617c78';
+    g.beginPath();
+    g.moveTo(65, 63);
+    g.lineTo(65, 38);
+    g.moveTo(45, 35);
+    g.lineTo(84, 35);
+    g.stroke();
+    g.fillStyle = '#829d95';
+    g.beginPath();
+    g.roundRect(55, 51, 20, 14, 4);
+    g.fill();
+    g.fillStyle = '#8ab5b7';
+    for (const [x, y] of [
+      [40, 29],
+      [32, 24],
+      [89, 28],
+      [98, 25],
+    ] as const) {
+      g.beginPath();
+      g.arc(x, y, 2.3, 0, Math.PI * 2);
+      g.fill();
+    }
+    return;
+  }
+  g.fillStyle = '#d6b787';
+  g.beginPath();
+  g.roundRect(43, 16, 42, 51, 6);
+  g.fill();
+  g.fillStyle = '#f3e3b7';
+  g.fillRect(46, 28, 36, 28);
+  g.fillStyle = `#${CROPS[item].color.toString(16).padStart(6, '0')}`;
+  g.beginPath();
+  g.ellipse(61, 43, 6, 8, -0.5, 0, Math.PI * 2);
+  g.ellipse(70, 45, 4, 6, 0.5, 0, Math.PI * 2);
+  g.fill();
+}
 
 /** Seeds and the doorstep pot have no bag stamp; a small drawn icon stands in. */
 function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
@@ -562,6 +631,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           c.height = 84;
           c.setAttribute('aria-hidden', 'true');
           if (item.id === 'cart') cartPreview(c);
+          else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
           else if (item.art) painter.itemPreview(c, item.art);
           else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
           else drawShopIcon(c, item.id);
