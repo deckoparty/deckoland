@@ -92,10 +92,8 @@ function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
   }
 }
 
-const WALK_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="m9 21 2.5-6-2-2.5 1-4.5L8 10l-1 3M12.5 8.5l2.5 3 3 .5M11.5 15l3 2 1 4"/></svg>';
 const VILLAGE_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg>';
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.4 3.2 14.6 0 18M12 3c-3.2 3.4-3.2 14.6 0 18"/></svg>';
 
 /** Action-button copy per spot. */
 const ACTION_LABELS: Record<string, string> = {
@@ -978,12 +976,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
   if (APP_MODE) {
-    // The house's two actions are icon buttons; the words stay as accessible names and tooltips.
-    const walkButton = buttonEl('focus');
-    walkButton.innerHTML = WALK_ICON;
-    walkButton.setAttribute('aria-label', '산책가기');
-    walkButton.title = '산책가기';
-    // Dragging Decko performs the same action as the accessible walk button.
+    // The walk has no visible button: the Decko is dragged out of the house window. The hidden button stays for screen readers.
+    buttonEl('focus').setAttribute('aria-label', '산책가기');
     game.walkOut = () => void walk();
     const village = buttonEl('app-village');
     village.hidden = false;
@@ -1011,17 +1005,16 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('settings').onclick = () => openPanel('settings');
   buttonEl('residents').onclick = () => openPanel('residents');
   buttonEl('villageShare').onclick = buttonEl('shareFromResidents').onclick = () => openPanel('share');
-  buttonEl('appWorlds').onclick =
-    buttonEl('appVisit').onclick =
-    buttonEl('worldSelect').onclick =
-      () => {
-        closePanel();
-        leaveWorld(game);
-        setPasskeyStatus('', false);
-        chatInput.value = '';
-        drawLog();
-        start.show();
-      };
+  buttonEl('worldSelect').onclick = () => {
+    closePanel();
+    leaveWorld(game);
+    setPasskeyStatus('', false);
+    chatInput.value = '';
+    drawLog();
+    start.show();
+  };
+  // Other villages are reached from the village itself, never from inside the house.
+  if (APP_MODE) buttonEl('worldSelect').textContent = '다른 마을 가기';
   buttonEl('closeModal').onclick = closePanel;
   chatToggle.onclick = () => toggleChat(true);
   buttonEl('chatClose').onclick = () => toggleChat();
