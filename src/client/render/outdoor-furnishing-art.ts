@@ -553,10 +553,11 @@ export function outdoorFurnishingThumbnail(kind: string): string | null {
   const w = cols * 44;
   const h = rows * 36;
   const fit = Math.min(34 / w, 30 / h);
-  paintOutdoorFurnishing(g, kind, 20, cols > rows ? 28 : 36, {
+  const lit = kind === 'small-campfire';
+  paintOutdoorFurnishing(g, kind, 20, lit || cols > rows ? 28 : 36, {
     width: w * fit,
     height: h * fit,
-    lit: kind === 'small-campfire',
+    lit,
   });
   const url = canvas.toDataURL('image/png');
   const prefix = 'data:image/png;base64,';
