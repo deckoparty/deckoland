@@ -1,5 +1,6 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
 import { gatherKind, type Resource } from '../shared/resources';
+import type { ToolGesture } from './render/held-tool-art';
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
@@ -316,7 +317,7 @@ export class Game {
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
-    this.resourceSwing = undefined;
+    this.toolGesture = undefined;
   }
 
   openSolo(id: string, title: string, identity?: Identity & { accessory?: string }, island?: MapRecipe): boolean {
@@ -896,8 +897,10 @@ export class Game {
 
   tendedFarm(op: string, index: number): void {
     const p = cellCenter(index);
-    if (op === 'water') this.burst(p.x, p.y, 'water');
-    else if (op === 'reap') this.burst(p.x, p.y, 'bloom');
+    if (op === 'water') {
+      this.toolGesture = { tool: 'watering', at: this.t, point: p };
+      this.burst(p.x, p.y, 'water');
+    } else if (op === 'reap') this.burst(p.x, p.y, 'bloom');
     if (op === 'lift-sprinkler' || op === 'place-sprinkler' || op === 'discard') this.farmSelection = null;
     this.sound.beep(op === 'water' ? 325 : 470, 0.08);
   }
@@ -1068,17 +1071,18 @@ export class Game {
     this.save();
   }
 
-  resourceSwing?: { at: number; point: Point };
+  toolGesture?: ToolGesture;
 
   tended(op: string, index: number): void {
     const p = cellCenter(index);
     const resource = gatherKind(op);
     if (resource) {
-      this.resourceSwing = { at: this.t, point: p };
+      this.toolGesture = { tool: resource === 'stone' ? 'pickaxe' : 'axe', at: this.t, point: p };
       this.burst(p.x, p.y - (resource === 'stone' ? 9 : 19), resource);
       this.sound.beep(resource === 'stone' ? 278 : 182, 0.075);
       return;
     }
+    if (op === 'till') this.toolGesture = { tool: 'hoe', at: this.t, point: p };
     if (p && (op === 'fruit' || op === 'reap')) this.burst(p.x, p.y - (op === 'fruit' ? 32 : 4), 'bloom');
     this.restAt = this.t;
     this.sound.beep(op === 'reap' || op === 'fruit' ? 570 : 330, 0.06);

@@ -88,6 +88,7 @@ function walkingFrame(source: HTMLCanvasElement, liftLeft: boolean): HTMLCanvasE
 
 interface ShapeArt {
   body: HTMLCanvasElement[];
+  grips: { left: number; right: number; y: number }[];
   face: HTMLCanvasElement;
   litFace: HTMLCanvasElement;
   tone: number;
@@ -189,13 +190,31 @@ export class ActorArt {
       textures.addCanvas(`eyes-${kind}-lit`, lit.canvas);
       textures.addCanvas(`asleep-${kind}`, asleep.canvas);
       textures.addCanvas(`asleep-${kind}-lit`, asleepLit.canvas);
+      const frames = [turned.canvas, walkingFrame(turned.canvas, true), walkingFrame(turned.canvas, false)];
       this.shapes.set(kind, {
-        body: [turned.canvas, walkingFrame(turned.canvas, true), walkingFrame(turned.canvas, false)],
+        body: frames,
+        grips: frames.map((frame) => {
+          // Sample the opaque lower flank, well below the face and above the toes.
+          // This makes the contact survive dye, a mirrored frame, and different body outlines.
+          const row = Math.floor(h * 0.74);
+          const line = frame.getContext('2d')!.getImageData(0, row, w, 1).data;
+          let left = 0;
+          let right = w - 1;
+          while (left < right && line[left * 4 + 3]! < 180) left++;
+          while (right > left && line[right * 4 + 3]! < 180) right--;
+          return { left: left / w, right: right / w, y: row / h };
+        }),
         face: face.canvas,
         litFace: lit.canvas,
         tone: total / count,
       });
     }
+  }
+
+  grip(kind: string, step: number, flipped: boolean, side: number) {
+    const grip = this.shapes.get(kind)!.grips[step]!;
+    const x = (flipped ? -side : side) < 0 ? grip.left : grip.right;
+    return { x: flipped ? 1 - x : x, y: grip.y };
   }
 
   sprite(kind: string, requested: string) {
