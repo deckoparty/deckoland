@@ -59,7 +59,6 @@ export function mountAppSettings(game: Game): void {
   button.onclick = () => open(panel.hidden !== false);
   buttonEl('appSettingsClose').onclick = () => open(false);
   for (const tab of tabs) tab.onclick = () => pick(tab.dataset.tab ?? 'general');
-  buttonEl('appWorlds').addEventListener('click', () => open(false));
   dark.onchange = () => {
     document.documentElement.classList.toggle('dark', dark.checked);
     localStorage.setItem(KEY, dark.checked ? '1' : '0');
