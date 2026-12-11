@@ -1,5 +1,3 @@
-import type { Point } from '../../shared/map';
-
 export function paintBoulder(c: CanvasRenderingContext2D, variant: number, spent: boolean): void {
   const palette = [
     ['#a4ad94', '#879986', '#6e8679'],
@@ -43,48 +41,5 @@ export function paintBoulder(c: CanvasRenderingContext2D, variant: number, spent
     c.lineTo(19, -22);
     c.stroke();
   }
-  c.restore();
-}
-
-export function paintGatherTool(
-  c: CanvasRenderingContext2D,
-  p: Point,
-  dir: number,
-  axe: boolean,
-  age: number,
-  quiet: boolean,
-): void {
-  const strike = !quiet && age >= 0 && age < 0.4 ? Math.sin((age / 0.4) * Math.PI) : 0;
-  c.save();
-  c.translate(p.x + 13 * dir, p.y - 12);
-  c.scale(dir, 1);
-  c.rotate(-0.87 + strike * 1.63);
-  c.lineCap = 'round';
-  c.lineWidth = 3.6;
-  c.strokeStyle = '#72543d';
-  c.beginPath();
-  c.moveTo(-2, 1);
-  c.lineTo(22, 0);
-  c.stroke();
-  c.strokeStyle = '#c19764';
-  c.lineWidth = 1.8;
-  c.beginPath();
-  c.moveTo(-1, 0);
-  c.lineTo(21, -1);
-  c.stroke();
-  c.strokeStyle = '#626f65';
-  c.fillStyle = '#99a99a';
-  c.lineJoin = 'round';
-  c.lineWidth = 1.5;
-  const head = new Path2D(
-    axe
-      ? 'M 18 0 L 18 -8 Q 20 -11 29 -12 Q 32 -9 32 -4 L 22 1 Z'
-      : 'M 19 1 Q 14 -6 17 -11 Q 16 -6 21 -4 Q 26 0 30 8 Q 26 6 22 4 Z',
-  );
-  c.fill(head);
-  c.stroke(head);
-  c.strokeStyle = '#d7d7af';
-  c.lineWidth = 1;
-  c.stroke(new Path2D(axe ? 'M 20 -8 Q 23 -9 29 -10' : 'M 18 -6 Q 24 -2 28 4'));
   c.restore();
 }

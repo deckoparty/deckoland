@@ -1,5 +1,6 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
 import { gatherKind, type Resource } from '../shared/resources';
+import type { ToolGesture } from './render/held-tool-art';
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
 // Rendering reads this object; only `net.ts` talks to the server.
 
@@ -24,6 +25,8 @@ import {
   castLine,
   catchesSchema,
   collectFish,
+  FISH,
+  type FishId,
   type Fishing,
   fishingPhase,
   reelLine,
@@ -78,6 +81,7 @@ export type ModalName =
   | 'residents'
   | 'share'
   | 'bag'
+  | 'apps'
   | 'map'
   | 'profile'
   | 'forecast'
@@ -325,7 +329,7 @@ export class Game {
     this.refreshPlaces();
     this.fx = [];
     this.fishingReel = undefined;
-    this.resourceSwing = undefined;
+    this.toolGesture = undefined;
     this.hopVisual = undefined;
   }
 
@@ -362,6 +366,7 @@ export class Game {
       pocket: upgrade ? keepExistingTools(inventory) : inventory,
       ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
     };
+    this.latestCatch = undefined;
     this.soloId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
@@ -532,7 +537,9 @@ export class Game {
   }
 
   notice(text: string): void {
-    el('note').textContent = text;
+    const note = el('note');
+    note.removeAttribute('data-catch');
+    note.textContent = text;
     this.toastUntil = Date.now() + 3800;
   }
 
@@ -907,8 +914,10 @@ export class Game {
 
   tendedFarm(op: string, index: number): void {
     const p = cellCenter(index);
-    if (op === 'water') this.burst(p.x, p.y, 'water');
-    else if (op === 'reap') this.burst(p.x, p.y, 'bloom');
+    if (op === 'water') {
+      this.toolGesture = { tool: 'watering', at: this.t, point: p };
+      this.burst(p.x, p.y, 'water');
+    } else if (op === 'reap') this.burst(p.x, p.y, 'bloom');
     if (op === 'lift-sprinkler' || op === 'place-sprinkler' || op === 'discard') this.farmSelection = null;
     this.sound.beep(op === 'water' ? 325 : 470, 0.08);
   }
@@ -1203,7 +1212,7 @@ export class Game {
     this.save();
   }
 
-  resourceSwing?: { at: number; point: Point };
+  toolGesture?: ToolGesture;
 
   tended(op: string, index: number): void {
     if (op === 'place-outdoor' || op === 'lift-outdoor') {
@@ -1215,17 +1224,26 @@ export class Game {
     const p = cellCenter(index);
     const resource = gatherKind(op);
     if (resource) {
-      this.resourceSwing = { at: this.t, point: p };
+      this.toolGesture = { tool: resource === 'stone' ? 'pickaxe' : 'axe', at: this.t, point: p };
       this.burst(p.x, p.y - (resource === 'stone' ? 9 : 19), resource);
       this.sound.beep(resource === 'stone' ? 278 : 182, 0.075);
       return;
     }
+    if (op === 'till') this.toolGesture = { tool: 'hoe', at: this.t, point: p };
     if (p && (op === 'fruit' || op === 'reap')) this.burst(p.x, p.y - (op === 'fruit' ? 32 : 4), 'bloom');
     this.restAt = this.t;
     this.sound.beep(op === 'reap' || op === 'fruit' ? 570 : 330, 0.06);
   }
 
   fishingReel?: { line: Fishing; caught: boolean; at: number };
+  latestCatch?: FishId;
+
+  announceCatch(id: FishId): void {
+    this.latestCatch = id;
+    this.notice(`${FISH[id].name} 한 마리를 잡았어요!`);
+    el('note').setAttribute('data-catch', '');
+    this.toastUntil = Date.now() + 5700;
+  }
   private fishingSound?: string;
 
   watchFishing(): void {
@@ -1244,6 +1262,7 @@ export class Game {
 
   showReel(line: Fishing, caught: boolean): void {
     this.fishingReel = { line, caught, at: this.t };
+    if (caught && line.species) this.announceCatch(line.species);
     this.sound.beep(caught ? 650 : 255, 0.12);
   }
 
@@ -1294,7 +1313,8 @@ export class Game {
     const caught = reelLine(this.p, line, this.worldNow(), this.layout.walking);
     this.showReel(line, caught);
     if (caught) {
-      this.notice(collectFish(this.state, line));
+      const message = collectFish(this.state, line);
+      if (!line.species) this.notice(message);
       this.grow('fish');
       this.save();
     } else this.notice('물고기를 놓쳤어요.');
