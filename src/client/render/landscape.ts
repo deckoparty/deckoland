@@ -726,7 +726,7 @@ export class Landscape {
 
   private houseTexturesFor(slot: number, selection?: string, choice?: HouseShape): HomeTextures {
     const explicitShape = choice && HOUSE_SHAPES.includes(choice) ? choice : undefined;
-    const shape = explicitShape ?? houseShape(slot);
+    const shape = houseShape(explicitShape);
     const roof = houseRoof(slot, selection, explicitShape);
     this.homeTextures[shape] ??= {};
     const variants = this.homeTextures[shape];

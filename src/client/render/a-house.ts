@@ -1,5 +1,5 @@
 // Front elevations in a 190 × 150 art box. All forms share the same footprint and projection.
-import { HOME_STYLES, type HomeStyle } from '../../shared/house-style';
+import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle } from '../../shared/house-style';
 
 type Point = readonly [x: number, y: number];
 type RoofColors = readonly [face: string, edge: string];
@@ -124,10 +124,8 @@ const MASSING = {
   ],
 } as const satisfies Record<HouseShape | 'shop', readonly Volume[]>;
 
-const SLOT_SHAPES: readonly HouseShape[] = [...HOUSE_SHAPES, 'gable', 'shed'];
-
-export function houseShape(slot: number, choice?: HouseShape): HouseShape {
-  return choice && HOUSE_SHAPES.includes(choice) ? choice : (SLOT_SHAPES[slot] ?? 'gable');
+export function houseShape(choice?: HouseShape): HouseShape {
+  return choice && HOUSE_SHAPES.includes(choice) ? choice : DEFAULT_HOME_STYLE;
 }
 
 function poly(g: CanvasRenderingContext2D, paint: string, points: readonly Point[]): void {

@@ -1,7 +1,7 @@
 import type { AccountState, AccountWorld } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
-import { HOME_STYLES, type HomeStyle, readHomeStyle } from '../../shared/house-style';
+import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '../../shared/house-style';
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
 import { TERRAIN_PRESETS } from '../../shared/terrain-presets';
@@ -428,8 +428,8 @@ export function arrival(
         houseChoices.append(pick);
       }
     }
-    const first = houseChoices.querySelector<HTMLInputElement>('input');
-    if (first) first.checked = true;
+    const standard = houseChoices.querySelector<HTMLInputElement>(`input[value="${DEFAULT_HOME_STYLE}"]`);
+    if (standard) standard.checked = true;
   }
 
   function drawTerrains(): void {
@@ -665,7 +665,8 @@ export function arrival(
     }
     const kind = ticket.querySelector<HTMLInputElement>('input[name="arrival-kind"]:checked')?.value ?? 'red';
     const identity = { name: player, kind, color: dye.value };
-    const homeStyle = readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value);
+    const homeStyle =
+      readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value) ?? DEFAULT_HOME_STYLE;
     game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
       const saved = game.openSolo(

@@ -35,6 +35,27 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-porch-/);
 });
 
+test('leaving the starter choice untouched saves and renders the gable', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?test&title');
+  await page.locator('#title-start').press('Enter');
+  await page.locator('#arrival-name').fill('기본집 주민');
+  await page.locator('#arrival-next').click();
+  await expect(page.getByRole('radio', { name: '뾰족 지붕집' })).toBeChecked();
+  await page.locator('#world-submit').click();
+  await expect(page.locator('#arrival')).toBeHidden();
+  const persisted = await page.evaluate(() => {
+    const rooms = JSON.parse(localStorage.getItem('deckoland-worlds') ?? '{}') as Record<string, { id: string }>;
+    const { id } = Object.values(rooms)[0]!;
+    return JSON.parse(localStorage.getItem(`deckoland-solo-${id}`) ?? '{}').homeStyle;
+  });
+  expect(persisted).toBe('gable');
+  await page.reload();
+  await page.locator('#title-start').press('Enter');
+  await expect(page.locator('#arrival')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-gable-/);
+});
+
 test('two residents select different homes in the same shared village', async ({ page, browser }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?test&intro');
