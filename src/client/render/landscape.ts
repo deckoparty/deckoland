@@ -1,6 +1,7 @@
 // A continuous tile floor, with independent water, bridges and buildings. The map's coordinates
 // are the shared collision/save coordinates, not pixels in a background collage.
 import type Phaser from 'phaser';
+import { CLIMB_ART, CLIMB_FOOTPRINT } from '../../shared/climb';
 import { HUT_ART, HUT_FOOTPRINT } from '../../shared/hut';
 import { HARBOR, HARBOR_ART, houseBox } from '../../shared/island';
 import type { Rect } from '../../shared/map';
@@ -17,6 +18,7 @@ import { paintATree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
+import { paintAcornTree } from './squirrel-art';
 
 const TILE = 192;
 const GROUND = -9999;
@@ -564,6 +566,7 @@ export class Landscape {
     }
 
     this.add('snake-hut', HUT_ART, HUT_FOOTPRINT.y + HUT_FOOTPRINT.h, paintSnakeHut);
+    this.add('acorn-tree', CLIMB_ART, CLIMB_FOOTPRINT.y + CLIMB_FOOTPRINT.h, paintAcornTree);
 
     this.add('harbor', HARBOR_ART, HARBOR.y - 10, (g) => {
       // A wooden pier from the beach out over the sea, and a little boat tied at its end.

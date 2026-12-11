@@ -1,6 +1,7 @@
 // The Phaser scene: tiled terrain, depth-sorted actors, the zoom into the home cutaway,
 // and the per-frame simulation step (movement, camera, effects). HUD lives in the DOM.
 import Phaser from 'phaser';
+import { CLIMB_COURSE, CLIMB_NPC, CLIMB_REWARD, stepClimb } from '../../shared/climb';
 import { CART_SPEED } from '../../shared/content';
 import { HUT_ACORNS, stepHut } from '../../shared/hut';
 import { HARBOR, HARBOR_BOAT } from '../../shared/island';
@@ -15,6 +16,7 @@ import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
+import { ClimbView } from './climb-view';
 import { GardenPainter } from './garden';
 import { HutView } from './hut-view';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
@@ -98,6 +100,11 @@ export class VillageScene extends Phaser.Scene {
   private landscape!: Landscape;
   private snowTrail!: SnowTrail;
   private hutView: HutView | null = null;
+  private climbView: ClimbView | null = null;
+  private climbShown = false;
+  private climbEndAt = 0;
+  private climbLabel = '';
+  private squirrelSaid: string | null = null;
   private hutShown = false;
   private hutEndAt = 0;
   private hutLabel = '';
@@ -133,6 +140,85 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /** The snake hut runs over the world: same keys, stick and pad, its own canvas. */
+  /** The acorn tree climb, also over the world: move, jump and climb with keys, stick or pad. */
+  private updateClimb(dt: number): void {
+    const game = this.app;
+    const room = document.getElementById('climb')!;
+    const run = game.climb;
+    if (!run) {
+      room.hidden = true;
+      document.body.removeAttribute('data-climb');
+      this.climbShown = false;
+      return;
+    }
+    if (!this.climbShown) {
+      this.climbShown = true;
+      this.climbEndAt = 0;
+      room.hidden = false;
+      document.body.setAttribute('data-climb', '');
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 128;
+      this.client.painter.portrait(sprite, game.state.kind, game.state.accessory, game.state.color);
+      this.climbView = new ClimbView(document.getElementById('climbCanvas') as HTMLCanvasElement, sprite);
+    }
+    const input = this.client.input;
+    const right = +(input.keys.has('d') || input.keys.has('arrowright'));
+    const left = +(input.keys.has('a') || input.keys.has('arrowleft'));
+    const down = +(input.keys.has('s') || input.keys.has('arrowdown'));
+    const up = +(input.keys.has('w') || input.keys.has('arrowup'));
+    const axis = input.movePad ?? input.gamePad;
+    const stick = axis && Math.hypot(axis.x, axis.y) > 0.3 ? axis : null;
+    if (!game.modal)
+      stepClimb(run, { x: stick ? stick.x : right - left, y: stick ? -stick.y : up - down, jump: input.jumpHeld }, dt);
+    this.climbView?.draw(run, game.t, dt, this.quiet());
+    const height = Math.max(0, Math.floor(run.y));
+    const rests = CLIMB_COURSE.rests.length;
+    const label =
+      run.status === 'done'
+        ? '꼭대기 도착!'
+        : `${height}m / ${Math.round(CLIMB_COURSE.top)}m · 쉼터 ${run.rest}/${rests}`;
+    if (label !== this.climbLabel) {
+      this.climbLabel = label;
+      document.getElementById('climbHeight')!.textContent = label;
+    }
+    if (run.status === 'done') {
+      if (!this.climbEndAt) this.climbEndAt = game.t;
+      else if (game.t - this.climbEndAt > 1.4) game.leaveClimb();
+    }
+  }
+
+  /** Dami's speech bubble follows the squirrel on screen while it talks. */
+  private updateSquirrel(): void {
+    const game = this.app;
+    game.quietSquirrel();
+    const bubble = document.getElementById('squirrelBubble')!;
+    const talk = game.squirrelTalk;
+    if (talk !== this.squirrelSaid) {
+      this.squirrelSaid = talk;
+      bubble.hidden = !talk;
+      if (talk) {
+        document.getElementById('squirrelLine')!.textContent = {
+          ask: '꼭대기에 황금 도토리가 있어!\n올라가 볼래?',
+          rules: `↑ 점프, 덩굴 앞에선 ↑로 타기.\n쉼터 가지는 중간에 하나뿐이야.\n꼭대기에 닿으면 ${CLIMB_REWARD}코인!`,
+          solo: '나무 오르기는 혼자 마을에서만 돼!',
+        }[talk];
+        document.getElementById('climbStart')!.hidden = talk === 'solo';
+        document.getElementById('climbRules')!.hidden = talk !== 'ask';
+        document.getElementById('climbLater')!.textContent = talk === 'solo' ? '알았어' : '다음에';
+      }
+    }
+    if (!talk) return;
+    // Anchor the tail above the squirrel's head, kept inside the screen.
+    const x = (CLIMB_NPC.x - 44 - this.cam.x) * this.zoom;
+    const y = (CLIMB_NPC.y - 66 - this.cam.y) * this.zoom;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const left = Math.max(8, Math.min(this.vw - w - 8, x - w / 2));
+    const top = Math.max(8, y - h - 10);
+    bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    bubble.style.setProperty('--tail', `${Math.round(Math.max(18, Math.min(w - 18, x - left)))}px`);
+  }
+
   private updateHut(dt: number): void {
     const game = this.app;
     const room = document.getElementById('hut')!;
@@ -914,8 +1000,10 @@ export class VillageScene extends Phaser.Scene {
 
     this.lastMoveHit = false;
     if (game.hut || this.hutShown) this.updateHut(dt);
+    if (game.climb || this.climbShown) this.updateClimb(dt);
     if (
       !game.hut &&
+      !game.climb &&
       !game.indoors &&
       !game.arriving &&
       !game.modal &&
@@ -966,6 +1054,7 @@ export class VillageScene extends Phaser.Scene {
     );
     this.snapView = false;
     this.frameCamera(room);
+    this.updateSquirrel();
     game.publish();
 
     const sky = this.client.atmosphere.tick(ms, {

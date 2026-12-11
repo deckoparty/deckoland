@@ -50,6 +50,27 @@
         <canvas id="hutCanvas" aria-label="오두막 미로. 방향키나 스틱으로 움직여 도토리를 모으고 뱀을 피하세요." role="img"></canvas>
       </section>
 
+      <section id="climb" class="hut-room climb-room" aria-labelledby="climbTitle" hidden>
+        <header class="hut-bar climb-bar">
+          <h2 id="climbTitle">도토리나무</h2>
+          <span id="climbHeight" role="status">0m</span>
+          <button id="climbLeave" type="button" aria-keyshortcuts="Escape">내려가기<kbd aria-hidden="true">Esc</kbd></button>
+        </header>
+        <canvas id="climbCanvas" aria-label="도토리나무 오르기. 좌우로 움직이고 위 방향키나 스페이스로 뛰고, 덩굴 앞에서 위·아래로 덩굴을 타요." role="img"></canvas>
+        <p class="climb-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>↑</kbd> 또는 <kbd>Space</kbd> 점프 · 덩굴 앞에서 <kbd>↑</kbd><kbd>↓</kbd> 오르내리기</p>
+        <button id="climbJump" type="button" aria-label="점프">점프</button>
+      </section>
+
+      <div id="squirrelBubble" class="npc-bubble" role="dialog" aria-label="다람이의 말" hidden>
+        <b class="npc-name">다람이</b>
+        <p id="squirrelLine"></p>
+        <div class="npc-actions">
+          <button id="climbStart" type="button">올라갈래</button>
+          <button id="climbRules" type="button">어떻게 해?</button>
+          <button id="climbLater" type="button">다음에</button>
+        </div>
+      </div>
+
       <div class="hud">
         <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
           <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>

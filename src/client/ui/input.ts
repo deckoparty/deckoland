@@ -13,10 +13,13 @@ export interface InputActions {
   toggleChat(): void;
   openChat(): void;
   toggleCart(): void;
-  leaveHut(): void;
+  /** Leaves the snake hut or the acorn tree. */
+  leavePlay(): void;
 }
 
 const MOVE_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'];
+/** Jump on the acorn tree. */
+const JUMP_KEYS = [' ', 'k'];
 
 // Physical letter keys keep working on Korean layouts without intercepting chat composition.
 const PHYSICAL: Record<string, string> = {
@@ -38,6 +41,9 @@ export class Input {
   movePad: { x: number; y: number } | null = null;
   /** Normalized left-stick / d-pad vector, or null when idle. */
   gamePad: { x: number; y: number } | null = null;
+  /** The touch jump button or the pad's A button, held. */
+  touchJump = false;
+  padJump = false;
   gamePadPrev: boolean[] = [];
   private padPointer: number | null = null;
   private readonly pad = el('joystick');
@@ -57,12 +63,18 @@ export class Input {
     return this.gamePadPrev.length > 0;
   }
 
+  /** Jump is held on any device. */
+  get jumpHeld(): boolean {
+    return this.touchJump || this.padJump || JUMP_KEYS.some((k) => this.keys.has(k));
+  }
+
   get held(): boolean {
     return this.keys.size > 0 || this.padPointer !== null || !!this.gamePad || this.gamePadPrev.some(Boolean);
   }
 
   clear(): void {
     this.keys.clear();
+    this.touchJump = this.padJump = false;
     this.movePad = this.gamePad = null;
     if (this.padPointer !== null) this.pad.releasePointerCapture(this.padPointer);
     this.padPointer = null;
@@ -77,7 +89,12 @@ export class Input {
       const composing = e.isComposing || game.composing || e.keyCode === 229;
       if (e.key === 'Escape') {
         if (composing) return;
-        if (game.hut && !game.modal) return void this.actions.leaveHut();
+        if ((game.hut || game.climb) && !game.modal) return void this.actions.leavePlay();
+        if (game.squirrelTalk && !game.modal) {
+          e.preventDefault();
+          game.squirrelTalk = null;
+          return;
+        }
         if (game.modal) this.actions.closePanel();
         else if (game.farmSelection) {
           e.preventDefault();
@@ -99,10 +116,10 @@ export class Input {
         e.altKey
       )
         return;
-      // Inside the snake hut only walking, Esc (above) and B's "not in here" notice do anything.
-      if (game.hut) {
+      // Inside the snake hut or on the tree only moving (and jumping), Esc (above) and B's notice do anything.
+      if (game.hut || game.climb) {
         const k = keyName(e);
-        if (MOVE_KEYS.includes(k)) {
+        if (MOVE_KEYS.includes(k) || (game.climb && JUMP_KEYS.includes(k))) {
           e.preventDefault();
           this.keys.add(k);
         } else if (k === 'b' && !e.repeat) this.actions.toggleCart();
@@ -232,14 +249,16 @@ export class Input {
     }
     if (!gp) {
       this.gamePad = null;
+      this.padJump = false;
       this.gamePadPrev = [];
       return;
     }
     const buttons = gp.buttons.map((b) => b.pressed);
     const pressed = (i: number) => !!buttons[i] && !this.gamePadPrev[i];
     if (buttons.some((_, i) => pressed(i))) game.recordActivity();
-    if (game.hut) {
-      if (pressed(1) || pressed(9)) this.actions.leaveHut();
+    if (game.hut || game.climb) {
+      if (pressed(1) || pressed(9)) this.actions.leavePlay();
+      this.padJump = !!buttons[0];
       const x = (buttons[15] ? 1 : 0) - (buttons[14] ? 1 : 0) + (gp.axes[0] ?? 0);
       const y = (buttons[13] ? 1 : 0) - (buttons[12] ? 1 : 0) + (gp.axes[1] ?? 0);
       this.gamePad = Math.hypot(x, y) > 0.23 ? { x, y } : null;

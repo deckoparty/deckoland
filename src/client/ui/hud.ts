@@ -199,6 +199,7 @@ const ACTION_LABELS: Record<string, string> = {
   home: '집에 들어가기',
   shop: '상점 들어가기',
   hut: '오두막 들어가기',
+  climb: '다람이에게 말 걸기',
   plaza: '채팅 열기',
   pot: '화분 놓기',
 };
@@ -1036,8 +1037,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     else toggleChat(true);
   };
 
-  function leaveHut(): void {
-    game.leaveHut();
+  function leavePlay(): void {
+    if (game.climb) game.leaveClimb();
+    else game.leaveHut();
     focusCanvas();
   }
   /** The cart is ridden from its quick slot, the legacy bag button or B; play goes back to the world. */
@@ -1059,7 +1061,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     toggleChat,
     openChat,
     toggleCart,
-    leaveHut,
+    leavePlay,
   });
   window.visualViewport?.addEventListener('resize', fitChat);
   drawer.addEventListener('cancel', (e) => {
@@ -1147,7 +1149,33 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
 
   // ---- actions ----
   buttonEl('bagCart').onclick = toggleCart;
-  buttonEl('hutLeave').onclick = leaveHut;
+  buttonEl('hutLeave').onclick = leavePlay;
+  buttonEl('climbLeave').onclick = leavePlay;
+  // Dami's speech bubble: its buttons answer, and play always goes back to the world.
+  buttonEl('climbStart').onclick = () => {
+    game.enterClimb();
+    focusCanvas();
+  };
+  buttonEl('climbRules').onclick = () => {
+    game.squirrelTalk = 'rules';
+    focusCanvas();
+  };
+  buttonEl('climbLater').onclick = () => {
+    game.squirrelTalk = null;
+    focusCanvas();
+  };
+  // The touch jump button is held like a key; it never takes focus away from the world.
+  const jump = buttonEl('climbJump');
+  jump.onpointerdown = (e) => {
+    e.preventDefault();
+    jump.setPointerCapture(e.pointerId);
+    input.touchJump = true;
+  };
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    jump.addEventListener(end, () => {
+      input.touchJump = false;
+    });
+  jump.oncontextmenu = (e) => e.preventDefault();
   buttonEl('wave').onclick = () => {
     if (!game.owner || game.indoors || Date.now() - game.lastWave < 1200) return;
     if (game.locationAction('wave')) {
@@ -1493,7 +1521,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           ? mailLabel
           : (land?.label ??
             (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
-              ? ACTION_LABELS[near ?? '']
+              ? near === 'climb' && (game.squirrelTalk === 'ask' || game.squirrelTalk === 'rules')
+                ? '나무 오르기'
+                : ACTION_LABELS[near ?? '']
               : ''));
     const heldFarm = buttonEl('farmCancel');
     const held = game.farmSelection;
