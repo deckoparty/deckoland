@@ -81,6 +81,7 @@ interface DeckoTestHandle {
     width: number;
     faceWidth: number;
     faceTexture: string;
+    held: { tool: string; x: number; y: number; rotation: number; behind: boolean } | null;
     cart: boolean;
     /** The chameleon's shown colour, or null when it is not on the head. */
     pet: string | null;
