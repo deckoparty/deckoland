@@ -1,0 +1,121 @@
+/* One small, readable interlude. No progress number without measurable progress. */
+.boot-wait {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  background: #cfe2f0;
+  color: var(--ink);
+  text-align: center;
+  visibility: hidden;
+  /* Fast boots skip the fallback entirely; no extra wait or entrance animation. */
+  animation: boot-wait 1ms step-end 500ms forwards;
+}
+.boot-wait b {
+  font-size: clamp(24px, 6vmin, 38px);
+  font-weight: 850;
+}
+.boot-wait p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+@keyframes boot-wait {
+  to {
+    visibility: visible;
+  }
+}
+.crossing {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(34px, 1fr);
+  justify-items: center;
+  align-content: center;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  background: var(--splash-sea);
+  overflow: hidden;
+  color: #f7e7bf;
+  text-align: center;
+}
+.crossing-brand {
+  align-self: end;
+  max-width: min(100%, 26ch);
+  overflow-wrap: anywhere;
+  font-size: clamp(24px, 5vmin, 48px);
+  font-weight: 870;
+  letter-spacing: -0.052em;
+  line-height: 1.05;
+}
+.crossing-mark {
+  width: clamp(84px, 42vmin, 220px);
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.crossing-mark .ferry {
+  animation: ferry-sail 5s ease-in-out infinite;
+  transform-origin: 90px 61px;
+}
+.crossing-mark .wake {
+  animation: ferry-wake 3.1s linear infinite;
+  fill: none;
+  stroke: #92c0ab;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 33 7 19 13;
+}
+.crossing p {
+  margin: 5px 0 0;
+  color: #e6e9c9;
+  font-size: 14px;
+}
+.crossing-reload {
+  align-self: start;
+  margin-top: 15px;
+  color: inherit;
+  text-underline-offset: 4px;
+  visibility: hidden;
+  animation: crossing-help 1ms step-end 10s forwards;
+}
+@keyframes crossing-help {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes ferry-sail {
+  0%,
+  100% {
+    transform: translate(-11px, 1px) rotate(-1deg);
+  }
+  35% {
+    transform: translate(7px, -4px) rotate(1deg);
+  }
+  68% {
+    transform: translate(13px, 0) rotate(-1deg);
+  }
+}
+@keyframes ferry-wake {
+  to {
+    stroke-dashoffset: 72;
+  }
+}
+@media (max-height: 275px) {
+  .crossing-brand {
+    font-size: 22px;
+  }
+  .crossing-mark {
+    width: 94px;
+  }
+  .crossing-reload {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crossing-mark :is(.ferry, .wake) {
+    animation: none;
+  }
+}

@@ -1,0 +1,220 @@
+/* Dark mode changes the interface and the room backdrop, not the island's actual time. */
+html.dark {
+  color-scheme: dark;
+  color: #f1e8d4;
+  background: #1c2536;
+  --paper: #2d3347;
+  --paper-2: #373e55;
+  --ink: #f1e8d4;
+  --ink-soft: #b9b2a0;
+  --line: #4a5270;
+  --recess: #252a3b;
+  --rim: 3px solid #1d2231;
+  --shadow: 0 4px 0 #14182480, 0 8px 18px #0006;
+  --selection-leaf: #3a4a46;
+}
+html.dark .title-meadow {
+  filter: brightness(0.1) sepia(1) hue-rotate(178deg) saturate(2.2);
+}
+html.dark .title-house {
+  filter: brightness(0.95) drop-shadow(0 0 28px #ffc46a66);
+}
+html.dark .title-screen {
+  background:
+    #0f1a33 radial-gradient(circle at 20% 8%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 70% 14%, #fff 0 1.2px, #0000 2.4px),
+    radial-gradient(circle at 44% 5%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 88% 6%, #fff 0 1px, #0000 2px),
+    radial-gradient(circle at 8% 22%, #fff 0 1px, #0000 2px);
+}
+
+.app-rename {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.app-rename label {
+  font-weight: 700;
+  font-size: 13px;
+}
+.app-rename-row {
+  display: flex;
+  gap: 8px;
+}
+.app-rename-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Night mode: text fields keep the cream fill, so their text must stay dark-on-light, or follow the dusk palette. */
+html.dark input:not([type="checkbox"], [type="radio"]),
+html.dark select {
+  background: var(--recess);
+  color: var(--ink);
+}
+
+/* Settings: grouped sections with a short explanation each. */
+.app-group {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.app-group h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.app-hint,
+.app-setting-text small {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.app-setting {
+  justify-content: space-between;
+}
+.app-setting-text {
+  display: grid;
+  gap: 2px;
+}
+.app-setting-text b {
+  font-size: 0.95rem;
+}
+.app-rename {
+  margin: 0;
+}
+
+/* Village menu: the title is a button that renames the village. */
+.world-name {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.world-name::after {
+  content: " ✎";
+  color: var(--ink-soft);
+  font-size: 0.7em;
+}
+.world-title-edit {
+  width: 100%;
+  font: inherit;
+  font-weight: 800;
+}
+/* Village settings: grouped, one idea per block. */
+.set-group {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.set-group h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.set-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.set-keys dt {
+  font-weight: 750;
+}
+.set-keys dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.set-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.set-check span {
+  display: grid;
+  gap: 2px;
+  font-weight: 750;
+}
+.set-check small {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* Windows app: no system title bar. The page draws its own, like the Decko app. */
+.app-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--line);
+  user-select: none;
+}
+.app-titlebar[hidden] {
+  display: none;
+}
+.tb-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.tb-brand svg,
+.tb-brand img {
+  width: 20px;
+  height: 15px;
+  pointer-events: none;
+}
+.tb-controls {
+  display: flex;
+  height: 100%;
+}
+.tb-controls button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+.tb-controls button:hover {
+  background: var(--recess);
+}
+.tb-controls .tb-close:hover {
+  background: #e5484d;
+  color: #fff;
+}
+.tb-controls svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+html.frameless #stage {
+  position: fixed;
+  inset: 34px 0 0;
+  height: auto;
+}

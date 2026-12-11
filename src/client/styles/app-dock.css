@@ -1,0 +1,358 @@
+/* App collection: big tiles for the storage, toolbox, build mode and camera. */
+.app-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+.app-tile {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: center;
+  min-height: 88px;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.app-tile b {
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+.app-tile small {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.app-tile:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.app-tile[aria-pressed="true"] {
+  outline: 2px solid var(--forest);
+}
+
+/* App collection, like a phone's home screen: colourful rounded icons with a small label. */
+[data-panel="apps"] {
+  padding-bottom: 6px;
+}
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px 10px;
+  margin-top: 14px;
+  padding: 18px 12px 14px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.app-icon {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.app-icon i {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-style: normal;
+  box-shadow:
+    0 3px 0 #0002,
+    inset 0 2px 0 #fff6;
+  transition: transform 0.12s;
+}
+.app-icon:active:not(:disabled) i {
+  transform: scale(0.92);
+}
+.app-icon small {
+  margin-top: -4px;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+.app-icon:disabled {
+  cursor: default;
+}
+.app-icon:disabled i {
+  filter: grayscale(0.5);
+  opacity: 0.7;
+}
+.app-icon:focus-visible i {
+  outline: 3px solid var(--forest);
+  outline-offset: 2px;
+}
+.app-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.app-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.app-dots i.on {
+  background: var(--forest);
+}
+
+.app-icon[aria-pressed="true"] i {
+  outline: 3px solid var(--forest);
+  outline-offset: 2px;
+}
+
+.app-icon i svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app-grid {
+  background: none;
+  padding: 8px 4px;
+}
+/* App window: four separate app-style icons at the bottom edge instead of the slot bar. */
+html.app #toolBar,
+html.app #equipped,
+html.app #mapButton,
+html.app #islandBagButton {
+  display: none !important;
+}
+html.app .tool-control {
+  bottom: 22px;
+  z-index: 6;
+  gap: 10px;
+}
+html.app #appDock {
+  display: flex;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+html.app #appDock button {
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+html.app #appDock button:active {
+  transform: scale(0.94);
+}
+html.app #appDock button[aria-pressed="true"] {
+  background: var(--selection-leaf);
+}
+html.app #appDock svg {
+  width: 28px;
+  height: 28px;
+}
+#appDock {
+  display: none;
+}
+.tool-pick {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.tool-pick[hidden] {
+  display: none;
+}
+.tool-pick button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: var(--paper-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+.tool-pick button[aria-pressed="true"] {
+  background: var(--selection-leaf);
+  outline: 2px solid var(--forest);
+}
+.tool-pick svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-panel="apps"] .app-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.held-farm {
+  max-width: min(290px, 80vw);
+  margin: 0 auto 4px;
+  background: #f2e8ce;
+  color: #4b543d;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.held-farm {
+  min-height: 44px;
+  border: 0;
+  pointer-events: auto;
+  font: inherit;
+}
+.bag-pet-action {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+}
+.pocket-pages {
+  margin: 0.55rem auto 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
+}
+.pocket-pages button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.7rem;
+  border: 1px solid #c7bc94;
+  background: #f6ead3;
+  color: #4b543d;
+  font: inherit;
+}
+.pocket-pages button:disabled {
+  opacity: 0.45;
+}
+/* Storage in the app window: no quick-slot row, tap a thing to be asked about using it. */
+html.app .inventory-quick-label {
+  display: none;
+}
+.item-ask {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-weight: 750;
+}
+.item-ask p {
+  margin: 0;
+}
+.item-ask > div {
+  display: flex;
+  gap: 8px;
+}
+.item-ask[hidden],
+.item-ask > div[hidden] {
+  display: none;
+}
+
+/* App window: the action button floats beside its object, with a small tail pointing down at it. */
+html.app .world-actions[data-floating] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 4;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+html.app .world-actions[data-floating] > * {
+  pointer-events: auto;
+}
+html.app .world-actions[data-floating]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--forest);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 3px;
+  z-index: -1;
+}
+
+.outdoor-shop-label {
+  margin-inline-end: 0.55rem;
+  color: #625940;
+}
+#outdoorShop {
+  min-height: 44px;
+  max-width: 100%;
+  color: #4e5038;
+  background: #f9f0dc;
+  border: 1px solid #d1c19b;
+  border-radius: 0.65rem;
+  padding-inline: 0.65rem;
+}
+#outdoorLift,
+.outdoor-controls button {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid #d1c19b;
+  background: #f9f0dc;
+  color: #4e5038;
+  border-radius: 0.65rem;
+  font: inherit;
+}
+.outdoor-controls {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px);
+  width: min(274px, calc(100vw - 30px));
+  box-sizing: border-box;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  background: #f9f0dc;
+  color: #4e5038;
+  pointer-events: auto;
+}
+.outdoor-controls p {
+  margin: 0.25rem 0 0.5rem;
+  min-height: 1.25em;
+}
+.outdoor-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.outdoor-controls .green {
+  background: #e4eacb;
+  border-color: #b4c18d;
+}
+.outdoor-controls button:disabled {
+  opacity: 0.55;
+}

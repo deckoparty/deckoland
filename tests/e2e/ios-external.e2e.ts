@@ -47,6 +47,7 @@ test('external iPhone beta only creates and resumes local villages, without mult
   await page.locator('#arrival-name').fill('오프라인 덱코');
   await expect(page.locator('#world-submit')).toBeHidden();
   await page.locator('#arrival-next').click();
+  await expect(page.locator('#world-name')).toBeVisible();
   await page.getByRole('radio', { name: '곶이 뻗은 섬' }).check();
   await page.locator('#world-name').fill('오프라인 곶');
   await page.locator('#world-submit').click();

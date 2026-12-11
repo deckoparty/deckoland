@@ -1,0 +1,204 @@
+/* Snake hut: a solo chase maze over the world. Only the touch stick and notices stay on top. */
+.hut-room {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 40%, #4a2f1c, #1f140c 75%);
+}
+.hut-room[hidden] {
+  display: none;
+}
+.hut-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 6px;
+  color: #fbeed8;
+}
+.hut-bar h2 {
+  margin: 0;
+  font-size: 17px;
+}
+#hutAcorns {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#hutLeave {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fbeed8;
+  color: #4a2f1c;
+  font-weight: 700;
+}
+#hutCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+body[data-hut] .hud > :not(#joystick, #note) {
+  display: none !important;
+}
+/* Notices sit under the hut bar so they never cover the door row of the maze. */
+body[data-hut] #stage #note {
+  top: calc(env(safe-area-inset-top) + 56px);
+  bottom: auto;
+}
+/* Touch: keep the stick below the maze instead of on top of it. */
+@media (pointer: coarse) {
+  .hut-room {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 158px);
+  }
+  #hutLeave kbd {
+    display: none;
+  }
+}
+
+/* The acorn tree climb shares the hut's full-screen frame and bar. */
+.climb-room {
+  background: linear-gradient(#9fd3e8, #cfe9c4);
+}
+.climb-bar {
+  color: #24361f;
+  background: rgba(251, 246, 230, 0.82);
+}
+#climbHeight {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#climbLeave {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #3d5a2c;
+  color: #fbf6e6;
+  font-weight: 700;
+}
+#climbCanvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.climb-keys {
+  margin: 0;
+  padding: 6px 16px max(8px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  color: #24361f;
+  background: rgba(251, 246, 230, 0.82);
+}
+.climb-keys kbd {
+  margin: 0 2px;
+}
+#climbJump {
+  display: none;
+}
+body[data-climb] .hud > :not(#joystick, #note) {
+  display: none !important;
+}
+body[data-climb] #stage #note {
+  top: calc(env(safe-area-inset-top) + 56px);
+  bottom: auto;
+}
+@media (pointer: coarse) {
+  .climb-room {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 158px);
+  }
+  .climb-keys,
+  #climbLeave kbd {
+    display: none;
+  }
+  /* The stick stays bottom-left; jump sits under the right thumb. */
+  #climbJump {
+    display: block;
+    position: absolute;
+    right: calc(env(safe-area-inset-right) + 22px);
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    width: 92px;
+    height: 92px;
+    border: 0;
+    border-radius: 50%;
+    background: #f3c46b;
+    color: #4a2f1c;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #b8853a;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #climbJump:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #b8853a;
+  }
+}
+
+/* Dami talks in a speech bubble over its head in the world; the scene moves it with the camera. */
+.npc-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 10px 14px 12px;
+  border-radius: 18px;
+  background: #fff8e8;
+  color: #3b2a1a;
+  box-shadow: 0 6px 18px rgba(40, 30, 16, 0.25);
+  transform-origin: 50% 100%;
+}
+.npc-bubble[hidden] {
+  display: none;
+}
+.npc-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail, 50%);
+  bottom: -9px;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fff8e8;
+}
+.npc-name {
+  display: block;
+  font-size: 12px;
+  color: #b0642c;
+}
+.npc-bubble p {
+  margin: 2px 0 8px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.npc-actions {
+  display: flex;
+  gap: 6px;
+}
+.npc-actions button {
+  white-space: nowrap;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #efe2c6;
+  color: #4a2f1c;
+  font-weight: 700;
+}
+.npc-actions #climbStart {
+  background: #2e9a6e;
+  color: #fff;
+}
+.npc-actions button[hidden] {
+  display: none;
+}

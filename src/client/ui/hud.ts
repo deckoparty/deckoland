@@ -25,8 +25,10 @@ import { petPreview } from '../render/pet-art';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
 import { loadObject, storeObject } from '../world-library';
+import { setupAppDock } from './app-dock';
 import { arrival, inviteCode, inviteLink } from './arrival';
 import { deckoColor } from './decko-color';
+import { drawDex } from './dex';
 import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
 import { Input } from './input';
 import {
@@ -44,152 +46,8 @@ import {
 } from './inventory';
 import { mapClick, paintMap } from './island-map';
 import { villageMail } from './mail';
+import { drawFarmProduceIcon, drawFarmShopIcon, drawShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
-
-/** Tiny illustrations give farm goods recognizable shelf silhouettes. */
-function drawFarmShopIcon(canvas: HTMLCanvasElement, item: NonNullable<ShopItem['farmItem']>): void {
-  const g = canvas.getContext('2d');
-  if (!g) return;
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#64574228';
-  g.beginPath();
-  g.ellipse(64, 70, 28, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  if (item === 'can') {
-    g.lineWidth = 6;
-    g.strokeStyle = '#617c78';
-    g.beginPath();
-    g.arc(88, 45, 12, -Math.PI * 0.7, Math.PI * 0.65);
-    g.moveTo(46, 55);
-    g.lineTo(29, 32);
-    g.lineTo(21, 34);
-    g.stroke();
-    g.fillStyle = '#829d95';
-    g.beginPath();
-    g.roundRect(43, 35, 46, 29, 8);
-    g.fill();
-    g.fillStyle = '#496763';
-    g.beginPath();
-    g.ellipse(64, 37, 13, 4, 0, 0, Math.PI * 2);
-    g.fill();
-    return;
-  }
-  if (item === 'sprinkler') {
-    g.lineWidth = 5;
-    g.strokeStyle = '#617c78';
-    g.beginPath();
-    g.moveTo(65, 63);
-    g.lineTo(65, 38);
-    g.moveTo(45, 35);
-    g.lineTo(84, 35);
-    g.stroke();
-    g.fillStyle = '#829d95';
-    g.beginPath();
-    g.roundRect(55, 51, 20, 14, 4);
-    g.fill();
-    g.fillStyle = '#8ab5b7';
-    for (const [x, y] of [
-      [40, 29],
-      [32, 24],
-      [89, 28],
-      [98, 25],
-    ] as const) {
-      g.beginPath();
-      g.arc(x, y, 2.3, 0, Math.PI * 2);
-      g.fill();
-    }
-    return;
-  }
-  g.fillStyle = '#d6b787';
-  g.beginPath();
-  g.roundRect(43, 16, 42, 51, 6);
-  g.fill();
-  g.fillStyle = '#f3e3b7';
-  g.fillRect(46, 28, 36, 28);
-  g.fillStyle = `#${CROPS[item].color.toString(16).padStart(6, '0')}`;
-  g.beginPath();
-  g.ellipse(61, 43, 6, 8, -0.5, 0, Math.PI * 2);
-  g.ellipse(70, 45, 4, 6, 0.5, 0, Math.PI * 2);
-  g.fill();
-}
-
-function drawFarmProduceIcon(canvas: HTMLCanvasElement, id: CropId): void {
-  const g = canvas.getContext('2d');
-  if (!g) return;
-  g.fillStyle = '#64574228';
-  g.beginPath();
-  g.ellipse(64, 70, 28, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = `#${CROPS[id].color.toString(16).padStart(6, '0')}`;
-  g.beginPath();
-  if (id === 'carrot' || id === 'radish') {
-    g.moveTo(49, 37);
-    g.quadraticCurveTo(71, 28, 82, 44);
-    g.quadraticCurveTo(68, 62, 47, 68);
-    g.quadraticCurveTo(42, 68, 49, 37);
-  } else g.ellipse(65, 49, id === 'watermelon' || id === 'pumpkin' ? 27 : 19, 18, -0.18, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#63835d';
-  g.beginPath();
-  g.ellipse(65, 32, 13, 5, -0.52, 0, Math.PI * 2);
-  g.ellipse(57, 31, 9, 4.5, 0.52, 0, Math.PI * 2);
-  g.fill();
-}
-
-/** Seeds and the doorstep pot have no bag stamp; a small drawn icon stands in. */
-function drawShopIcon(canvas: HTMLCanvasElement, id: string): void {
-  const g = canvas.getContext('2d');
-  if (!g) return;
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  if (id === 'pot') {
-    g.fillStyle = '#c8734a';
-    g.beginPath();
-    g.moveTo(42, 44);
-    g.lineTo(86, 44);
-    g.lineTo(80, 78);
-    g.lineTo(48, 78);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#a95c3a';
-    g.fillRect(38, 40, 52, 8);
-    g.fillStyle = '#5fae5a';
-    for (const [x, y, r] of [
-      [56, 30, 11],
-      [72, 28, 12],
-      [64, 18, 10],
-    ] as const) {
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = '#f2c94c';
-    g.beginPath();
-    g.arc(64, 22, 5, 0, Math.PI * 2);
-    g.fill();
-    return;
-  }
-  // seed packet
-  g.fillStyle = '#f4e2b3';
-  g.fillRect(40, 10, 48, 66);
-  g.fillStyle = '#7fbf6a';
-  g.fillRect(40, 10, 48, 22);
-  g.fillStyle = '#e46f55';
-  g.beginPath();
-  g.arc(64, 50, 10, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#8a6a44';
-  for (const [x, y] of [
-    [52, 66],
-    [64, 68],
-    [76, 65],
-  ] as const) {
-    g.beginPath();
-    g.ellipse(x, y, 3, 2, 0.4, 0, Math.PI * 2);
-    g.fill();
-  }
-}
 
 const VILLAGE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.4 3.2 14.6 0 18M12 3c-3.2 3.4-3.2 14.6 0 18"/></svg>';
@@ -725,32 +583,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   let catchSignature = '';
-  // The dex is a wall of badges: a caught species shows its fish, the rest stay as dim outlines.
-  const WATER_RING = { river: '#6aa6c8', pond: '#79b27a', sea: '#4c8fa0' } as const;
-  function drawDex(): void {
-    const { catches } = game.state;
-    const wall = el('dexBadges');
-    wall.replaceChildren();
-    for (const id of FISH_IDS) {
-      const species = FISH[id];
-      const got = (catches[id] ?? 0) > 0;
-      const ring = WATER_RING[species.water as keyof typeof WATER_RING] ?? '#c6ad8b';
-      const badge = document.createElement('span');
-      badge.className = 'dex-badge';
-      badge.setAttribute('role', 'listitem');
-      badge.dataset.got = String(got);
-      badge.setAttribute('aria-label', got ? `${species.name}, ${catches[id]}마리` : '아직 못 잡은 물고기');
-      badge.title = got ? species.name : '?';
-      const s = species.size;
-      badge.innerHTML = got
-        ? `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#fff8e7" stroke="${ring}" stroke-width="3"/><g transform="translate(24 24) scale(${s}) translate(-24 -24)"><path d="M33 24 42 17v14z" fill="${species.color}"/><ellipse cx="22" cy="24" rx="13" ry="8" fill="${species.color}"/><path d="M20 17c3 4 3 10 0 14" fill="none" stroke="${species.accent}" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.5" cy="22" r="1.7" fill="#3a2a1c"/></g></svg>`
-        : `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#e9dfc8" stroke="#cdbf9f" stroke-width="3" stroke-dasharray="4 4"/><g opacity=".45"><path d="M33 24 42 17v14z" fill="#b9ab8c"/><ellipse cx="22" cy="24" rx="13" ry="8" fill="#b9ab8c"/></g></svg>`;
-      wall.append(badge);
-    }
-  }
-  drawDex();
+  drawDex(game.state.catches);
   buttonEl('tileDex').onclick = () => {
-    drawDex();
+    drawDex(game.state.catches);
     openPanel('dex');
   };
   buttonEl('farmCancel').onclick = () => {
@@ -826,7 +661,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       }
       const old = fish - entries.reduce((sum, id) => sum + (catches[id] ?? 0), 0);
       if (old > 0) add('예전에 잡은 물고기', old);
-      drawDex();
+      drawDex(catches);
     }
 
     drawSlots();
@@ -1428,76 +1263,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('dockBag').onclick = () => openPanel('bag');
   buttonEl('dockMap').onclick = () => openPanel('map');
   buttonEl('dockApps').onclick = () => openPanel('apps');
-  // The tool shortcut opens a small pick of the four real tools; picking the active one again puts it away.
-  const TOOLS: [Tool, string, string][] = [
-    ['axe', '도끼', '<path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/>'],
-    ['pickaxe', '곡괭이', '<path d="M12 7 6 20M4 10c4-5.5 12-5.5 16 0"/>'],
-    ['hoe', '괭이', '<path d="M17 4 6 20M14 6l6 4-3 3-5-4"/>'],
-    ['rod', '낚싯대', '<path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/>'],
-  ];
-  const pick = el('toolPick');
-  const dockTools = buttonEl('dockTools');
-  const dockToolsArt = dockTools.innerHTML;
-  const syncDockTool = (): void => {
-    const current = TOOLS.find(([tool]) => tool === game.tool);
-    const art = current ? `<svg viewBox="0 0 24 24" aria-hidden="true">${current[2]}</svg>` : dockToolsArt;
-    if (dockTools.dataset.art !== (current?.[0] ?? '')) {
-      dockTools.innerHTML = art;
-      dockTools.dataset.art = current?.[0] ?? '';
-    }
-    dockTools.setAttribute('aria-label', current ? `도구함 (${current[1]})` : '도구함');
-    dockTools.setAttribute('aria-pressed', String(!!current));
-  };
-  const closePick = (): void => {
-    pick.hidden = true;
-    dockTools.setAttribute('aria-expanded', 'false');
-  };
-  for (const [tool, name, glyph] of TOOLS) {
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.dataset.pickTool = tool;
-    option.setAttribute('aria-label', name);
-    option.title = name;
-    option.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${glyph}</svg>`;
-    option.onclick = () => {
-      equip(game.tool === tool ? 'hand' : tool);
-      closePick();
-      syncDockTool();
-    };
-    pick.append(option);
-  }
-  dockTools.onclick = () => {
-    pick.hidden = !pick.hidden;
-    dockTools.setAttribute('aria-expanded', String(!pick.hidden));
-    for (const option of pick.querySelectorAll<HTMLButtonElement>('[data-pick-tool]'))
-      option.setAttribute('aria-pressed', String(option.dataset.pickTool === game.tool));
-  };
-  document.addEventListener('pointerdown', (event) => {
-    if (
-      !pick.hidden &&
-      event.target instanceof Node &&
-      !pick.contains(event.target) &&
-      !dockTools.contains(event.target)
-    )
-      closePick();
-  });
-  syncDockTool();
-  buttonEl('tileCamera').onclick = () => {
-    closePanel();
-    // Wait for the drawer to close and the next frame to be drawn, then keep what is on screen.
-    setTimeout(() => {
-      const canvas = document.querySelector<HTMLCanvasElement>('#field canvas');
-      if (!canvas) return;
-      requestAnimationFrame(() => {
-        const link = document.createElement('a');
-        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-        link.download = `deckoland-${stamp}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        game.notice('사진을 찍었어요.');
-      });
-    }, 250);
-  };
+  const syncDockTool = setupAppDock(game, equip, closePanel);
   buttonEl('forecastButton').onclick = () => openPanel('forecast');
   buttonEl('mapButton').onclick = () => openPanel('map');
   canvasEl('fullMap').onclick = (e) => {

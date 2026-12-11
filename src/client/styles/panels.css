@@ -1,0 +1,585 @@
+/* Panels pause world input. Browser dialogs handle focus confinement and screen-reader modality. */
+dialog {
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid #fffdf6;
+  border-radius: 22px;
+  max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom));
+  padding: 0;
+  box-shadow:
+    0 6px 0 #dfc99b,
+    0 22px 60px #3b2a1a40;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #3b2a1a4d;
+}
+dialog[open] {
+  animation: panel-in 180ms ease-out both;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}
+#drawer {
+  inset: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  width: min(456px, var(--safe-width));
+  overflow: auto;
+  overflow-x: hidden;
+}
+#focusRoom {
+  left: var(--edge-left);
+  right: var(--edge-right);
+  margin-inline: auto;
+  transform: none;
+  max-width: var(--safe-width);
+}
+.panel {
+  position: relative;
+  padding: var(--card-gutter);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.panel-head:has(#menuBack[hidden]) {
+  position: absolute;
+  top: calc(var(--card-gutter) - 4px);
+  right: var(--card-gutter);
+  margin-bottom: 0;
+  z-index: 1;
+}
+.panel-head:has(#menuBack[hidden]) ~ :is([data-panel], #deckoPanelHeading) > h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-height: 40px;
+  padding-right: 52px;
+}
+.panel-head:has(#menuBack[hidden]) ~ .shop-panel > h2 {
+  display: none;
+}
+.panel-head:has(#menuBack[hidden]) ~ .shop-panel > .shop-sign {
+  margin-right: 54px;
+}
+#closeModal {
+  margin-left: auto;
+}
+.panel h2 {
+  margin: 0 0 var(--card-space);
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 820;
+  letter-spacing: -0.043em;
+  color: var(--ink);
+}
+.panel p {
+  margin: 8px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.menu-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 13px;
+  padding-bottom: 14px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.menu-summary b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.menu-places,
+.menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 9px;
+}
+.menu-places {
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+.menu-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--card-space);
+}
+.menu-places button,
+.menu-actions button {
+  text-align: left;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent;
+  padding: 6px 9px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.menu-actions button {
+  background: #fcf6e3;
+}
+.menu-places button::after {
+  content: "›";
+  color: var(--ink-soft);
+}
+.menu-places button:hover,
+#villageShare {
+  color: #2d5440;
+  background: #e4ebd6;
+}
+#villageShare {
+  grid-column: 1 / -1;
+}
+#shareVillageName {
+  color: #365742;
+  font-weight: 750;
+}
+#visibleInvite {
+  width: 100%;
+}
+.menu-actions button:hover {
+  background: var(--paper-2);
+}
+.hudbtn {
+  min-height: 44px;
+  padding: 7px 16px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: #fffbf0;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hudbtn:hover {
+  background: var(--paper-2);
+}
+.green {
+  background: var(--forest);
+  color: #fdfcef;
+  border-color: var(--forest);
+}
+.green:hover {
+  background: var(--leaf);
+}
+.stack {
+  display: grid;
+  gap: 10px;
+}
+.selection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 10px 0 var(--card-space);
+}
+.selection label,
+.stack label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 680;
+}
+input:not([type="checkbox"], [type="radio"]),
+select {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff9eb;
+  font-size: max(16px, 1em);
+}
+input[type="checkbox"] {
+  accent-color: var(--forest);
+}
+.style-preview {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  margin: 0 0 var(--card-space);
+  background: #e5e8d0;
+  border-radius: 14px;
+}
+.style-preview figure {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  padding: 4px 2px 8px;
+  min-width: 0;
+}
+.style-preview figure + figure {
+  border-left: 1px solid #c9d0b0;
+}
+.style-preview canvas {
+  width: min(100%, 150px);
+  height: 87px;
+  object-fit: contain;
+}
+.style-preview figcaption {
+  font-size: 12px;
+  font-weight: 700;
+}
+.textbtn {
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  padding: 6px 0;
+  text-align: left;
+  color: var(--forest);
+  font-size: 13px;
+}
+#arrival-status,
+#inviteStatus {
+  color: var(--forest);
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+#arrival-status:empty,
+#inviteStatus:empty {
+  display: none;
+}
+.form-status:empty {
+  position: absolute;
+}
+#profilePasskey {
+  margin-top: var(--card-space);
+  padding: 12px 14px;
+  background: var(--paper-2);
+  border-radius: 14px;
+}
+#profilePasskey h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.passkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#profileInvite {
+  width: 100%;
+  margin-top: 6px;
+}
+#arrival-resume {
+  display: block;
+  margin: -10px 0 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#arrival-code[aria-invalid="true"] {
+  border-color: #773e30;
+}
+
+/* The running village fills the title screen. Only the ticket needs a paper background. */
+#arrival {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#arrival::backdrop {
+  background: #203c3020;
+}
+#arrival[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 364px);
+  gap: 32px;
+  align-items: center;
+  padding: var(--edge-top) max(var(--edge-right), 6vw) var(--edge-bottom) max(var(--edge-left), 7vw);
+  animation: none;
+}
+.low-motion .crossing-mark :is(.ferry, .wake),
+.low-motion #drawer[open] {
+  animation: none;
+}
+/* A short ticket may already be scrolled when the player boards. */
+#crossing {
+  position: fixed;
+}
+#arrival[open]:has(#crossing:not([hidden])) {
+  overflow: hidden;
+}
+.arrival-title-art {
+  align-self: end;
+  margin-bottom: clamp(30px, 11vh, 140px);
+  color: #ffedbb;
+  text-shadow:
+    0 3px #26473a,
+    0 2px 24px #182f26;
+  pointer-events: none;
+}
+.arrival-title-art span {
+  display: block;
+  font-size: clamp(48px, 8.3vw, 135px);
+  font-weight: 900;
+  letter-spacing: -0.09em;
+  line-height: 1.05;
+}
+.arrival-title-art svg {
+  display: block;
+  filter: drop-shadow(0 2px #284135);
+}
+.arrival-content {
+  align-self: center;
+  padding: var(--card-gutter);
+  background: #f8efd8;
+  border: 2px solid #fffdf6;
+  border-radius: 20px;
+  box-shadow: 0 6px #344c3c65;
+}
+.arrival-content h1 {
+  margin: 0 0 var(--card-space);
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+}
+.world-library > section:not([hidden]) + section {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.world-library h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.world-library > section > button:not(.textbtn) {
+  width: 100%;
+}
+#arrival-invite label {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+#arrival-resume {
+  margin: 4px 0 0;
+}
+#arrival-status {
+  color: #733b2a;
+}
+.world-list,
+.resident-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.world-list li,
+.resident-list li {
+  border-bottom: 1px solid var(--line);
+}
+.world-row,
+.resident-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 4px;
+  overflow-wrap: anywhere;
+}
+.world-row {
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+.world-row:hover,
+.world-row:focus-visible {
+  background: #e4eadb;
+}
+.world-row span,
+.resident-list span,
+.resident-capacity {
+  font-size: 12px;
+  color: var(--forest);
+}
+#arrival-invite {
+  margin-top: 12px;
+}
+.invite-entry {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+.invite-entry input {
+  flex: 1;
+  min-width: 0;
+}
+.invite-entry button {
+  flex: none;
+}
+.join-avatars {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.join-avatars legend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 680;
+}
+.avatar-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.avatar-options label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 57px;
+  padding: 2px 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.avatar-options label:has(:checked) {
+  background: #dfe7d5;
+  border-color: #607760;
+}
+#arrival .avatar-options label {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#arrival .avatar-options label:has(:checked)::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 5px;
+  height: 8px;
+  border: solid var(--forest);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.avatar-options label:has(:focus-visible) {
+  outline: 2px solid #567260;
+  outline-offset: 2px;
+}
+.avatar-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.avatar-options canvas {
+  width: 100%;
+  max-width: 60px;
+}
+@media (max-width: 680px) {
+  #arrival[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    gap: 16px;
+    padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+  }
+  .arrival-title-art {
+    margin: clamp(8px, 10vh, 88px) 0 0 6px;
+  }
+  .arrival-title-art span {
+    font-size: clamp(42px, 14vw, 73px);
+  }
+  .arrival-content {
+    padding: 18px;
+    width: min(100%, 420px);
+    justify-self: center;
+  }
+}
+@media (max-height: 420px) {
+  .arrival-title-art {
+    margin-block: 5px;
+  }
+  .arrival-title-art svg {
+    width: 40px;
+    height: 24px;
+  }
+}
+@media (max-width: 680px) and (max-height: 420px) {
+  #arrival[open]:not(.setup):has(:is(#arrival-identity, #arrival-passkey):not([hidden])) {
+    display: block;
+  }
+  #arrival:has(:is(#arrival-identity, #arrival-passkey):not([hidden])) .arrival-title-art {
+    display: none;
+  }
+}
+
+#letterBody {
+  width: 100%;
+  min-height: 110px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff9eb;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+#letterForm button {
+  justify-self: end;
+}
+.letters {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.letters li {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--paper-2);
+  overflow-wrap: anywhere;
+}
+.letters header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 11px;
+}
+.letters header :is(time, span) {
+  font-size: 12px;
+  color: #645544;
+}
+.letters p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+#letterStatus:empty {
+  position: absolute;
+}
