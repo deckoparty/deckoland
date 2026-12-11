@@ -23,6 +23,10 @@ Xcode에서 iPhone 시뮬레이터를 선택해서 실행한다. `DECKO_IOS_TEST
 - 공유 마을의 채팅과 우편은 이용자 작성 콘텐츠다. 공개 심사 전 신고·차단·부적절한 콘텐츠 처리와 운영 연락처를 실제로 갖춘다. 앱 계정 생성 기능을 제공할 때는 앱 안에서 삭제를 신청할 수 있도록 한다. 개인정보 처리방침, App Privacy 응답, 연령 등급, 지원 URL과 iPhone 스크린샷을 사실에 맞게 준비한다.
 - 기기에서 로그인/재접속, 웹과 앱 간 같은 주민 확인, 기존 마을 초대, 공유창 취소, 앱 복귀, 느린 연결, 세로와 가로 레이아웃을 확인한다. 서명된 배포 아카이브로 TestFlight 내부 검증을 거쳐 제출한다.
 
+### 암호화 사용 신고
+
+iPhone 번들의 HTTPS·WSS 전송과 브라우저 인증은 Apple WebKit/운영체제 기능에 맡긴다. 클라이언트의 SimpleWebAuthn은 자격 증명 API를 호출하는 래퍼이며 자체 암호화 구현이 아니다. `jose` 등 서버 인증 코드는 iPhone 번들에 포함되지 않는다. 따라서 `Info.plist`의 `ITSAppUsesNonExemptEncryption`은 `false`다. 네이티브 SDK 또는 암호화 의존성을 새로 추가할 경우 이 판정을 다시 확인한다. [Apple의 신고 기준](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)을 참고한다.
+
 공식 참고: [Capacitor iOS](https://capacitorjs.com/docs/ios), [iOS 앱 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/), [Apple 심사 지침](https://developer.apple.com/app-store/review/guidelines/).
 
 
