@@ -56,7 +56,13 @@ export class GardenPainter {
       if (!editableCell(index) && !objectAt(ground, index)) return;
       const { x, y } = cellCenter(index);
       const valid = landAction(ground, game.tool, index, now) != null;
-      if (!valid && (game.tool === 'axe' || game.tool === 'pickaxe')) return;
+      if (game.tool === 'axe' || game.tool === 'pickaxe') {
+        if (valid) {
+          this.cursor.fillStyle(0xffefd0, 0.12).fillEllipse(x, y + 3, 49, 24);
+          this.cursor.lineStyle(1.5, 0xfff5d6, 0.88).strokeEllipse(x, y + 3, 49, 24);
+        }
+        return;
+      }
       this.cursor.lineStyle(1, 0xfff5d6, 0.23);
       for (const a of [-1, 0, 1])
         for (const b of [-1, 0, 1]) {
