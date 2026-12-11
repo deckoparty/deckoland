@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+distribution=${1:-internal}
+case "$distribution" in
+  internal) internal_only='<true/>' ;;
+  external) internal_only='<false/>' ;;
+  *) echo '::error::TestFlight distribution must be internal or external.' >&2; exit 1 ;;
+esac
 for setting in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
   if [[ -z "${!setting:-}" ]]; then
     printf '::error::Missing %s in the App Store production environment.\n' "$setting" >&2
@@ -39,7 +45,7 @@ if (( now < epoch || major > 9999 )); then
   exit 1
 fi
 build_number="$major.$((bucket / 100 % 100)).$((bucket % 100))"
-echo "::notice::Archiving internal TestFlight build $build_number."
+echo "::notice::Archiving $distribution TestFlight build $build_number."
 archive="$work/Deckoland.xcarchive"
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
@@ -52,7 +58,7 @@ cat > "$work/ExportOptions.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
 <key>destination</key><string>upload</string>
-<key>testFlightInternalTestingOnly</key><true/>
+<key>testFlightInternalTestingOnly</key>$internal_only
 <key>signingStyle</key><string>automatic</string>
 <key>teamID</key><string>$APPLE_TEAM_ID</string>
 <key>manageAppVersionAndBuildNumber</key><false/>
@@ -61,5 +67,5 @@ PLIST
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$work/ExportOptions.plist" \
   -exportPath "$work/export" "${auth[@]}"
 
-printf 'Internal TestFlight build `%s` uploaded from `%s`. Apple processing may still be pending.\n' \
-  "$build_number" "${GITHUB_SHA:-local}" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+printf '%s TestFlight build `%s` uploaded from `%s`. Apple processing may still be pending.\n' \
+  "$distribution" "$build_number" "${GITHUB_SHA:-local}" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
