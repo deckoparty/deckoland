@@ -25,6 +25,10 @@ on:
         type: string
         description: Exact revision deployed by CI (empty for a manual build)
         required: false
+      deployment_run_id:
+        type: string
+        description: GitHub Actions CI run that published this revision
+        required: false
 
 permissions:
   contents: read
@@ -34,13 +38,65 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  verify-deployment:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'github-actions[bot]' &&
+      inputs.deployed_sha == github.sha &&
+      inputs.deployment_run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      verified: ${{ steps.proof.outputs.verified }}
+    steps:
+      - name: Verify the matching CI publish and dispatch
+        id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CI_RUN_ID: ${{ inputs.deployment_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$CI_RUN_ID" =~ ^[0-9]+$ ]]
+          run_endpoint="repos/$GH_REPO/actions/runs/$CI_RUN_ID"
+          run=$(gh api "$run_endpoint")
+          jq -e --arg sha "$GITHUB_SHA" --arg repo "$GH_REPO" '
+            .path == ".github/workflows/ci.yml" and
+            .head_sha == $sha and .head_branch == "main" and
+            .head_repository.full_name == $repo and .event != "pull_request"
+          ' <<< "$run" >/dev/null
+          # CI's final job dispatches this workflow before it is itself marked
+          # successful; wait briefly for GitHub to record that transition.
+          for attempt in {1..12}; do
+            jobs=$(gh api "$run_endpoint/jobs")
+            if jq -e '
+              any(.jobs[]; .name == "deploy" and .conclusion == "success") and
+              any(.jobs[]; .name == "Queue native build checks" and .conclusion == "success")
+            ' <<< "$jobs" >/dev/null; then
+              echo 'verified=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::The matching CI run did not confirm deployment and native dispatch.'
+          exit 1
   iphone:
+    needs: verify-deployment
     # A fresh main can land between the web deployment and dispatch. Let its
     # own deploy queue native checks, rather than labeling the new head as deployed.
-    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha))
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'workflow_dispatch' ||
+       (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha)))
     uses: ./.github/workflows/ios.yml
     with:
       source_ref: ${{ github.sha }}
+      # Only CI's GitHub App dispatch after publish may opt in automatically.
+      # A user dispatch with no deployed SHA stays a build-only check.
+      upload_testflight: ${{ needs.verify-deployment.outputs.verified == 'true' }}
   desktop:
     if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha))
     uses: ./.github/workflows/desktop.yml
