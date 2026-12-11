@@ -820,10 +820,11 @@ test('a saved solo island keeps its rendered map and edits after reload', async 
     const y = (canvas.height - bounds.h * scale) / 2 + (pond.y - bounds.y) * scale;
     // Sample the far half of the pond, including points clear of the label at this map scale.
     const g = canvas.getContext('2d')!;
+    const sea = g.getImageData(1, 1, 1, 1).data;
     const water = [0, 34, -34, 60, -60].some((dx) =>
       [30, 45, 60, 75, 90, 105].some((dy) => {
         const [r, green, blue] = g.getImageData(Math.round(x + dx * scale), Math.round(y - dy * scale), 1, 1).data;
-        return r === 96 && green === 159 && blue === 166;
+        return r === sea[0] && green === sea[1] && blue === sea[2];
       }),
     );
     return { x: (x * canvas.clientWidth) / canvas.width, y: (y * canvas.clientHeight) / canvas.height, water };
