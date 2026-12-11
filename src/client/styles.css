@@ -452,6 +452,9 @@ button {
 }
 /* Narrow phones: chat and menu drop to icons so the coin chip fits beside the weather readout. */
 @media (max-width: 400px) {
+  .world-shortcuts .world-chip {
+    padding-inline: 10px;
+  }
   .world-shortcuts button > span:not(#unread) {
     position: absolute;
     width: 1px;
@@ -1185,9 +1188,11 @@ dialog[open] {
 }
 .menu-places button:hover,
 #villageShare {
-  grid-column: 1 / -1;
   color: #2d5440;
   background: #e4ebd6;
+}
+#villageShare {
+  grid-column: 1 / -1;
 }
 #shareVillageName {
   color: #365742;
