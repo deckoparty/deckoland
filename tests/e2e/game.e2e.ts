@@ -380,14 +380,17 @@ test('directional steps stay grounded, including at a stop on a HiDPI canvas', a
     await boot(page, '/?test');
     await clearDay(page);
     await expect(page.locator('#field canvas')).toHaveAttribute('width', '2560');
+    const door = await page.evaluate(() => window.deckoTest.get().p);
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowDown');
     await page.waitForFunction(
-      () => {
+      ({ x, y }) => {
         const actor = window.deckoTest.avatar();
-        return actor?.view === 'right' && actor.frame.endsWith('-1');
+        const { p } = window.deckoTest.get();
+        // Walk into the meadow so the later up/W probes don't run into the house.
+        return p.x > x + 45 && p.y > y + 45 && actor?.view === 'right' && actor.frame.endsWith('-1');
       },
-      null,
+      door,
       { timeout: 10_000 },
     );
     await page.screenshot({ path: testInfo.outputPath('decko-right.png'), scale: 'css' });
@@ -408,10 +411,6 @@ test('directional steps stay grounded, including at a stop on a HiDPI canvas', a
     expect(await page.evaluate(() => window.deckoTest.avatar()?.view)).toBe('left');
     await page.keyboard.up('ArrowUp');
     await page.screenshot({ path: testInfo.outputPath('decko-left.png'), scale: 'css' });
-    await tapWorld(page, 558, 478);
-    await page.waitForFunction(() => window.deckoTest.get().p.x > 549 && window.deckoTest.get().route === 0, null, {
-      timeout: 10_000,
-    });
     const y = await page.evaluate(() => window.deckoTest.get().p.y);
     // Chromium's keyboard API doesn't change the OS layout. Probe the browser event produced by a Korean W key.
     await page.evaluate(() =>

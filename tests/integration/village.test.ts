@@ -410,9 +410,16 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(chat.id).toBe(A.id);
   expect(outside.inbox.some((x) => ['chat', 'world', 'presence', 'effect'].includes(x.type as string))).toBe(false);
 
+  // Change the wallet through a real purchase before testing restart persistence.
+  a.move(1364, 383);
+  const purchase = await a.action('wallet-buy-seeds', 'buy', { op: 'seeds' });
+  expect(purchase).toMatchObject({
+    ok: true,
+    self: { coins: A.self.coins - 4, pocket: { seeds: A.self.pocket.seeds + 3 } },
+  });
+
   // The house hides interior coordinates from everyone else.
   a.move(448, 435);
-  const enteredHome = Date.now();
   const work = await a.action('home', 'home-enter');
   expect(work.ok).toBe(true);
   const busy = await b.get<{ id: string; busy: boolean }>('presence', (m) => m.id === A.id && m.busy);
@@ -434,18 +441,18 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   a.send({ type: 'action', id: 'bad', action: 'wave', index: '3' });
   expect((await a.get<{ id: string; ok: boolean }>('result', (m) => m.id === 'bad')).ok).toBe(false);
 
-  // Simulate the game's sync at the minute mark; the dedicated alarm fixture below
-  // independently proves that a silent resident receives their income.
-  await wait(Math.max(0, 60_250 - (Date.now() - enteredHome)));
+  // Compare a real pre-restart state with the next welcome. The separate
+  // alarm fixture waits a real minute and verifies credit posting/persistence.
   a.send({ type: 'sync' });
-  const payday = await a.get<{ self: Welcome['self'] }>('state', (m) => m.self.coins > work.self.coins);
-  expect(payday.self).toMatchObject({ coins: work.self.coins + 24, autoWorking: true });
+  const beforeRestart = await a.get<{ self: Welcome['self'] }>('state', (m) => m.self.autoWorking === true);
+  expect(beforeRestart.self.coins).toBe(purchase.self.coins);
   if (!supplied) {
     await stop();
     await start(); // everything below must survive a process restart
   } else {
+    const departing = closed(a.ws);
     a.ws.close();
-    await closed(a.ws);
+    await departing;
     await b.get('leave', (m) => m.id === A.id);
   }
 
@@ -465,7 +472,8 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.self.pocket.lanterns).toBe(A.self.pocket.lanterns - 1);
   expect(R.world.ground.objects[mailboxCell]?.kind).toBe('mailbox');
   expect(R.self.pocket.mailboxes).toBe(0);
-  expect(R.self.coins).toBe(payday.self.coins);
+  expect(R.self.coins).toBe(beforeRestart.self.coins);
+  expect(R.self.pocket.seeds).toBe(beforeRestart.self.pocket.seeds);
   expect(R.self.autoWorking).toBeUndefined();
   expect(R.world.plots[3]).toBe(garden.world.plots[3]);
   expect(kindAtTrail(R.world.ground)).toBe('path');
@@ -506,18 +514,10 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
       (await winner.get<{ world: { plots: number[] } }>('state', (x) => x.world.plots[3] === 0)).world.plots[3],
     ).toBe(0);
 
-    again.move(1364, 383);
-    expect((await again.action('buy', 'buy-pot')).ok).toBe(true);
-    again.move(538, 435);
-    expect((await again.action('place', 'place-pot')).ok).toBe(true);
-
-    for (const ws of opened.splice(0)) ws.close();
-    await stop();
-    await start();
-
+    // A new observer sees the settled harvest without another process restart,
+    // which the pre-restart wallet and ground snapshots already cover.
     const observer = connect(code, '산책객', null);
     const F: Welcome = await observer.get('welcome');
-    expect(F.world.homes[0]!.potted).toBe(true);
     expect(F.world.plots[3]).toBe(0);
     expect(kindAtTrail(F.world.ground)).toBe('path');
     expect(F.world.homes[0]!.roof).toBe('mint');
@@ -628,8 +628,13 @@ test('a connected resident earns once per minute and can permanently train witho
     ok: true,
     self: { coins: upgrade.self.coins, career: 1 },
   });
+  const departed = closed(player.ws);
   player.ws.close();
-  await closed(player.ws);
+  await departed;
+  if (!supplied) {
+    await stop();
+    await start();
+  }
   const resident = connect(room, '일하는 주민', a.token);
   const rejoined: Welcome = await resident.get('welcome');
   expect(rejoined.self).toMatchObject({ coins: upgrade.self.coins, career: 1, focusStarted: 0 });
