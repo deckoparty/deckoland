@@ -500,14 +500,24 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
     timeout: 23_000,
   });
   await page.getByRole('button', { name: '낚싯대' }).click();
-  // Casting at water out of reach walks to the shore first. The bobber is interactive in the bite window.
+  // Walk towards the shoreline so this click lands above the toolbar regardless of viewport rounding.
+  await page.keyboard.down('ArrowDown');
+  await page.waitForFunction(() => window.deckoTest.get().p.y > 1270, null, { timeout: 3500 });
+  await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(320);
+  // The bobber is interactive in the bite window.
   const before = await page.evaluate(() => window.deckoTest.get().scale);
   // The clock is pinned only for this real cast/reel; world movement and input stay real.
-  await page.clock.setFixedTime(new Date('2026-12-11T12:00:00.001+09:00'));
+  await page.evaluate((epoch) => {
+    Date.now = () => epoch;
+  }, Date.parse('2026-12-11T12:00:11.198+09:00'));
   await tapWorld(page, 510, 1350);
-  await page.waitForFunction(() => window.deckoTest.get().fishing?.species === 'clownfish');
+  await page.waitForFunction(() => window.deckoTest.get().fishing, null, { timeout: 7000 });
+  expect(await page.evaluate(() => window.deckoTest.get().fishing)).toMatchObject({ species: 'clownfish' });
   const biteAt = await page.evaluate(() => window.deckoTest.get().fishing!.biteAt);
-  await page.clock.setFixedTime(biteAt + 1);
+  await page.evaluate((epoch) => {
+    Date.now = () => epoch;
+  }, biteAt + 1);
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().scale)).toBeGreaterThan(before * 1.04);
   await expect(page.locator('#actionLabel')).toHaveText('입질! 낚아채기', { timeout: 9000 });
   await page.screenshot({ path: testInfo.outputPath('shore-bite.png') });
