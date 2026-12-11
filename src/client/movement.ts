@@ -65,8 +65,11 @@ function glide(p: Point, x: number, y: number, clear: IsClear): void {
     }
     // A sampled normal can read a curved edge as perfectly tangent when the
     // next footstep is still inside the curve. Allow a short outward slant.
-    const vx = sx * 0.96 - n.x * tangent * 0.24;
-    const vy = sy * 0.96 - n.y * tangent * 0.24;
+    const ox = sx * 0.96 - n.x * tangent * 0.24;
+    const oy = sy * 0.96 - n.y * tangent * 0.24;
+    const limit = Math.min(1, tangent / Math.hypot(ox, oy));
+    const vx = ox * limit;
+    const vy = oy * limit;
     if (vx * x + vy * y > 0 && clear(p.x + vx, p.y + vy)) {
       p.x += vx;
       p.y += vy;

@@ -40,6 +40,30 @@ describe('footpoint contact', () => {
     expect(position.y).toBeGreaterThan(17);
   });
 
+  test('wedges and curves never turn a glancing correction into a speed boost', () => {
+    const clear = (x: number, y: number) =>
+      x >= -30 &&
+      x <= 30 &&
+      y >= -30 &&
+      y <= 30 &&
+      Math.hypot(x + 4, y + 3) > 13 &&
+      !(x > 9 && x < 20 && y >= -10 && y <= 20);
+    let seed = 86421;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let p = { x: -29, y: -28 };
+    for (let i = 0; i < 2000; i++) {
+      const angle = random() * Math.PI * 2;
+      const length = random() * 7.5;
+      const next = moveAgainstObstacles(p, length * Math.cos(angle), length * Math.sin(angle), clear);
+      expect(clear(next.x, next.y)).toBe(true);
+      expect(Math.hypot(next.x - p.x, next.y - p.y)).toBeLessThanOrEqual(length + 0.000001);
+      p = next;
+    }
+  });
+
   test('does not twitch inside a blocked corner', () => {
     const clear = (x: number, y: number) => x <= 0 && y <= 0;
     const once = moveAgainstObstacles({ x: -2, y: -2 }, 18, 18, clear);
