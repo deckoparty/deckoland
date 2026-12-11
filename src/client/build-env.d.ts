@@ -46,6 +46,7 @@ interface DeckoTestSnapshot {
   autoWorking: boolean;
   riding: boolean;
   xp: number;
+  hunger: number;
   inHut: { status: 'play' | 'caught' | 'escaped'; acorns: number; cell: number } | null;
   peers: Pick<
     import('../shared/protocol').Presence,

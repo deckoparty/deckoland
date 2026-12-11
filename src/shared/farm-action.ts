@@ -9,7 +9,7 @@ import {
   sprinklerNeighbors,
   stampCrop,
 } from './farming';
-import { type Garden, type GroundState, REACH } from './gardening';
+import { type Garden, type GroundState, outdoorAt, REACH } from './gardening';
 import { cellAt, cellCenter } from './grid';
 import type { Pocket } from './pocket';
 import { islandDay, islandSeason } from './seasons';
@@ -59,6 +59,7 @@ export function farmAction(
     if (
       crop ||
       sprinkler ||
+      outdoorAt(ground, cell) ||
       garden.objectAt(ground, cell) ||
       garden.rockAt(ground, cell) ||
       garden.groundKind(ground, cell, now) !== 'soil'
@@ -76,6 +77,7 @@ export function farmAction(
     if (
       crop ||
       sprinkler ||
+      outdoorAt(ground, cell) ||
       garden.objectAt(ground, cell) ||
       garden.rockAt(ground, cell) ||
       !['soil', 'grass', 'path'].includes(garden.groundKind(ground, cell, now))

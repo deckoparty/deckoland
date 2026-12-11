@@ -23,7 +23,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   const c = canvas.getContext('2d')!;
   const winter = game.season === 'winter';
   const ink = winter ? WINTER_TERRAIN_INK : A_TERRAIN_INK;
-  const { grid, shore, pond: lake, river, places } = game.layout.terrain;
+  const { grid, elevation, shore, pond: lake, river, places } = game.layout.terrain;
   const { width, height } = canvas;
   const view = fit(width, height);
   const at = (p: Point) => ({ x: view.x + p.x * view.scale, y: view.y + p.y * view.scale });
@@ -67,6 +67,13 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
     trace(grid.beach.rings);
     c.fillStyle = ink.sand;
     c.fill('evenodd');
+    if (elevation) {
+      for (const tier of [1, 2] as const) {
+        trace(elevation.shelves[tier].rings);
+        c.fillStyle = winter ? (tier === 1 ? '#c5d5d3' : '#eff2e7') : tier === 1 ? '#9cae75' : '#bccb92';
+        c.fill('evenodd');
+      }
+    }
     c.fillStyle = ink.water;
     for (const shape of [grid.river, grid.pond]) {
       trace(shape.rings);

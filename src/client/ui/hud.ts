@@ -9,8 +9,9 @@ import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
+import { OUTDOOR_GROUPS, outdoorFromKey, outdoorSpec } from '../../shared/outdoor-catalog';
 import { islandDay, SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { farmShelfOwned, type ShopItem, shopItems } from '../../shared/shop';
+import { type ShopItem, shopItems, shopOwned } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
@@ -344,11 +345,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     cell.button.onclick = (event) => {
       if (swallowDragClick) return;
       const absolute = bagIndex(i);
-      const item = farmItemChoice(slots[absolute]);
-      if (moving < 0 && item && !event.shiftKey) {
+      const key = slots[absolute];
+      const farm = farmItemChoice(key);
+      const outdoor = key ? outdoorFromKey(key) : undefined;
+      if (moving < 0 && (farm || outdoor) && !event.shiftKey) {
         activeSlot = absolute < QUICK_COUNT ? absolute : -1;
         closePanel();
-        game.chooseFarm(item.op, 'crop' in item ? item.crop : undefined);
+        if (outdoor) game.chooseOutdoor(outdoor);
+        else if (farm) game.chooseFarm(farm.op, 'crop' in farm ? farm.crop : undefined);
         focusCanvas();
         drawSlots();
         return;
@@ -473,11 +477,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           ? item === 'cart'
             ? game.riding
             : i === activeSlot &&
-              (farmItemChoice(item)
-                ? !!game.farmSelection
-                : item
-                  ? itemTool(item) === game.tool
-                  : game.tool === 'hand' && !game.farmSelection)
+              (item?.startsWith('outdoor:')
+                ? game.outdoorMode?.id === outdoorFromKey(item)
+                : farmItemChoice(item)
+                  ? !!game.farmSelection
+                  : !game.outdoorMode &&
+                    (item ? itemTool(item) === game.tool : game.tool === 'hand' && !game.farmSelection))
           : i === moving,
       ),
     );
@@ -531,6 +536,21 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   function useSlot(index: number): void {
     if (game.indoors || index < 0 || index >= QUICK_COUNT) return;
     readSlots();
+    const item = slots[index];
+    const outdoor = item ? outdoorFromKey(item) : undefined;
+    if (outdoor) {
+      if (game.outdoorMode?.id === outdoor && activeSlot === index) {
+        activeSlot = -1;
+        game.cancelOutdoor();
+      } else {
+        if (game.modal === 'bag') closePanel();
+        activeSlot = index;
+        game.chooseOutdoor(outdoor);
+      }
+      focusCanvas();
+      drawSlots();
+      return;
+    }
     const farming = farmItemChoice(slots[index]);
     if (farming) {
       if (game.farmSelection && activeSlot === index) {
@@ -546,6 +566,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       return;
     }
     game.farmSelection = null;
+    game.cancelOutdoor();
     if (slots[index] === 'cart') return void toggleCart();
     const tool = itemTool(slots[index]);
     if (!tool || !game.canEquip(tool)) {
@@ -565,7 +586,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const from = activeSlot < 0 ? (direction > 0 ? -1 : 0) : activeSlot;
     for (let offset = 1; offset <= QUICK_COUNT; offset++) {
       const i = (from + direction * offset + QUICK_COUNT * 2) % QUICK_COUNT;
-      if (itemTool(slots[i]) || farmItemChoice(slots[i])) return void useSlot(i);
+      if (itemTool(slots[i]) || farmItemChoice(slots[i]) || slots[i]?.startsWith('outdoor:')) return void useSlot(i);
     }
   }
   function equip(tool: Tool): void {
@@ -573,6 +594,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.modal === 'bag') closePanel();
     if (game.friendChat) toggleChat();
     game.farmSelection = null;
+    game.cancelOutdoor();
     game.equip(tool);
     focusCanvas();
     drawSlots();
@@ -663,61 +685,113 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     drawSlots();
   }
 
+  function drawOutdoorLift(): void {
+    buttonEl('outdoorLift').hidden = !Object.values(game.state.ground.outdoor ?? {}).some(
+      (item) => item.ownerId === String(game.slot),
+    );
+  }
+
+  buttonEl('outdoorLift').onclick = () => {
+    closePanel();
+    game.chooseOutdoor(null);
+    drawOutdoorControls();
+  };
+  function drawOutdoorControls(): void {
+    const mode = game.outdoorMode;
+    const panel = el('outdoorControls');
+    panel.hidden = !mode || game.indoors || game.modal !== null || game.arriving || game.friendChat;
+    if (!mode || panel.hidden) return;
+    const target = game.outdoorTarget();
+    const text = game.outdoorFeedback(target);
+    const name = el('outdoorCurrent');
+    name.textContent = target?.name ?? '마을 배치';
+    const hint = el('outdoorHint');
+    const heading = ['북쪽', '동쪽', '남쪽', '서쪽'][mode.rotation];
+    const label = text || (mode.id ? `${heading} · 놓을 수 있어요.` : '가방에 다시 넣을 수 있어요.');
+    if (hint.textContent !== label) hint.textContent = label;
+    buttonEl('outdoorRotate').hidden = !mode.id;
+    const confirm = buttonEl('outdoorConfirm');
+    confirm.textContent = mode.id ? '놓기' : '거두기';
+    confirm.disabled = !!text;
+  }
+  buttonEl('outdoorCancel').onclick = () => {
+    game.cancelOutdoor();
+    drawOutdoorControls();
+    focusCanvas();
+  };
+  buttonEl('outdoorRotate').onclick = () => {
+    game.rotateOutdoor();
+    drawOutdoorControls();
+  };
+  buttonEl('outdoorConfirm').onclick = () => {
+    game.commitOutdoor();
+    drawOutdoorControls();
+    focusCanvas();
+  };
+
+  const shopSection = selectEl('outdoorShop');
+  for (const [id, name] of [['general', '기본 물건'], ...OUTDOOR_GROUPS] as const) {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = name;
+    shopSection.append(option);
+  }
+  shopSection.onchange = () => drawShop();
+
   // Shop shelves: rebuilt when coins or stock change, so a purchase updates prices and counts in place.
   let shopSignature = '';
   function drawShop(): void {
     const { coins, pocket, bought, potted } = game.state;
-    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode, islandDay(game.worldNow())]);
+    const now = game.worldNow();
+    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode, islandDay(now), shopSection.value]);
     el('shopCoins').textContent = String(coins);
     if (signature === shopSignature) return;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.buy;
     shopSignature = signature;
     el('shopItems').replaceChildren(
-      ...shopItems(game.gearMode, game.worldNow()).map((item) => {
-        const li = document.createElement('li');
-        let art: HTMLElement;
-        if (item.tool) {
-          art = document.createElement('span');
-          art.className = 'shop-tool-art';
-          art.innerHTML = toolArt(item.tool);
-        } else {
-          const c = document.createElement('canvas');
-          c.width = 128;
-          c.height = 84;
-          c.setAttribute('aria-hidden', 'true');
-          if (item.id === 'cart') cartPreview(c);
-          else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
-          else if (item.art) painter.itemPreview(c, item.art);
-          else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
-          else drawShopIcon(c, item.id);
-          art = c;
-        }
-        const name = document.createElement('strong');
-        name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
-        const note = document.createElement('span');
-        const have =
-          item.pocket === 'pot'
-            ? bought || potted
-              ? 1
-              : 0
-            : item.pocket === 'farm'
-              ? farmShelfOwned(item, pocket)
-              : pocket[item.pocket];
-        note.textContent = item.note;
-        const owned = document.createElement('b');
-        owned.textContent = `×${have}`;
-        owned.title = `가진 것 ${have}`;
-        const buy = document.createElement('button');
-        buy.type = 'button';
-        buy.dataset.buy = item.id;
-        const soldOut = item.pocket === 'pot' ? bought || potted : (!!item.tool || !!item.once) && have > 0;
-        buy.disabled = soldOut || coins < item.price;
-        buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
-        buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
-        buy.onclick = () => game.buy(item.id);
-        li.append(owned, art, name, note, buy);
-        return li;
-      }),
+      ...shopItems(game.gearMode, now)
+        .filter((item) =>
+          item.outdoorId ? outdoorSpec(item.outdoorId)?.group === shopSection.value : shopSection.value === 'general',
+        )
+        .map((item) => {
+          const li = document.createElement('li');
+          let art: HTMLElement;
+          if (item.tool) {
+            art = document.createElement('span');
+            art.className = 'shop-tool-art';
+            art.innerHTML = toolArt(item.tool);
+          } else {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 84;
+            c.setAttribute('aria-hidden', 'true');
+            if (item.id === 'cart') cartPreview(c);
+            else if (item.outdoorId) painter.itemPreview(c, item.id);
+            else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
+            else if (item.art) painter.itemPreview(c, item.art);
+            else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
+            else drawShopIcon(c, item.id);
+            art = c;
+          }
+          const name = document.createElement('strong');
+          name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
+          const note = document.createElement('span');
+          const have = shopOwned(item, pocket, bought, potted);
+          note.textContent = item.note;
+          const owned = document.createElement('b');
+          owned.textContent = `×${have}`;
+          owned.title = `가진 것 ${have}`;
+          const buy = document.createElement('button');
+          buy.type = 'button';
+          buy.dataset.buy = item.id;
+          const soldOut = item.pocket === 'pot' ? bought || potted : (!!item.tool || !!item.once) && have > 0;
+          buy.disabled = soldOut || coins < item.price;
+          buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
+          buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
+          buy.onclick = () => game.buy(item.id);
+          li.append(owned, art, name, note, buy);
+          return li;
+        }),
     );
     if (focused) document.querySelector<HTMLElement>(`[data-buy="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -830,6 +904,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   function openPanel(name: ModalName): void {
     if (__IOS_SOLO__ && (name === 'share' || name === 'residents' || name === 'harbor' || name === 'mail')) return;
     input.clear();
+    game.cancelOutdoor();
     game.cancelFishing();
     if (name !== 'bag') game.farmSelection = null;
     game.route = [];
@@ -858,6 +933,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (name === 'bag') {
       drawBagArt();
       drawBag();
+      drawOutdoorLift();
     }
     if (name === 'map') paintMap(canvasEl('fullMap'), game, true);
     if (name === 'shop') {
@@ -1196,6 +1272,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
+  const elevationJump = document.createElement('button');
+  elevationJump.type = 'button';
+  elevationJump.className = 'world-chip primary-action';
+  elevationJump.textContent = '뛰어넘기';
+  elevationJump.setAttribute('aria-keyshortcuts', 'Space');
+  elevationJump.hidden = true;
+  elevationJump.onclick = () => {
+    focusCanvas();
+    game.jump();
+  };
+  buttonEl('go').before(elevationJump);
   buttonEl('deckoIdentityTab').onclick = () => {
     if (game.modal !== 'profile') openPanel('profile');
     buttonEl('deckoIdentityTab').focus();
@@ -1439,6 +1526,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   // ---- throttled readout ----
   function refresh(sky: Sky): void {
     start.ready();
+    elevationJump.hidden = game.jumpTarget() === undefined;
     syncChat();
     const near = game.near();
     if (game.friendChat && game.netStatus === 'online' && el('chatStatus').textContent) {
@@ -1489,12 +1577,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const label =
       game.tool === 'rod'
         ? hook
-        : mailbox !== null
-          ? mailLabel
-          : (land?.label ??
-            (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
-              ? ACTION_LABELS[near ?? '']
-              : ''));
+        : game.outdoorSeat()
+          ? '잠깐 쉬기'
+          : mailbox !== null
+            ? mailLabel
+            : (land?.label ??
+              (game.tool === 'hand' && !(__IOS_SOLO__ && (near === 'plaza' || near === 'harbor'))
+                ? ACTION_LABELS[near ?? '']
+                : ''));
     const heldFarm = buttonEl('farmCancel');
     const held = game.farmSelection;
     const heldName = held?.crop ? `${CROPS[held.crop].name} 씨앗` : held?.op === 'water' ? '물뿌리개' : '스프링클러';
@@ -1521,13 +1611,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionLabel').textContent = liveLabel ?? '';
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
-    buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat;
+    buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat || !!game.outdoorMode;
+    drawOutdoorControls();
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
     paintMap(canvasEl('miniMap'), game, false);
     if (game.modal === 'map') paintMap(canvasEl('fullMap'), game, true);
-    if (game.modal === 'bag') drawBag();
+    if (game.modal === 'bag') {
+      drawBag();
+      drawOutdoorLift();
+    }
     if (game.modal === 'shop') drawShop();
 
     buttonEl('wave').hidden =

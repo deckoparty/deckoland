@@ -399,14 +399,14 @@ export function arrival(
       const radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'arrival-terrain';
-      radio.value = preset.seed;
+      radio.value = preset.recipe.seed;
       const canvas = document.createElement('canvas');
       canvas.width = 240;
       canvas.height = 136;
       canvas.setAttribute('aria-hidden', 'true');
       label.append(radio, canvas, preset.name);
       picker.append(label);
-      setTimeout(() => paintTerrainPreview(canvas, preset.seed), i * 40);
+      setTimeout(() => paintTerrainPreview(canvas, preset.recipe), i * 40);
     }
   }
 
@@ -537,7 +537,7 @@ export function arrival(
         newWorldId(),
         worldName,
         { ...identity, accessory: useAdvanced ? accessory() : 'none' },
-        seed ? { version: 3, seed } : undefined,
+        TERRAIN_PRESETS.find((preset) => preset.recipe.seed === seed)?.recipe,
       );
       finish();
       if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');

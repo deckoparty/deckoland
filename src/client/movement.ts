@@ -3,6 +3,7 @@
 import type { Point } from '../shared/map';
 
 type IsClear = (x: number, y: number) => boolean;
+type Edge = (from: Point, to: Point) => boolean;
 const SWEEP_STEP = 1.6;
 const CONTACT_RADIUS = 3.5;
 const SAMPLE = Array.from({ length: 16 }, (_, i) => {
@@ -84,7 +85,7 @@ function glide(p: Point, x: number, y: number, clear: IsClear): void {
   else if (yClear) p.y += y;
 }
 
-export function moveAgainstObstacles(start: Point, dx: number, dy: number, clear: IsClear): Movement {
+export function moveAgainstObstacles(start: Point, dx: number, dy: number, clear: IsClear, edge?: Edge): Movement {
   const length = Math.hypot(dx, dy);
   if (!length) return { ...start, hit: false };
   const steps = Math.ceil(length / SWEEP_STEP);
@@ -92,11 +93,12 @@ export function moveAgainstObstacles(start: Point, dx: number, dy: number, clear
   const y = dy / steps;
   const p = { ...start };
   let hit = false;
+  const canStep: IsClear = edge ? (x, y) => edge(p, { x, y }) : clear;
   for (let i = 0; i < steps; i++) {
-    const moved = advance(p, x, y, clear);
+    const moved = advance(p, x, y, canStep);
     if (moved === 1) continue;
     hit = true;
-    glide(p, x * (1 - moved), y * (1 - moved), clear);
+    glide(p, x * (1 - moved), y * (1 - moved), canStep);
   }
   return { ...p, hit };
 }

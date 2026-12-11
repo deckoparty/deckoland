@@ -19,7 +19,8 @@ export function loadLayout(recipe?: MapRecipe, current?: Layout): Layout {
     (recipe.version !== 2 ||
       (current.recipe.version === 2 &&
         current.recipe.grove === recipe.grove &&
-        current.recipe.source === recipe.source))
+        current.recipe.source === recipe.source)) &&
+    (recipe.version !== 4 || (current.recipe.version === 4 && current.recipe.family === recipe.family))
   )
     return current;
   if (recipe.version === 2 && recipe.source) {

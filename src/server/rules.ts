@@ -38,6 +38,8 @@ export interface Receipt {
 }
 
 export interface Profile extends Growth {
+  /** Latest successful debits for recently active WebSocket actor IDs. */
+  elevationDebits?: { actorId: string; sequence: number; from: number; to: number; x: number; y: number }[];
   /** Retained from old saves; never affects the current income or protocol. */
   career?: number;
   hash: string;
@@ -94,6 +96,7 @@ export interface ActionInput {
   id: string;
   action: string;
   index?: unknown;
+  rotation?: unknown;
   op?: unknown;
   x?: unknown;
   y?: unknown;
@@ -394,6 +397,24 @@ export function applyAction(
       }
       case 'tend': {
         if (typeof m.op !== 'string') break;
+        if (m.op === 'place-outdoor' || m.op === 'lift-outdoor') {
+          const { x, y } = user.player;
+          if (x == null || y == null) break;
+          const result = garden.tendOutdoor(
+            space.ground,
+            profile.pocket,
+            { x, y },
+            String(profile.slot),
+            m.op,
+            m.index,
+            m.kind,
+            m.rotation,
+            occupants,
+          );
+          if (result.ok) mark(result.message, true);
+          else message = result.message;
+          break;
+        }
         const resource = gatherKind(m.op);
         if (!canSpend(profile.pocket, m.op)) {
           message = resource ? '가방이 꽉 찼어요.' : '가방에 필요한 물건이 없어요.';
