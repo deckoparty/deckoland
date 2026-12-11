@@ -16,6 +16,8 @@ jobs:
     if: >-
       github.repository == 'deckoparty/deckoland' &&
       github.event.workflow_run.event == 'pull_request' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -227,11 +229,11 @@ jobs:
 
           # Enforced branch protection is the final authority; SHA forbids merging a new head.
           if result=$(gh api --method PUT "repos/$GH_REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$SHA"); then
-            if ! merge_sha=$(jq -er 'select(.merged == true) | .sha | select(type == "string" and length > 0)' <<< "$result"); then
+            if ! merge_sha=$(jq -er 'select(.merged == true) | .sha | select(test("^[a-f0-9]{40}$"))' <<< "$result"); then
               echo "::error::GitHub did not confirm a merge for PR #$pr."
               exit 1
             fi
-            printf 'merged=true\n' >> "$GITHUB_OUTPUT"
+            printf 'merge_sha=%s\n' "$merge_sha" >> "$GITHUB_OUTPUT"
             note "PR #$pr merged: $merge_sha."
           else
             # main or the head may have moved between the last GET and the merge attempt.
@@ -245,9 +247,12 @@ jobs:
             exit 1
           fi
       - name: Dispatch main CI after a verified merge
-        if: steps.eligible.outputs.merged == 'true'
-        # GITHUB_TOKEN merges do not trigger push workflows.
-        run: gh workflow run ci.yml --ref main
+        if: steps.eligible.outputs.merge_sha != ''
+        env:
+          MERGE_SHA: ${{ steps.eligible.outputs.merge_sha }}
+        # GITHUB_TOKEN merges do not trigger push workflows. If main moves before
+        # dispatch, only the newer merge's dispatch may deploy the newer revision.
+        run: gh workflow run ci.yml --ref main -f expected_sha="$MERGE_SHA"
 
   enqueue:
     # This default-branch-only job cannot merge directly and never checks out,
