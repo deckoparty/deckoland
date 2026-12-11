@@ -153,6 +153,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         # Explicit dispatch also works after automerge deployed with GITHUB_TOKEN.
-        run: >-
-          gh workflow run native.yml --ref main
-          -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+        run: |
+          set -euo pipefail
+          gh workflow run native.yml --ref main -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+          gh workflow run ios.yml --ref main -f upload_testflight=true \
+            -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
