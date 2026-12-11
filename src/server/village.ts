@@ -22,7 +22,7 @@ import {
 import { INCOME_MINUTE_MS } from '../shared/income';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
-import { CURRENT_ISLAND_VERSION, newMapRecipe, upgradeMap } from '../shared/map-recipe';
+import { CURRENT_ISLAND_VERSION, hasIslandFinish, newMapRecipe, upgradeMap } from '../shared/map-recipe';
 import { keepExistingTools } from '../shared/pocket';
 import {
   type ActionMessage,
@@ -280,9 +280,9 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       const willUpgrade =
         this.env.KEEP_LEGACY_ISLANDS !== '1' &&
         space.profiles.length > 0 &&
-        space.map?.version !== 2 &&
+        !hasIslandFinish(space.map) &&
         this.allUsers(space).length === 0;
-      profile = createProfile(generated, space.profiles.length, name, willUpgrade || space.map?.version === 2);
+      profile = createProfile(generated, space.profiles.length, name, willUpgrade || hasIslandFinish(space.map));
       if (typeof input.kind === 'string' && PLAYABLE_DECKOS.some((kind) => kind === input.kind))
         profile.kind = input.kind;
       profile.color = avatarColor(input.color, profile.kind);
@@ -318,7 +318,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const upgrading =
       active.length === 0 &&
       space.profiles.length > 0 &&
-      space.map?.version !== 2 &&
+      !hasIslandFinish(space.map) &&
       this.env.KEEP_LEGACY_ISLANDS !== '1';
     if (upgrading) {
       space.map = upgradeMap(space.map);

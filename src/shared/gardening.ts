@@ -12,7 +12,7 @@ import {
 } from './furniture';
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { inRect } from './map';
-import { type MapRecipe, seededRandom } from './map-recipe';
+import { hasIslandFinish, type MapRecipe, seededRandom } from './map-recipe';
 import { type Point, villageMap } from './village';
 import { legacyWalkable, type Walkable } from './walkable';
 
@@ -186,8 +186,14 @@ export function createGarden({ brushesShrub, clear, gardenClear }: Walkable, rec
     for (const [index, obj] of gridObjects(state)) {
       const p = cellCenter(index);
       const tree = treeObject(obj) && treeMature(obj, now);
-      const w = tree ? (recipe?.version === 2 ? 49 : 45) : 22;
-      const top = tree ? (recipe?.version === 2 ? 106 : 90) : isFurniture(obj.kind) ? FURNITURE_SPEC[obj.kind].top : 30;
+      const w = tree ? (hasIslandFinish(recipe) ? 49 : 45) : 22;
+      const top = tree
+        ? hasIslandFinish(recipe)
+          ? 106
+          : 90
+        : isFurniture(obj.kind)
+          ? FURNITURE_SPEC[obj.kind].top
+          : 30;
       if (p.y > front && Math.abs(p.x - point.x) < w && point.y >= p.y - top && point.y <= p.y + 17) {
         hit = index;
         front = p.y;

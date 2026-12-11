@@ -41,6 +41,7 @@ import { loadLayout } from '../shared/layout';
 import { houseMailbox, MAIL_REACH } from '../shared/mail';
 import {
   CURRENT_ISLAND_VERSION,
+  hasIslandFinish,
   type MapRecipe,
   mapRecipeSchema,
   newMapRecipe,
@@ -293,9 +294,9 @@ export class Game {
     const savedPocket = pocketSchema.safeParse(pocket);
     const previous = mapRecipeSchema.safeParse(map).data;
     const isExisting = !identity && (previous !== undefined || Object.keys(other).length > 0 || !!ground || !!plots);
-    const upgrade = isExisting && previous?.version !== 2 && __UPGRADE_SAVED_ISLANDS__;
+    const upgrade = isExisting && !hasIslandFinish(previous) && __UPGRADE_SAVED_ISLANDS__;
     const recipe = identity ? newMapRecipe(CURRENT_ISLAND_VERSION) : upgrade ? upgradeMap(previous) : previous;
-    const inventory = savedPocket.success ? savedPocket.data : starterPocket(recipe?.version === 2 && !upgrade);
+    const inventory = savedPocket.success ? savedPocket.data : starterPocket(hasIslandFinish(recipe) && !upgrade);
     this.state = {
       ...defaultProfile(),
       ...other,
@@ -638,7 +639,7 @@ export class Game {
   }
 
   get gearMode(): boolean {
-    return this.layout.recipe?.version === 2;
+    return hasIslandFinish(this.layout.recipe);
   }
 
   canEquip(tool: Tool): boolean {

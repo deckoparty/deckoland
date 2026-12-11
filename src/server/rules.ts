@@ -19,7 +19,7 @@ import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
 import { improveCareer, settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
-import type { MapRecipe } from '../shared/map-recipe';
+import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { buyItem, withObject } from '../shared/shop';
@@ -319,7 +319,7 @@ export function applyAction(
         break;
       }
       case 'cast': {
-        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, 'cast')) {
+        if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'cast')) {
           message = '낚싯대가 필요해.';
           break;
         }
@@ -341,7 +341,7 @@ export function applyAction(
         break;
       }
       case 'reel': {
-        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, 'reel')) {
+        if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'reel')) {
           message = '낚싯대가 필요해.';
           break;
         }
@@ -361,7 +361,7 @@ export function applyAction(
         if (
           typeof m.op !== 'string' ||
           !canSpend(profile.pocket, m.op) ||
-          (space.map?.version === 2 && !ownsToolForAction(profile.pocket, m.op))
+          (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, m.op))
         ) {
           message = '가방에 필요한 물건이 없어.';
           break;
@@ -387,7 +387,7 @@ export function applyAction(
       }
       case 'plant':
       case 'harvest': {
-        if (space.map?.version === 2 && !ownsToolForAction(profile.pocket, m.action === 'plant' ? 'sow' : 'reap')) {
+        if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, m.action === 'plant' ? 'sow' : 'reap')) {
           message = '괭이가 필요해.';
           break;
         }
@@ -486,7 +486,7 @@ export function applyAction(
           message = '상점에서 살 수 있어.';
           break;
         }
-        const sale = buyItem(profile, m.op, space.map?.version === 2);
+        const sale = buyItem(profile, m.op, hasIslandFinish(space.map));
         if (!sale.ok) {
           message = sale.message;
           break;

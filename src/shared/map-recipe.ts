@@ -10,12 +10,19 @@ export const mapRecipeSchema = z.discriminatedUnion('version', [
     grove: z.literal('coastal-palms').optional(),
     source: z.enum(['legacy', 'v1']).optional(),
   }),
+  z.object({ version: z.literal(3), seed }),
 ]);
 export type MapRecipe = z.infer<typeof mapRecipeSchema>;
-export const CURRENT_ISLAND_VERSION = 2;
+export const CURRENT_ISLAND_VERSION = 3;
 
-export function upgradeMap(recipe?: MapRecipe): Extract<MapRecipe, { version: 2 }> {
-  if (recipe?.version === 2) return recipe;
+type FinishedIsland = Extract<MapRecipe, { version: 2 | 3 }>;
+
+export function hasIslandFinish(recipe?: MapRecipe): recipe is FinishedIsland {
+  return recipe?.version === 2 || recipe?.version === 3;
+}
+
+export function upgradeMap(recipe?: MapRecipe): FinishedIsland {
+  if (hasIslandFinish(recipe)) return recipe;
   return { version: 2, seed: recipe?.seed ?? '0'.repeat(32), source: recipe ? 'v1' : 'legacy' };
 }
 

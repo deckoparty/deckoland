@@ -4,6 +4,7 @@ import { BASE_SHORE, extendWest, HARBOR, onIsland, POND, SHORE } from './island'
 import type { Circle, Place, Point } from './map';
 import { type MapRecipe, seededRandom } from './map-recipe';
 import { type Shrub, scenery } from './scenery';
+import { createVariedIsland } from './varied-island';
 import { villageMap } from './village';
 
 type TreeRoot = Circle & { kind?: 'palm' };
@@ -77,6 +78,7 @@ export function withAIslandFinish(old: Terrain): Terrain {
 
 /** V1 varies the island around a reserved village core. Keep this recipe stable for saved cell IDs. */
 export function createTerrain(recipe: MapRecipe): Terrain {
+  if (recipe.version === 3) return createVariedIsland(recipe.seed);
   const rng = seededRandom(recipe.seed, 'terrain-v1');
   const between = (min: number, max: number) => Math.round(min + rng() * (max - min));
   const baseShore = BASE_SHORE.map(({ x, y }) => ({
