@@ -301,6 +301,7 @@ export class VillageScene extends Phaser.Scene {
         event.button ||
         this.grab ||
         this.app.tool !== 'hand' ||
+        this.app.farmSelection ||
         this.app.indoors ||
         this.app.arriving ||
         this.app.modal ||

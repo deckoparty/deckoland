@@ -53,7 +53,7 @@ test('shop for a seasonal seed, water it, let rain help, and harvest from the sa
   await page.getByRole('button', { name: '순무 씨앗 3코인에 사기' }).click();
   await page.getByRole('button', { name: '물뿌리개 4코인에 사기' }).click();
   await page.locator('#closeModal').click();
-  const stand = { x: crop.x, y: crop.y + 35 };
+  const stand = { x: crop.x + 44, y: crop.y + 35 };
   await walk(stand);
   const tapCrop = async () => {
     const inView = () =>

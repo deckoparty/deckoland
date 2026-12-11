@@ -647,7 +647,7 @@ test('a connected resident earns a coin a minute and grows from walking, without
 
 afterAll(async () => {
   await stop();
-  await rm(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+  await rm(tmp, { recursive: true, force: true });
 });
 
 test('house mail is private, idempotent, and survives an offline recipient and restart', async () => {
