@@ -6,7 +6,11 @@ import { RESOURCE_GROW_MS } from '../../src/shared/resources';
 import { ACTION_PLACES } from '../../src/shared/village';
 
 test('new and original islands add rocks only where old work can remain, with no walking changes', () => {
-  for (const map of [undefined, { version: 1, seed: '12345678' }, { version: 2, seed: '12345678' }] as const) {
+  for (const map of [
+    undefined,
+    { version: 1, seed: '12345678'.repeat(4) },
+    { version: 2, seed: '12345678'.repeat(4) },
+  ] as const) {
     const { garden, walking } = loadLayout(map);
     expect(garden.rockCells.size).toBeGreaterThan(6);
     const ground = emptyGround();

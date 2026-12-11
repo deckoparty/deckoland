@@ -12,7 +12,7 @@ async function tapWorld(page: Page, x: number, y: number) {
 }
 
 test('buy, equip and gather two materials without removing old trees', async ({ page }, info) => {
-  const map = { version: 2, seed: '12345678' } as const;
+  const map = { version: 2, seed: '12345678'.repeat(4) } as const;
   const id = '0123456789abcdef0123456789abcdef';
   await page.goto('/?test&intro');
   await page.evaluate(
@@ -76,7 +76,7 @@ test('buy, equip and gather two materials without removing old trees', async ({ 
 
   await move('home');
   await page.keyboard.press('2');
-  const tree = { x: 572, y: 234 };
+  const tree = { x: 528, y: 234 };
   await tapWorld(page, tree.x, tree.y - 22);
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().pocket.wood)).toBe(2);
   expect(await page.evaluate((q) => window.deckoTest.objectAt(q), tree)).toMatch(/apple|orange/);
