@@ -268,6 +268,11 @@ jobs:
         # GITHUB_TOKEN merges do not trigger push workflows. If main moves before
         # dispatch, only the newer merge's dispatch may deploy the newer revision.
         run: gh workflow run ci.yml --ref main -f expected_sha="$MERGE_SHA"
+      - name: Scan for conflicts after a verified merge
+        if: ${{ !cancelled() && steps.eligible.outputs.merge_sha != '' }}
+        # Dispatch directly. A workflow_run after the bot's main CI can reach
+        # GitHub's workflow chaining limit before the scanner starts.
+        run: gh workflow run conflict-notice.yml --ref main
 
   enqueue:
     # This default-branch-only job cannot merge directly and never checks out,

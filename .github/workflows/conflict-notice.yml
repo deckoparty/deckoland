@@ -7,10 +7,9 @@ on:
   push:
     branches: [main]
   pull_request_target:
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  # Direct bot merges suppress the push event; automerge dispatches this scan.
   workflow_dispatch:
 
 permissions:
@@ -24,14 +23,7 @@ concurrency:
 
 jobs:
   scan:
-    # The direct merge bot uses GITHUB_TOKEN, so its main update has no push event.
-    if: >-
-      github.repository == 'deckoparty/deckoland' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.path == '.github/workflows/ci.yml' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.event == 'workflow_dispatch' &&
-        github.event.workflow_run.actor.login == 'github-actions[bot]'))
+    if: github.repository == 'deckoparty/deckoland' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
