@@ -1738,7 +1738,7 @@ input[type="checkbox"] {
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
-  gap: 6px 12px;
+  gap: 5px 14px;
 }
 [data-gear-slots] #equipped {
   grid-column: 1;
@@ -1748,22 +1748,29 @@ input[type="checkbox"] {
   grid-column: 1;
   grid-row: 2;
   padding: 5px;
+  border-color: #fff9e9;
   border-radius: 16px;
+  background: #f3e7cd;
+  box-shadow:
+    0 3px #b9935f,
+    0 5px 8px #55482726;
 }
 .quick-slots:not([hidden]) {
   display: flex;
   gap: 4px;
 }
 [data-gear-slots] #toolBar .quick-item {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #ebdbb9;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #fff8e6;
   border-radius: 12px;
-  background: #fcf3dc;
+  background: #fff8e5;
+  box-shadow: inset 0 -2px #e8d3a9;
 }
 [data-gear-slots] #toolBar .quick-item[data-empty] {
-  background: var(--recess);
-  box-shadow: inset 0 1px 2px #947b4326;
+  background: #e6d8b8;
+  border-color: #ebddc2;
+  box-shadow: inset 0 2px #c9b68d45;
 }
 [data-gear-slots] #toolBar .quick-item[aria-pressed="true"] {
   border-color: #f7f7e7;
@@ -1784,25 +1791,24 @@ input[type="checkbox"] {
 #islandBagButton:not([hidden]) {
   grid-column: 2;
   grid-row: 2;
-  width: 45px;
-  height: 45px;
+  width: 48px;
+  height: 48px;
   position: relative;
   display: grid;
   place-items: center;
-  border: 2px solid #fff9e9;
-  border-radius: 50%;
-  background: #f3e5bf;
-  box-shadow: 0 3px #cdb47c;
-  color: #695336;
+  border: 2px solid #f5f8df;
+  border-radius: 16px;
+  background: #dee7ca;
+  box-shadow:
+    0 3px #a9b48d,
+    0 5px 8px #4654392b;
+  color: #4d5e3b;
   pointer-events: auto;
 }
 #islandBagButton svg {
-  width: 21px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 29px;
+  height: 29px;
+  margin-top: -2px;
 }
 #islandBagButton kbd {
   position: absolute;
@@ -1810,22 +1816,28 @@ input[type="checkbox"] {
   right: 5px;
   font-size: 9px;
 }
+@media (pointer: coarse) {
+  #islandBagButton kbd,
+  [data-gear-slots] #toolBar .quick-item kbd {
+    display: none;
+  }
+}
 .quick-art {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 34px;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 .quick-art svg,
 #toolBar .quick-art svg {
-  width: 31px;
-  height: 31px;
+  width: min(80%, 34px);
+  height: auto;
   stroke: none;
 }
 .quick-art canvas {
-  width: 41px;
-  height: 27px;
+  width: min(96%, 46px);
+  height: auto;
 }
 [data-gear-slots] #toolBar kbd {
   right: 3px;
@@ -1836,20 +1848,30 @@ input[type="checkbox"] {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   position: relative;
-  gap: 7px 6px;
+  gap: 8px 6px;
   padding: 8px;
-  background: #f5ead1;
-  border-radius: 14px;
+  background: #ecddbd;
+  border-radius: 15px;
   user-select: none;
 }
 .inventory-grid::before {
   content: "";
   position: absolute;
-  grid-area: 1 / 1 / 2 / -1;
+  grid-area: 1 / 1 / 3 / -1;
   inset: -4px;
-  border-radius: 12px;
-  background: #e3e9d0;
+  border-radius: 11px;
+  background: #d9e4c9;
   pointer-events: none;
+}
+.inventory-quick-label {
+  z-index: 0;
+  grid-column: 1 / -1;
+  padding: 0 2px;
+  margin-bottom: -3px;
+  color: #47583c;
+  font-size: 11px;
+  font-weight: 780;
+  line-height: 1.25;
 }
 .inventory-grid button {
   position: relative;
@@ -1858,21 +1880,26 @@ input[type="checkbox"] {
   min-width: 0;
   padding: 0;
   aspect-ratio: 1;
-  border-radius: 10px;
-  border: 1px solid #eddfbf;
+  border-radius: 11px;
+  border: 1px solid #fff8df;
   background: #fcf4df;
+  box-shadow: inset 0 -2px #dfc69a;
   touch-action: none;
 }
 .inventory-grid button[data-quick-row] {
-  border-color: #f3f1da;
-  background: #f3f1dc;
+  border-color: #eff3d9;
+  background: #f4f4d9;
+  box-shadow: inset 0 -2px #c6d0ae;
 }
 .inventory-grid button[data-empty] {
-  background: #eaddc0;
-  box-shadow: inset 0 1px 3px #7d612018;
+  border-color: #e9d9b8;
+  background: #e1cfaa;
+  box-shadow: inset 0 2px #b19a7044;
+  touch-action: pan-y;
 }
 .inventory-grid button[data-quick-row][data-empty] {
-  background: #e9ecd7;
+  border-color: #dce8cb;
+  background: #cedcbb;
 }
 .inventory-grid button:is([aria-pressed="true"], [data-drop]) {
   background: var(--selection-leaf);
@@ -1899,14 +1926,30 @@ input[type="checkbox"] {
   pointer-events: none;
   position: absolute;
   right: 4px;
-  top: 3px;
-  color: #614a32;
+  bottom: 2px;
+  color: #533d28;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: #fff8e6;
+  border-radius: 5px;
+  padding: 2px 3px;
   font-size: 11px;
   font-weight: 750;
 }
-.inventory-grid .quick-art :is(svg, canvas),
-.inventory-ghost .quick-art :is(svg, canvas) {
-  transform: scale(1.15);
+.quick-item > .item-count:empty {
+  display: none;
+}
+[data-gear-slots] #toolBar .quick-item:has(.item-count:not(:empty)) kbd {
+  left: 4px;
+  right: auto;
+  top: 3px;
+  bottom: auto;
+}
+.inventory-grid .quick-art svg {
+  width: min(77%, 45px);
+}
+.inventory-grid .quick-art canvas {
+  width: min(96%, 68px);
 }
 .inventory-ghost {
   position: fixed;
@@ -1921,8 +1964,8 @@ input[type="checkbox"] {
   background: #fff2c9;
   box-shadow: 0 5px 12px #67492d40;
 }
-.inventory-hint {
-  margin: 8px 0 0;
+[data-panel="bag"] .inventory-hint {
+  margin: 8px 0 1px;
   min-height: 17px;
   color: var(--ink-soft);
   font-size: 12px;
@@ -1968,8 +2011,30 @@ input[type="checkbox"] {
     padding: 4px;
   }
   [data-gear-slots] #toolBar .quick-item {
-    width: clamp(38px, 11.28vw, 44px);
-    height: clamp(38px, 11.28vw, 44px);
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-height: 440px) and (orientation: landscape) {
+  #drawer:has([data-panel="bag"]:not([hidden])) {
+    width: min(342px, var(--safe-width));
+  }
+}
+@media (max-width: 350px) {
+  [data-gear-slots] .tool-control {
+    column-gap: 7px;
+  }
+  [data-gear-slots] .quick-slots {
+    gap: 2px;
+  }
+  #islandBagButton:not([hidden]) {
+    width: 44px;
+    height: 44px;
+  }
+  .inventory-grid:not([hidden]) {
+    column-gap: 4px;
+    padding-inline: 5px;
   }
 }
 

@@ -82,9 +82,9 @@
             <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
             <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
             <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
-            <button id="bagButton" type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l2 11H4zM8 9V6a4 4 0 0 1 8 0v3m-8 6h8"/></svg><kbd aria-hidden="true">Q</kbd></button>
+            <button id="bagButton" type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
-          <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l2 11H4zM8 9V6a4 4 0 0 1 8 0v3m-8 6h8"/></svg><kbd aria-hidden="true">Q</kbd></button>
+          <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
         <div class="world-actions">
@@ -254,7 +254,7 @@
           <div data-panel="bag" hidden>
             <h2>가방</h2>
             <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
-            <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden>물건을 끌어서 옮겨요.</p>
+            <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden>물건을 끌거나, 물건을 누른 뒤 옮길 칸을 눌러요.</p>
             <div class="bag-legacy">
               <div class="bag-items" aria-label="배치할 물건">
                 <button data-tool="tree" type="button" aria-pressed="false"><canvas width="128" height="84" aria-hidden="true"></canvas><span>묘목</span><b id="bagSaplings">0</b></button>
