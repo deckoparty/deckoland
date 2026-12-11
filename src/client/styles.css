@@ -4289,3 +4289,26 @@ html.app #appDock svg {
 .outdoor-controls button:disabled {
   opacity: 0.55;
 }
+
+.starter-house-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.starter-house-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 10px;
+}
+.starter-house-options label:has(input:checked) {
+  border-color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf) 17%, transparent);
+}
+.starter-house-options label:focus-within {
+  outline: 2px solid var(--leaf);
+  outline-offset: 1px;
+}
