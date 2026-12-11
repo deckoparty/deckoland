@@ -1,6 +1,8 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
+
 import { INVITE_PATTERN } from '../shared/content';
 import { FISH_IDS } from '../shared/fishing';
+import type { HomeStyle } from '../shared/house-style';
 import { HARBOR } from '../shared/island';
 import type { MailResponse } from '../shared/mail';
 import { mapRecipeSchema } from '../shared/map-recipe';
@@ -56,6 +58,7 @@ export function connect(
     resuming = false,
     kind,
     color,
+    homeStyle,
     title,
     usePasskey = false,
     useAccount = false,
@@ -65,6 +68,7 @@ export function connect(
     resuming?: boolean;
     kind?: string;
     color?: string;
+    homeStyle?: HomeStyle;
     title?: string;
     usePasskey?: boolean;
     useAccount?: boolean;
@@ -132,6 +136,7 @@ export function connect(
         name,
         kind,
         color,
+        homeStyle,
         create: title !== undefined,
         title,
         token: game.accountJoined ? undefined : token,

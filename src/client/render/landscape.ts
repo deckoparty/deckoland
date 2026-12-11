@@ -709,12 +709,23 @@ export class Landscape {
     return this.houses.flatMap((image, slot) => (image.visible ? [slot] : []));
   }
 
-  setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
+  visibleHomeTextures(): (string | null)[] {
+    return this.houses.map((image) => (image.visible ? image.texture.key : null));
+  }
+
+  setHouse(
+    slot: number,
+    visible: boolean,
+    selection: string | undefined,
+    alpha: number,
+    shape?: HouseShape,
+    preserveLotShape = false,
+  ): void {
     const image = this.houses[slot];
     if (!image) return;
     const cap = this.houseCaps[slot]!;
     if (visible) {
-      const { facade, snow } = this.houseTexturesFor(slot, selection, shape);
+      const { facade, snow } = this.houseTexturesFor(slot, selection, shape, preserveLotShape);
       if (image.texture.key !== facade) image.setTexture(facade);
       if (cap.texture.key !== snow) cap.setTexture(snow);
     }
@@ -723,9 +734,14 @@ export class Landscape {
     this.houseShadows[slot]!.setVisible(visible).setAlpha(alpha);
   }
 
-  private houseTexturesFor(slot: number, selection?: string, choice?: HouseShape): HomeTextures {
+  private houseTexturesFor(
+    slot: number,
+    selection?: string,
+    choice?: HouseShape,
+    preserveLotShape = false,
+  ): HomeTextures {
     const explicitShape = choice && HOUSE_SHAPES.includes(choice) ? choice : undefined;
-    const shape = explicitShape ?? houseShape(slot);
+    const shape = houseShape(explicitShape, preserveLotShape ? slot : undefined);
     const roof = houseRoof(slot, selection, explicitShape);
     this.homeTextures[shape] ??= {};
     const variants = this.homeTextures[shape];

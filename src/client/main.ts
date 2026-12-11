@@ -87,6 +87,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         slot: game.slot,
         activeRoom: game.activeRoom,
         visibleHomes: scene?.visibleHomes() ?? [],
+        visibleHomeTextures: scene?.visibleHomeTextures() ?? [],
         owner: game.owner,
         netStatus: game.netStatus,
         route: game.route.length,

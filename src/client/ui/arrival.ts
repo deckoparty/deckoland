@@ -1,6 +1,7 @@
 import type { AccountState, AccountWorld } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
+import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '../../shared/house-style';
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
 import { TERRAIN_PRESETS } from '../../shared/terrain-presets';
@@ -10,6 +11,7 @@ import { APP_MODE } from '../desktop';
 import { isIosApp } from '../mobile';
 import { connect, type NetHooks } from '../net';
 import { canUsePasskeys } from '../passkeys';
+import { houseRoof, paintAHouse, paintAHouseShadow, ROOFS } from '../render/a-house';
 import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId, type SavedWorld } from '../world-library';
 import { deckoColor } from './decko-color';
@@ -76,6 +78,7 @@ export function arrival(
   // First-time setup is one small screen: your Decko's name and colour.
   let firstRun = false;
   let terrainsDrawn = false;
+  const houseChoices = el('starter-house-choices');
   let villageStep = false;
   let previewSeed = '';
   const viewport = window.visualViewport;
@@ -146,7 +149,7 @@ export function arrival(
 
   function join(
     room: string,
-    identity: Pick<Identity, 'name'> & Partial<Identity>,
+    identity: Pick<Identity, 'name'> & Partial<Identity> & { homeStyle?: HomeStyle },
     title?: string,
     useAccount = false,
     accountResume = false,
@@ -397,6 +400,38 @@ export function arrival(
     }
   }
 
+  const houseNames: Readonly<Record<HomeStyle, string>> = {
+    gable: '뾰족 지붕집',
+    shed: '한쪽 지붕집',
+    split: '두 지붕집',
+    porch: '작은 마루집',
+  };
+
+  function resetHouses(): void {
+    if (!houseChoices.childElementCount) {
+      for (const style of HOME_STYLES) {
+        const pick = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.name = 'starter-house-style';
+        radio.type = 'radio';
+        radio.value = style;
+        const preview = document.createElement('canvas');
+        preview.width = 152;
+        preview.height = 120;
+        preview.setAttribute('aria-hidden', 'true');
+        const brush = preview.getContext('2d')!;
+        paintAHouseShadow(brush, preview.width, preview.height);
+        paintAHouse(brush, preview.width, preview.height, ROOFS[houseRoof(0, 'original', style)], style);
+        const caption = document.createElement('span');
+        caption.textContent = houseNames[style];
+        pick.append(radio, preview, caption);
+        houseChoices.append(pick);
+      }
+    }
+    const standard = houseChoices.querySelector<HTMLInputElement>(`input[value="${DEFAULT_HOME_STYLE}"]`);
+    if (standard) standard.checked = true;
+  }
+
   function drawTerrains(): void {
     if (terrainsDrawn) return;
     terrainsDrawn = true;
@@ -455,6 +490,8 @@ export function arrival(
     repaint();
     status.textContent = '';
     el('terrain-field').hidden = next.mode !== 'solo' || firstRun;
+    resetHouses();
+    el('starter-house-field').hidden = firstRun;
     el('arrival-accessory-field').hidden = next.mode !== 'solo';
     if (next.mode === 'solo') {
       drawTerrains();
@@ -534,6 +571,7 @@ export function arrival(
     el('avatar-identity-fields').hidden = isVillage;
     el('world-title-field').hidden = !isVillage;
     el('terrain-field').hidden = !isVillage;
+    el('starter-house-field').hidden = !isVillage;
     buttonEl('arrival-next').hidden = isVillage;
     buttonEl('arrival-avatar-back').hidden = !isVillage;
     const submit = buttonEl('world-submit');
@@ -627,13 +665,20 @@ export function arrival(
     }
     const kind = ticket.querySelector<HTMLInputElement>('input[name="arrival-kind"]:checked')?.value ?? 'red';
     const identity = { name: player, kind, color: dye.value };
+    const homeStyle =
+      readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value) ?? DEFAULT_HOME_STYLE;
     game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
-      const saved = game.openSolo(newWorldId(), worldName, { ...identity, accessory: accessory() }, selectedRecipe());
+      const saved = game.openSolo(
+        newWorldId(),
+        worldName,
+        { ...identity, accessory: accessory(), homeStyle },
+        selectedRecipe(),
+      );
       finish();
       if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
-    } else if (task.mode === 'shared') join(newWorldId(), identity, worldName, account.signedIn);
-    else if (task.mode === 'join') join(task.room, identity, undefined, account.signedIn);
+    } else if (task.mode === 'shared') join(newWorldId(), { ...identity, homeStyle }, worldName, account.signedIn);
+    else if (task.mode === 'join') join(task.room, { ...identity, homeStyle }, undefined, account.signedIn);
   });
   el('arrival-invite').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -680,7 +725,6 @@ export function arrival(
       const saved = game.library.shared(room);
       if (saved?.token) join(room, { name: saved.name });
       else if (saved) showPasskey(room);
-      else if (game.library.identity) join(room, game.library.identity, undefined, account.signedIn);
       else configure({ mode: 'join', room });
     },
     ready() {

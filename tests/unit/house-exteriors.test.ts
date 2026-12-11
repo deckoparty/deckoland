@@ -97,13 +97,18 @@ function profile(fills: Fills) {
   return top.join(',');
 }
 
-test('all existing lots retain a deterministic house; an explicit valid shape overrides the lot', () => {
-  const oldLots = villageMap.homes.map(({ slot }) => houseShape(slot));
-  expect(oldLots).toEqual(['gable', 'shed', 'split', 'porch', 'gable', 'shed']);
-  for (const { slot } of villageMap.homes) {
-    for (const shape of HOUSE_SHAPES) expect(houseShape(slot, shape)).toBe(shape);
-    expect(houseShape(slot, 'unknown' as HouseShape)).toBe(oldLots[slot]!);
-  }
+test('unset and unknown shapes use the gable default without overriding saved shapes', () => {
+  expect(houseShape()).toBe('gable');
+  expect(houseShape('unknown' as HouseShape)).toBe('gable');
+  for (const shape of HOUSE_SHAPES) expect(houseShape(shape)).toBe(shape);
+  expect(villageMap.homes.map(({ slot }) => houseShape(undefined, slot))).toEqual([
+    'gable',
+    'shed',
+    'split',
+    'porch',
+    'gable',
+    'shed',
+  ]);
 });
 
 test('original keeps legacy lot colors unless a new starter shape was chosen', () => {

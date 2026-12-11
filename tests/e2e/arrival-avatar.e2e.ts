@@ -153,7 +153,15 @@ test('gamepad can select a color, advance, and return without losing the selecti
   await press(15);
   await expect(options.nth(1)).toBeChecked();
   await expect(options.nth(1)).toBeFocused();
+  const houses = page.locator('#starter-house-choices input');
+  await houses.first().focus();
+  await press(15);
+  await expect(houses.nth(1)).toBeChecked();
+  await expect(houses.nth(1)).toBeFocused();
   await press(1);
   await expect(avatar).toBeVisible();
   await expect(color).toBeChecked();
+  await avatar.locator('#arrival-next').focus();
+  await press(0);
+  await expect(houses.nth(1)).toBeChecked();
 });
