@@ -152,7 +152,8 @@ for (const [width, height] of [
 
     await setSky('night');
     await expect(forecast).toHaveText(dateLabel);
-    await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'clear');
+    await expect(forecast).toHaveAccessibleName(/맑음\. 일주일 날씨 예보 열기$/);
+    await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'moon');
     const nightColor = await skyColor();
     expect(nightColor[3]!).toBeGreaterThan(dayColor[3]! + 25);
     await page.screenshot({ path: info.outputPath('night.png') });

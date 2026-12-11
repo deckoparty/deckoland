@@ -16,7 +16,7 @@ test('village forecast follows the active weather setting and returns focus to t
   const today = page.locator('#forecastDays li').first();
   await expect(today.locator('.fc-icon')).toHaveAttribute(
     'data-wx',
-    (await page.locator('#weatherIcon').getAttribute('data-wx'))!,
+    (await page.locator('#stage').getAttribute('data-weather'))!,
   );
   await page.keyboard.press('Escape');
   await expect(page.locator('#field canvas')).toBeFocused();

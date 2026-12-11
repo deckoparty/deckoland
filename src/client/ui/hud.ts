@@ -1584,8 +1584,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const dateLabel = `${SEASON_NAMES[season]} ${day}일`;
     const seasonLabel = el('seasonLabel');
     if (seasonLabel.textContent !== dateLabel) seasonLabel.textContent = dateLabel;
+    const wx =
+      sky.weather === 'clear' && (sky.time === 'night' || sky.time === 'midnight' || sky.time === 'dawn')
+        ? 'moon'
+        : sky.weather;
     const icon = el('weatherIcon');
-    if (icon.dataset.wx !== sky.weather) icon.dataset.wx = sky.weather;
+    if (icon.dataset.wx !== wx) icon.dataset.wx = wx;
     const forecastButton = buttonEl('forecastButton');
     const forecastLabel = `${dateLabel}, ${WEATHER_LABEL[sky.weather]}. 일주일 날씨 예보 열기`;
     if (forecastButton.getAttribute('aria-label') !== forecastLabel)

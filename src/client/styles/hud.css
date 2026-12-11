@@ -58,6 +58,12 @@
 .wx[data-wx="snow"]::before {
   content: "❄️";
 }
+.world-readout .wx[data-wx="moon"] {
+  background: #343f72;
+}
+.world-readout .wx[data-wx="moon"]::before {
+  content: "🌙";
+}
 .forecast-days {
   list-style: none;
   padding: 0;
