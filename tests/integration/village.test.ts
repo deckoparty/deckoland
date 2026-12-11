@@ -927,3 +927,54 @@ test('gathering tools and stone stock remain private and persist with the shared
   expect(aAgain.world.ground.gathered).toEqual(bAgain.world.ground.gathered!);
   expect(aAgain.world.ground.cells[index]).toBeUndefined();
 }, 20_000);
+
+test('outdoor buys and edits replay once, replicate, and preserve ownership after reconnect', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const host = connect(room, '바구니 주인', null, undefined, true);
+  const a = await host.get<Welcome>('welcome');
+  const guest = connect(room, '구경 온 주민', null);
+  const b = await guest.get<Welcome>('welcome');
+  expect(a.self.pocket.outdoor).toBeUndefined();
+  expect(a.world.ground.outdoor).toBeUndefined();
+  const shop = villageMap.places.shop!;
+  host.move(shop.x, shop.y);
+  const item = { op: 'outdoor:picnic-basket' };
+  const paid = await host.action('basket-buy', 'buy', item);
+  expect(paid.ok).toBe(true);
+  expect(paid.self.coins).toBe(a.self.coins - 8);
+  expect(paid.self.pocket.outdoor).toEqual({ 'picnic-basket': 1 });
+  expect((await host.action('basket-buy', 'buy', item)).self.pocket.outdoor).toEqual({ 'picnic-basket': 1 });
+
+  const index = cellAt({ x: -1584, y: 918 });
+  const at = cellCenter(index);
+  const edit = { op: 'place-outdoor', kind: 'picnic-basket', index, rotation: 3 };
+  host.move(at.x + 44, at.y);
+  guest.move(at.x + 44, at.y);
+  const placed = await host.action('basket-place', 'tend', edit);
+  expect(placed.ok).toBe(true);
+  expect(placed.self.pocket.outdoor).toEqual({});
+  const replica = await guest.get<{ world: Welcome['world'] }>('world', (m) => !!m.world.ground.outdoor?.[index]);
+  expect(replica.world.ground.outdoor?.[index]).toEqual({
+    id: 'picnic-basket',
+    anchor: index,
+    rotation: 3,
+    ownerId: String(a.slot),
+  });
+  expect((await host.action('basket-place', 'tend', edit)).ok).toBe(true);
+  const lift = { op: 'lift-outdoor', index };
+  expect((await guest.action('basket-guest', 'tend', lift)).ok).toBe(false);
+  const disconnected = closed(host.ws);
+  host.ws.close();
+  await disconnected;
+  await guest.get('leave', (m) => m.id === a.id);
+  const newHost = connect(room, '바구니 주인', a.token);
+  const back = await newHost.get<Welcome>('welcome');
+  expect(back.slot).toBe(a.slot);
+  expect(back.world.ground.outdoor?.[index]?.id).toBe('picnic-basket');
+  newHost.move(at.x + 44, at.y);
+  expect((await newHost.action('basket-lift', 'tend', lift)).self.pocket.outdoor).toEqual({ 'picnic-basket': 1 });
+  expect((await newHost.action('basket-lift', 'tend', lift)).self.pocket.outdoor).toEqual({ 'picnic-basket': 1 });
+  expect((await newHost.action('basket-absent', 'tend', lift)).ok).toBe(false);
+  expect(b.self.pocket.outdoor).toBeUndefined();
+}, 60_000);

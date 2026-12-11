@@ -1,5 +1,6 @@
 import { CART_PRICE, POT_PRICE } from './content';
 import type { Gear } from './gear';
+import { OUTDOOR_CATALOG, type OutdoorId, outdoorKey, purchaseOutdoor } from './outdoor-catalog';
 import type { Pocket } from './pocket';
 
 /** One shelf in the village shop. `pocket` is where the bought goods go; `pot` is the one-off doorstep pot. */
@@ -13,7 +14,8 @@ export interface ShopItem {
   tool?: Gear;
   /** Kept once in the bag, like a tool, but not a hotbar tool. */
   once?: true;
-  pocket: keyof Pocket | 'pot';
+  pocket: Exclude<keyof Pocket, 'outdoor'> | 'pot' | 'outdoor';
+  outdoorId?: OutdoorId;
   note: string;
 }
 
@@ -73,8 +75,35 @@ const RESOURCE_TOOLS: readonly ShopItem[] = [
   },
 ];
 
+const OUTDOOR_ITEMS: readonly ShopItem[] = OUTDOOR_CATALOG.map((spec) => ({
+  id: outdoorKey(spec.id),
+  outdoorId: spec.id,
+  name: spec.name,
+  price: spec.price,
+  qty: 1,
+  pocket: 'outdoor',
+  note:
+    spec.use === 'stairs'
+      ? '한 단 높은 길을 이어요'
+      : spec.use === 'shore'
+        ? '마른 물가에 놓아요'
+        : spec.use === 'seat'
+          ? '잠깐 쉬어 가요'
+          : spec.use === 'light'
+            ? '저녁을 밝혀요'
+            : '마을에 놓는 장식이에요',
+}));
+
+export function shopOwned(item: ShopItem, pocket: Pocket, bought: boolean, potted: boolean): number {
+  if (item.pocket === 'pot') return bought || potted ? 1 : 0;
+  if (item.pocket === 'outdoor') return item.outdoorId ? (pocket.outdoor?.[item.outdoorId] ?? 0) : 0;
+  return pocket[item.pocket];
+}
+
 export function shopItems(gearMode: boolean): readonly ShopItem[] {
-  return gearMode ? [...GEAR_ITEMS, ...SHOP_ITEMS, ...RESOURCE_TOOLS] : [...SHOP_ITEMS, ...RESOURCE_TOOLS];
+  return gearMode
+    ? [...GEAR_ITEMS, ...SHOP_ITEMS, ...RESOURCE_TOOLS, ...OUTDOOR_ITEMS]
+    : [...SHOP_ITEMS, ...RESOURCE_TOOLS, ...OUTDOOR_ITEMS];
 }
 
 export const POCKET_MAX = 99;
@@ -100,6 +129,15 @@ export function buyItem(
 ): { ok: true; item: ShopItem } | { ok: false; message: string } {
   const item = shopItems(gearMode).find((x) => x.id === id);
   if (!item) return { ok: false, message: '상점에 없는 물건이에요.' };
+  if (item.pocket === 'outdoor') {
+    if (!item.outdoorId) return { ok: false, message: '상점에 없는 물건이에요.' };
+    if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
+    const result = purchaseOutdoor(who.coins, who.pocket.outdoor ?? {}, item.outdoorId);
+    if (!result) return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
+    who.coins = result.coins;
+    who.pocket.outdoor = result.stock;
+    return { ok: true, item };
+  }
   if ((item.tool || item.once) && item.pocket !== 'pot' && who.pocket[item.pocket] > 0)
     return { ok: false, message: '이미 가방에 있어요.' };
   if (item.pocket === 'pot' && (who.bought || who.potted)) return { ok: false, message: '이미 화분을 갖고 있어요.' };

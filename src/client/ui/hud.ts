@@ -7,7 +7,7 @@ import type { Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { incomeRate, nextCareer } from '../../shared/income';
 import { islandDate, KST, SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { shopItems } from '../../shared/shop';
+import { shopItems, shopOwned } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
@@ -519,7 +519,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         const name = document.createElement('strong');
         name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
         const note = document.createElement('span');
-        const have = item.pocket === 'pot' ? (bought || potted ? 1 : 0) : pocket[item.pocket];
+        const have = shopOwned(item, pocket, bought, potted);
         note.textContent = item.note;
         const owned = document.createElement('b');
         owned.textContent = `×${have}`;
