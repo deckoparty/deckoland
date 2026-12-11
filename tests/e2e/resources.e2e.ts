@@ -11,7 +11,7 @@ async function tapWorld(page: Page, x: number, y: number) {
   await page.mouse.click(point.x, point.y);
 }
 
-test('buy, equip and gather two materials without removing old trees', async ({ page }, info) => {
+test('buy, equip and gather two materials without removing old trees @smoke', async ({ page }, info) => {
   const map = { version: 2, seed: '12345678'.repeat(4) } as const;
   const id = '0123456789abcdef0123456789abcdef';
   await page.goto('/?test&intro');
