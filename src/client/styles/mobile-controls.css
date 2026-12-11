@@ -1,0 +1,56 @@
+/* Small-screen hit areas and compact dock stacking. The world's visual HUD is unchanged. */
+@media (max-width: 490px), (pointer: coarse) {
+  #drawer .panel-head #menuBack {
+    min-inline-size: 44px;
+  }
+  #drawer [data-panel="menu"] #currentWorld {
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+  #drawer #renameForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A gear island uses a grid for the web quick slots. The app has its own dock:
+   opening its picker must not consume a column or move any of the four shortcuts. */
+html.app #stage .tool-control {
+  display: flex;
+  inset-inline: var(--edge-left) var(--edge-right);
+  bottom: max(22px, var(--edge-bottom));
+  width: auto;
+  transform: none;
+  justify-content: center;
+}
+html.app #stage #appDock {
+  gap: clamp(6px, 4vw, 16px);
+}
+html.app #stage #appDock button {
+  flex: none;
+  width: clamp(44px, 14.5vw, 58px);
+  height: clamp(44px, 14.5vw, 58px);
+}
+html.app #stage #toolPick {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+/* House-only controls must not intercept the map or dock while the scene settles. */
+html.app #stage.app-excursion :is(#appSettings, #appGrowth) {
+  display: none;
+}
+html.app #appSettingsPanel {
+  padding: max(12px, var(--safe-top)) max(12px, var(--safe-right)) max(12px, var(--safe-bottom))
+    max(12px, var(--safe-left));
+}
+html.app #appSettingsPanel .app-settings-card {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html.app #appSettingsPanel :is(#appSettingsClose, .app-tabs button) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}

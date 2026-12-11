@@ -110,7 +110,7 @@
           <span id="equipped">맨손</span>
           <div id="toolPick" class="tool-pick" role="group" aria-label="도구 고르기" hidden></div>
           <nav id="appDock" class="tool-bar app-dock" aria-label="바로가기">
-            <button id="dockTools" type="button" aria-label="도구함" title="도구함"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/></svg></button>
+            <button id="dockTools" type="button" aria-label="도구함" title="도구함" aria-controls="toolPick" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/></svg></button>
             <button id="dockBag" type="button" aria-label="보관함" title="보관함"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M6.5 8h11l1.5 11.5a1 1 0 0 1-1 1.1H6a1 1 0 0 1-1-1.1zM9 13h6"/></svg></button>
             <button id="dockMap" type="button" aria-label="지도" title="지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg></button>
             <button id="dockApps" type="button" aria-label="메뉴얼" title="메뉴얼"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
@@ -436,8 +436,6 @@
               <button id="tileCamera" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></i><span>카메라</span></button>
             </div>
             <div class="app-dots" aria-hidden="true"><i class="on"></i><i></i></div>
-          </div>
-
           </div>
 
           <div data-panel="dex" hidden>
