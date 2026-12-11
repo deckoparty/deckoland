@@ -45,6 +45,9 @@ test('external iPhone beta only creates and resumes local villages, without mult
   expect(await page.evaluate(() => 'deckoTest' in window)).toBe(false);
   await page.locator('#title-start').click();
   await page.locator('#arrival-name').fill('오프라인 덱코');
+  await expect(page.locator('#world-submit')).toBeHidden();
+  await page.locator('#arrival-next').click();
+  await expect(page.locator('#world-name')).toBeVisible();
   await page.locator('#world-submit').click();
   await expect(page.locator('#arrival')).toBeHidden();
   await page.keyboard.press('/');
