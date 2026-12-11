@@ -8,6 +8,7 @@ import {
   paintARoofSnow,
   paintAShop,
 } from '../../src/client/render/a-house';
+import { createProfile, emptySpace, worldState } from '../../src/server/rules';
 import { houseBox } from '../../src/shared/island';
 import { villageMap } from '../../src/shared/village';
 
@@ -175,4 +176,20 @@ test('every home and the shop have grounded snow caps that follow their own silh
     expect(coverage).toBeGreaterThan(60);
   }
   expect(profiles.size).toBe(HOUSE_SHAPES.length + 1);
+});
+
+test('a historical human in a nonzero lot still has its original facade and selected roof', () => {
+  const space = emptySpace();
+  const resident = createProfile('existing-resident', 2, '예전 주민');
+  resident.roof = 'mint';
+  space.profiles.push(resident);
+  const [home] = worldState(space, 0).homes;
+  expect(home).not.toHaveProperty('homeStyle');
+  expect(houseShape(home!.homeStyle, home!.slot)).toBe('split');
+  expect(houseRoof(home!.slot, home!.roof, home!.homeStyle)).toBe('mint');
+  // The same lot with a recorded new default is a gable, not the historical fallback.
+  resident.homeStyle = 'gable';
+  const [newHome] = worldState(space, 0).homes;
+  expect(houseShape(newHome!.homeStyle, newHome!.slot)).toBe('gable');
+  expect(houseRoof(newHome!.slot, newHome!.roof, newHome!.homeStyle)).toBe('mint');
 });

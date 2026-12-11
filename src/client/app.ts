@@ -1,5 +1,5 @@
 import { ownsTool, ownsToolForAction } from '../shared/gear';
-import { type HomeStyle, readHomeStyle } from '../shared/house-style';
+import { DEFAULT_HOME_STYLE, type HomeStyle, readHomeStyle } from '../shared/house-style';
 import { gatherKind, type Resource } from '../shared/resources';
 import type { ToolGesture } from './render/held-tool-art';
 
@@ -392,7 +392,7 @@ export class Game {
       ...other,
       ...this.view,
       ...identity,
-      homeStyle: readHomeStyle(identity ? identity.homeStyle : other.homeStyle),
+      homeStyle: identity ? (readHomeStyle(identity.homeStyle) ?? DEFAULT_HOME_STYLE) : readHomeStyle(other.homeStyle),
       map: recipe,
       season: this.view.season ?? (validSeason(other.season) ? other.season : 'auto'),
       ...loadGrowth(other),

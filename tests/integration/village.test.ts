@@ -1089,9 +1089,12 @@ test('starter house designs stay attached to individual residents through a SQLi
     [0, 'shed'],
     [1, 'porch'],
   ]);
-  const legacy = connect(room, '예전 브라우저', null, undefined, false, undefined, { homeStyle: 'unknown-roof' });
-  const third = await legacy.get<Welcome>('welcome');
-  expect(third.world.homes[2]).not.toHaveProperty('homeStyle');
+  const unselected = connect(room, '새 기본집 주민', null);
+  const third = await unselected.get<Welcome>('welcome');
+  expect(third.world.homes[2]?.homeStyle).toBe('gable');
+  const invalid = connect(room, '처음 온 주민', null, undefined, false, undefined, { homeStyle: 'unknown-roof' });
+  const fourth = await invalid.get<Welcome>('welcome');
+  expect(fourth.world.homes[3]?.homeStyle).toBe('gable');
   await stop();
   await start();
   const returned = connect(room, '첫 주민', first.token, undefined, false, undefined, {
@@ -1103,7 +1106,8 @@ test('starter house designs stay attached to individual residents through a SQLi
   expect(saved.world.homes.map(({ slot, homeStyle }) => [slot, homeStyle])).toEqual([
     [0, 'shed'],
     [1, 'porch'],
-    [2, undefined],
+    [2, 'gable'],
+    [3, 'gable'],
   ]);
   expect(saved.world.homes.every(({ roof }) => roof === 'original')).toBe(true);
 }, 45_000);

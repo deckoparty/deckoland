@@ -713,19 +713,12 @@ export class Landscape {
     return this.houses.map((image) => (image.visible ? image.texture.key : null));
   }
 
-  setHouse(
-    slot: number,
-    visible: boolean,
-    selection: string | undefined,
-    alpha: number,
-    shape?: HouseShape,
-    preserveLotShape = false,
-  ): void {
+  setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
     const image = this.houses[slot];
     if (!image) return;
     const cap = this.houseCaps[slot]!;
     if (visible) {
-      const { facade, snow } = this.houseTexturesFor(slot, selection, shape, preserveLotShape);
+      const { facade, snow } = this.houseTexturesFor(slot, selection, shape);
       if (image.texture.key !== facade) image.setTexture(facade);
       if (cap.texture.key !== snow) cap.setTexture(snow);
     }
@@ -734,14 +727,10 @@ export class Landscape {
     this.houseShadows[slot]!.setVisible(visible).setAlpha(alpha);
   }
 
-  private houseTexturesFor(
-    slot: number,
-    selection?: string,
-    choice?: HouseShape,
-    preserveLotShape = false,
-  ): HomeTextures {
+  private houseTexturesFor(slot: number, selection?: string, choice?: HouseShape): HomeTextures {
     const explicitShape = choice && HOUSE_SHAPES.includes(choice) ? choice : undefined;
-    const shape = houseShape(explicitShape, preserveLotShape ? slot : undefined);
+    // Historical profiles without a recorded choice keep the facade assigned to their lot.
+    const shape = houseShape(explicitShape, slot);
     const roof = houseRoof(slot, selection, explicitShape);
     this.homeTextures[shape] ??= {};
     const variants = this.homeTextures[shape];

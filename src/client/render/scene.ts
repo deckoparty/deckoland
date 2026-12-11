@@ -1307,7 +1307,7 @@ export class VillageScene extends Phaser.Scene {
           : mine
             ? (game.draft ?? game.state)
             : game.worldState?.homes.find((h) => h.slot === i);
-      this.landscape.setHouse(i, occupied, home?.roof, mine ? 1 - roomAlpha : 1, game.homeStyleAt(i), friendHome);
+      this.landscape.setHouse(i, occupied, home?.roof, mine ? 1 - roomAlpha : 1, game.homeStyleAt(i));
       const planter = home?.decor === 'planter' || (home && 'potted' in home && home.potted);
       const redraw = planter && game.gearMode;
       decor.setVisible(!!(planter || home?.decor === 'lamp'));
