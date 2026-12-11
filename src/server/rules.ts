@@ -17,7 +17,8 @@ import {
 } from '../shared/content';
 import { farmAction } from '../shared/farm-action';
 import { farmWeather } from '../shared/farm-weather';
-import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../shared/fishing';
+import type { Catches, Fishing } from '../shared/fishing';
+import { fishingAction } from '../shared/fishing-action';
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
@@ -352,47 +353,21 @@ export function applyAction(
         mark('이름을 바꿨어요.', changed, changed);
         break;
       }
-      case 'cast': {
-        if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'cast')) {
-          message = '낚싯대가 필요해요.';
-          break;
-        }
+      case 'cast':
+      case 'reel':
+      case 'cancel-fishing': {
         const { x, y } = user.player;
-        const line =
-          x == null || y == null || typeof m.x !== 'number' || typeof m.y !== 'number'
-            ? null
-            : castLine({ x, y }, { x: m.x, y: m.y }, now, walking);
-        if (!line) {
-          message = '물가에서 낚싯대를 던져야 해요.';
-          break;
-        }
-        if (profile.fishing && now <= profile.fishing.until) {
-          message = '이미 낚싯줄을 던졌어요.';
-          break;
-        }
-        profile.fishing = line;
-        mark('');
+        const outcome = fishingAction(
+          profile,
+          { actor: x == null || y == null ? null : { x, y }, now, walking, rodRequired: hasIslandFinish(space.map) },
+          m.action === 'cast'
+            ? { type: 'cast', target: typeof m.x === 'number' && typeof m.y === 'number' ? { x: m.x, y: m.y } : null }
+            : { type: m.action },
+        );
+        if (outcome.ok) mark(outcome.message);
+        else message = outcome.message;
         break;
       }
-      case 'reel': {
-        if (hasIslandFinish(space.map) && !ownsToolForAction(profile.pocket, 'reel')) {
-          message = '낚싯대가 필요해요.';
-          break;
-        }
-        const { x, y } = user.player;
-        const line = profile.fishing;
-        profile.fishing = null;
-        if (x != null && y != null && line && reelLine({ x, y }, line, now, walking)) {
-          const text = collectFish(profile, line);
-          award(profile, 'fish', now);
-          mark(text);
-        } else message = '물고기를 놓쳤어요.';
-        break;
-      }
-      case 'cancel-fishing':
-        profile.fishing = null;
-        mark('');
-        break;
       case 'farm': {
         const { x, y } = user.player;
         if (x == null || y == null || !walking.clear(x, y) || garden.blockedByObject(space.ground, x, y)) break;

@@ -25,15 +25,13 @@ import {
   CAST_RANGE,
   type Catches,
   canCast,
-  castLine,
   catchesSchema,
-  collectFish,
   FISH,
   type FishId,
   type Fishing,
   fishingPhase,
-  reelLine,
 } from '../shared/fishing';
+import { type FishingAction, fishingAction } from '../shared/fishing-action';
 import { needsPlacementSpace } from '../shared/furniture';
 import {
   cellAt,
@@ -824,7 +822,7 @@ export class Game {
   walkOut?: () => void;
 
   /** Solo play applies growth here; online the server does and the next state carries it back. */
-  private grow(event: 'fish' | 'fruit' | 'harvest'): void {
+  private grow(event: 'fruit' | 'harvest'): void {
     if (this.netStatus === 'solo') award(this.state, event, this.worldNow());
   }
 
@@ -1494,28 +1492,36 @@ export class Game {
     this.target = null;
     this.vx = this.vy = 0;
     if (this.netStatus !== 'solo') return void this.locationAction('cast', { ...spot });
-    this.state.fishing = castLine(this.p, spot, this.worldNow(), walking);
+    this.soloFishingAction({ type: 'cast', target: spot });
   }
 
   reel(): void {
     const line = this.state.fishing;
     if (!line) return;
     if (this.netStatus !== 'solo') return void this.locationAction('reel');
-    this.state.fishing = null;
-    const caught = reelLine(this.p, line, this.worldNow(), this.layout.walking);
-    this.showReel(line, caught);
-    if (caught) {
-      const message = collectFish(this.state, line);
-      if (!line.species) this.notice(message);
-      this.grow('fish');
-      this.save();
-    } else this.notice('물고기를 놓쳤어요.');
+    const { ok, message } = this.soloFishingAction({ type: 'reel' });
+    this.showReel(line, ok);
+    if (!ok || !line.species) this.notice(message);
+    if (ok) this.save();
   }
 
   cancelFishing(): void {
     if (!this.state.fishing) return;
+    if (this.netStatus === 'solo') {
+      this.soloFishingAction({ type: 'cancel-fishing' });
+      return;
+    }
     if (this.netStatus === 'online') this.locationAction('cancel-fishing');
+    // Hide the line while walking away; the shared outcome still comes from the server.
     this.state.fishing = null;
+  }
+
+  private soloFishingAction(action: FishingAction) {
+    return fishingAction(
+      this.state,
+      { actor: this.p, now: this.worldNow(), walking: this.layout.walking, rodRequired: this.gearMode },
+      action,
+    );
   }
 
   /** Explicit destinations do not use the equipped tool. */

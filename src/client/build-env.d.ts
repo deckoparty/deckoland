@@ -16,6 +16,7 @@ interface DeckoTestSnapshot {
   paid: number;
   fruit: number;
   fish: number;
+  catches: import('../shared/fishing').Catches;
   pocket: import('../shared/pocket').Pocket;
   fishing: import('../shared/fishing').Fishing | null;
   ground: import('../shared/gardening').GroundState;

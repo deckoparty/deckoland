@@ -517,9 +517,9 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
     islandDayStart(0) + ISLAND_DAY_MS / 2 + 3308,
   );
   await tapWorld(page, 510, 1350);
-  await page.waitForFunction(() => window.deckoTest.get().fishing, null, { timeout: 7000 });
-  expect(await page.evaluate(() => window.deckoTest.get().fishing)).toMatchObject({ species: 'clownfish' });
-  const biteAt = await page.evaluate(() => window.deckoTest.get().fishing!.biteAt);
+  await page.waitForFunction(() => window.deckoTest.get().fishing?.species, null, { timeout: 7000 });
+  // Pointer rounding can shift the cast point and draw a different sea fish.
+  const { species, biteAt } = (await page.evaluate(() => window.deckoTest.get().fishing))!;
   await page.evaluate((epoch) => {
     Date.now = () => epoch;
   }, biteAt + 1);
@@ -527,20 +527,24 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   await expect(page.locator('#actionLabel')).toHaveText('입질! 낚아채기', { timeout: 9000 });
   await page.screenshot({ path: testInfo.outputPath('shore-bite.png') });
   await page.keyboard.press('e');
-  await expect(page.locator('#note[data-catch]')).toHaveText('흰동가리 한 마리를 잡았어요!');
+  const catchToast = page.locator('#note[data-catch]');
+  await expect(catchToast).toHaveText(/^.+ 한 마리를 잡았어요!$/);
+  const fishName = (await catchToast.textContent())!.split(' 한 마리')[0]!;
+  const journalEntry = `${fishName} · 바다1마리`;
   await page.keyboard.press('q');
   await expect(page.locator('#bagFish')).toHaveText('5');
   await page.locator('#fishingJournal summary').click();
-  await expect(page.locator('#fishingCatches li').nth(0)).toHaveText('흰동가리 · 바다1마리');
+  await expect(page.locator('#fishingCatches li').nth(0)).toHaveText(journalEntry);
   await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
   await expect(page.locator('#fishingCatches')).toContainText('예전에 잡은 물고기2마리');
   await page.screenshot({ path: testInfo.outputPath('fishing-journal.png') });
   await page.reload();
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
+  expect(await page.evaluate(() => window.deckoTest.get().catches)).toEqual({ minnow: 2, [species!]: 1 });
   await page.click('#bagButton');
   await expect(page.locator('#bagFish')).toHaveText('5');
   await page.locator('#fishingJournal summary').click();
-  await expect(page.locator('#fishingCatches')).toContainText('흰동가리 · 바다1마리');
+  await expect(page.locator('#fishingCatches')).toContainText(journalEntry);
   await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
 });
 

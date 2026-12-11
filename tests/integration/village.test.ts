@@ -341,13 +341,14 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   const cast = await a.action('cast-pond', 'cast', water);
   expect(cast.ok).toBe(true);
   await wait(Math.max(0, cast.self.fishing!.biteAt - Date.now() + 45));
-  const caught = await a.action('reel-south', 'reel');
+  const caught = await a.action('reel-pond', 'reel');
   const species = cast.self.fishing!.species;
   expect(FISH[species].water).toBe('pond');
-  expect(caught.self.fish).toBe(1);
-  expect(caught.self.catches[species]).toBe(1);
-  expect((await a.action('reel-south', 'reel')).self.catches[species]).toBe(1);
-  expect((await a.action('reel-again', 'reel')).ok).toBe(false);
+  expect(caught).toMatchObject({ ok: true, self: { fish: 1, catches: { [species]: 1 }, fishing: null } });
+  expect(caught.self.xp).toBeGreaterThan(cast.self.xp!);
+  const reward = { fish: 1, catches: caught.self.catches, xp: caught.self.xp };
+  expect(await a.action('reel-pond', 'reel')).toMatchObject({ ok: true, self: reward });
+  expect(await a.action('reel-again', 'reel')).toMatchObject({ ok: false, self: reward });
   b.send({ type: 'sync' });
   expect((await b.get<{ self: Welcome['self'] }>('state')).self.fish).toBe(0);
 
