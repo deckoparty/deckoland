@@ -11,10 +11,12 @@ Phaser 4.2 + Cloudflare Workers(Durable Objects, SQLite) 기반의 공유 스페
 
 ## 요구 사항
 
-- Bun 1.4 (패키지, 빌드, 테스트 러너). 버전은 `.bun-version`에 고정되어 있고 CI도 같은 파일을 읽습니다.
-- Node 24 — Wrangler와 Playwright는 Node CLI입니다. `bunx wrangler …`, `bunx playwright …`로 실행하면 Node에서 돕니다.
+- Bun 1.4.5 (패키지, 빌드, 테스트 러너). CI는 `.bun-version`에 고정된 버전을 씁니다.
+- Node 26.15.0 LTS (Lithium). 웹·iOS·데스크톱 CI와 로컬 개발이 모두 `.nvmrc`를 읽습니다. nvm을 쓴다면 `nvm install && nvm use`로 맞춥니다. Wrangler, Playwright와 Capacitor CLI는 Node에서 실행합니다.
 - TypeScript 7 (Go 네이티브 `tsc`) — 타입 검사(`--noEmit`)에만 씁니다. 번들링은 Bun(클라이언트), Wrangler(워커), Playwright(테스트)가 각자 합니다.
 - [Tiled](https://www.mapeditor.org/) — 마을 지도 편집용(없어도 실행 가능)
+
+버전 호환성과 유지 이유는 [의존성 점검](docs/DEPENDENCIES.md)에 정리했습니다.
 
 ## 명령
 
