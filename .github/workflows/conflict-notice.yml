@@ -6,9 +6,10 @@ name: conflict-notice
 on:
   push:
     branches: [main]
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  # Public GitHub repositories restrict pull_request_target by default. Scan new
+  # or already conflicting PRs periodically without changing that Actions policy.
+  schedule:
+    - cron: "7,22,37,52 * * * *"
   # Direct bot merges suppress the push event; automerge dispatches this scan.
   workflow_dispatch:
 
@@ -36,7 +37,7 @@ jobs:
           set -euo pipefail
           LABEL='충돌'
           MARK='<!-- conflict-notice -->'
-          gh label create "$LABEL" --color d93f0b --description 'main 과 충돌해 병합할 수 없음' --force >/dev/null
+          label_ready=false
 
           # GitHub 은 충돌 여부를 요청할 때 계산하므로 UNKNOWN 이면 잠시 뒤 다시 본다.
           state_of() {
@@ -54,6 +55,10 @@ jobs:
             labeled=$(gh pr view "$pr" --json labels -q "[.labels[].name]|index(\"$LABEL\")!=null")
             if [[ "$state" == CONFLICTING ]]; then
               if [[ "$labeled" != true ]]; then
+                if [[ "$label_ready" == false ]]; then
+                  gh label create "$LABEL" --color d93f0b --description 'main 과 충돌해 병합할 수 없음' --force >/dev/null
+                  label_ready=true
+                fi
                 gh pr edit "$pr" --add-label "$LABEL" >/dev/null
                 gh pr comment "$pr" --body "$MARK
           main 과 충돌해서 자동 병합되지 않습니다. 이 PR 을 작업하는 사람이나 AI 에이전트는 아래대로 직접 풀어 주세요.
