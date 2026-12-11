@@ -3,6 +3,7 @@ import type { Game } from '../app';
 import { CHANGELOG } from '../changelog';
 import { applyUpdate, checkUpdate, DESKTOP_WALK } from '../desktop';
 import { buttonEl, el, inputEl } from './dom';
+import { mountSkillMap } from './skill-map';
 
 const KEY = 'deckoland-dark';
 
@@ -112,33 +113,15 @@ export function mountAppSettings(game: Game): void {
     };
   }
 
-  const skills = el('skillPanel');
-  const skillButton = buttonEl('skillButton');
-  const skillClose = buttonEl('skillClose');
-  const openSkills = (on: boolean, restoreFocus = true): void => {
-    skills.hidden = !on;
-    skillButton.setAttribute('aria-expanded', String(on));
-    if (on) skillClose.focus();
-    else if (restoreFocus) skillButton.focus();
-  };
-  skillButton.onclick = () => openSkills(skills.hidden !== false);
-  skillClose.onclick = () => openSkills(false);
+  const skillMap = mountSkillMap();
   panel.addEventListener('pointerdown', (event) => {
     if (event.target === panel) {
       open(false);
       button.focus();
     }
   });
-  skills.addEventListener('pointerdown', (event) => {
-    if (event.target === skills) openSkills(false);
-  });
   document.addEventListener('keydown', (event) => {
-    if (!skills.hidden && event.key === 'Tab') {
-      event.preventDefault();
-      skillClose.focus();
-    }
     if (event.key !== 'Escape') return;
-    if (!skills.hidden) openSkills(false);
     if (!panel.hidden) {
       open(false);
       button.focus();
@@ -149,6 +132,6 @@ export function mountAppSettings(game: Game): void {
     const show = Boolean(game.indoors) && !game.modal && !game.arriving;
     if (box.hidden === show) box.hidden = !show;
     if (!show && !panel.hidden) open(false);
-    if (!show && !skills.hidden) openSkills(false, false);
+    if (!show && skillMap.dialog.open) skillMap.close(false);
   }, 200);
 }

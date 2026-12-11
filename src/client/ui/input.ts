@@ -2,6 +2,7 @@
 import { TOOLS, type Tool } from '../../shared/gardening';
 import type { Game } from '../app';
 import { buttonEl, el } from './dom';
+import { moveSkillFocus } from './skill-map';
 
 export interface InputActions {
   act(): void;
@@ -72,7 +73,7 @@ export class Input {
   private bindKeyboard(): void {
     const game = this.game;
     window.addEventListener('keydown', (e) => {
-      if (game.arriving || e.defaultPrevented) return;
+      if (game.arriving || e.defaultPrevented || el<HTMLDialogElement>('skillPanel').open) return;
       if (e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey) game.recordActivity();
       const composing = e.isComposing || game.composing || e.keyCode === 229;
       if (e.key === 'Escape') {
@@ -238,6 +239,18 @@ export class Input {
     const buttons = gp.buttons.map((b) => b.pressed);
     const pressed = (i: number) => !!buttons[i] && !this.gamePadPrev[i];
     if (buttons.some((_, i) => pressed(i))) game.recordActivity();
+    const skillMap = el<HTMLDialogElement>('skillPanel');
+    if (skillMap.open) {
+      if (pressed(1)) skillMap.close();
+      else if (pressed(0) && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
+      else if (pressed(12)) moveSkillFocus(skillMap, 'ArrowUp');
+      else if (pressed(13)) moveSkillFocus(skillMap, 'ArrowDown');
+      else if (pressed(14)) moveSkillFocus(skillMap, 'ArrowLeft');
+      else if (pressed(15)) moveSkillFocus(skillMap, 'ArrowRight');
+      this.gamePad = null;
+      this.gamePadPrev = buttons;
+      return;
+    }
     if (game.hut) {
       if (pressed(1) || pressed(9)) this.actions.leaveHut();
       const x = (buttons[15] ? 1 : 0) - (buttons[14] ? 1 : 0) + (gp.axes[0] ?? 0);

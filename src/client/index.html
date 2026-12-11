@@ -138,7 +138,7 @@
           <strong id="appCoins"></strong>
           <small id="appIncome"></small>
         </div>
-        <button id="skillButton" type="button" class="glass" aria-label="스킬트리" aria-haspopup="dialog" aria-controls="skillPanel" aria-expanded="false" title="스킬트리">
+        <button id="skillButton" type="button" class="glass" aria-label="성장 지도" aria-haspopup="dialog" aria-controls="skillPanel" aria-expanded="false" title="성장 지도">
           <svg viewBox="20 2 50 38" aria-hidden="true"><path d="M24 28c-3-5 0-11 6-13 2-8 8-11 13-9 6 1 8 7 13 7 4 0 7-4 5-8 8 7 3 15-5 15v8z" fill="currentColor" stroke="none"/><path d="M32 21v1m12-1v1" stroke="#fff8e7" stroke-width="3" stroke-linecap="round"/></svg>
         </button>
         <button id="appSettingsButton" type="button" class="glass" aria-label="설정" aria-haspopup="true" aria-expanded="false">
@@ -186,20 +186,65 @@
         </div>
       </div>
 
-      <div id="skillPanel" class="app-settings-overlay" hidden>
-        <div class="app-settings-card glass" role="dialog" aria-modal="true" aria-labelledby="skillTitle">
-          <header>
-            <h2 id="skillTitle">스킬트리</h2>
-            <button id="skillClose" type="button" aria-label="닫기">×</button>
-          </header>
-          <p class="app-skill-intro">레벨과 코인으로 덱코를 더 빠르게 키울 수 있게 준비하고 있어요.</p>
-          <ul class="app-skills">
-            <li><b>코인 더 빨리 쌓기</b><small>1분마다 받는 코인이 늘어나요</small><em>준비 중</em></li>
-            <li><b>농사 더 빠르게</b><small>작물이 더 빨리 자라요</small><em>준비 중</em></li>
-            <li><b>속도 올리기</b><small>덱코가 더 빠르게 움직여요</small><em>준비 중</em></li>
-          </ul>
+      <dialog id="skillPanel" class="skill-map" aria-labelledby="skillTitle" aria-describedby="skillKeys">
+        <header class="skill-map-head">
+          <h2 id="skillTitle">성장 지도</h2>
+          <p id="skillKeys" class="sr-only">방향키로 아이디어를 찾고 Enter로 설명을 확인할 수 있어요.</p>
+          <button id="skillClose" type="button" aria-label="성장 지도 닫기">×</button>
+        </header>
+        <div class="skill-map-art" role="group" aria-label="성장 아이디어">
+          <svg class="skill-map-land" viewBox="0 0 640 318" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <pattern id="skillLawn" width="21" height="19" patternUnits="userSpaceOnUse"><path d="M4 15l2-2 2 2M14 4l1-1" fill="none" stroke="#fbf2c4" stroke-opacity=".27" stroke-width="1.1" stroke-linecap="round"/></pattern>
+            </defs>
+            <rect width="640" height="318" fill="#9daf7e"/>
+            <path d="M0 0h640v127c-80 9-126-27-174-45-58-23-103-13-157 7-44 16-122 27-171 7C85 72 58 45 0 59Z" fill="#728e68"/>
+            <path d="M0 0h640v59c-50 11-96 4-150-23C456 20 411 17 379 27c-60 19-110 44-175 44C119 70 86 25 0 37Z" fill="#668563"/>
+            <path d="M0 236c55-24 75-24 128-11s94 44 178 25c73-17 148-35 214-1 34 17 66 35 120 29v40H0Z" fill="#8da678"/>
+            <path d="M0 250c41-18 77-18 122-5 66 19 122 44 213 18 58-17 120-26 169-4 46 21 72 39 136 31v28H0Z" fill="#77946e"/>
+            <rect width="640" height="318" fill="url(#skillLawn)"/>
+            <path d="M0 123c36-10 72-8 101 8 28 16 58 20 85 6 24-12 46-7 70 12 31 25 57 41 105 33 74-13 127-49 188-44 37 3 58 17 91 12" fill="none" stroke="#d3d59c" stroke-width="52" opacity=".72"/>
+            <path d="M0 121c36-10 72-8 101 8 28 16 58 20 85 6 24-12 46-7 70 12 31 25 57 41 105 33 74-13 127-49 188-44 37 3 58 17 91 12" fill="none" stroke="#638d8a" stroke-width="39"/>
+            <path d="M0 119c36-10 72-8 101 8 28 16 58 20 85 6 24-12 46-7 70 12 31 25 57 41 105 33 74-13 127-49 188-44 37 3 58 17 91 12" fill="none" stroke="#81a8a0" stroke-width="31"/>
+            <path d="M22 116q20-6 36 1m68 29q15 7 24 4m41-22q12-6 22-4m81 43q14 9 26 9m102-11q15-5 25-11m86-20q15-2 26 0m50 13q8 2 15 2" fill="none" stroke="#b0c7aa" stroke-opacity=".78" stroke-linecap="round" stroke-width="1.8"/>
+            <g fill="none" stroke="#dacc9a" stroke-linecap="round" stroke-width="9" opacity=".9">
+              <path d="M-9 218q33-31 57-29t55 15m116 17q27-7 52 11t44 24"/>
+              <path d="M264-5q9 36 31 48m65 19q35 15 44 45"/>
+              <path d="M419 250q37-21 56-16m82-24q12-22 45-24l47-6"/>
+            </g>
+            <g fill="none" stroke="#997e58" stroke-linecap="round" stroke-dasharray="1 7" stroke-width="1.6" opacity=".62">
+              <path d="M-9 218q33-31 57-29t55 15m116 17q27-7 52 11t44 24"/>
+              <path d="M264-5q9 36 31 48m65 19q35 15 44 45"/>
+              <path d="M419 250q37-21 56-16m82-24q12-22 45-24l47-6"/>
+            </g>
+            <g fill="#5d8061" stroke="#688565" stroke-width="2">
+              <path d="M37 64q-7-12 3-19 0-7 8-11 14-3 17 8 9 6 3 16-6 11-31 6Zm30-20q-3-9 3-12 1-9 10-10 10 2 10 10 7 5 2 13-6 8-25-1Z"/>
+              <path d="M560 85q-6-8 2-16 1-10 10-11 10 0 12 9 9 5 3 14-7 8-27 4Zm29-17q-6-8 1-15 0-8 8-11 9-1 11 9 8 5 3 13-5 8-23 4Z"/>
+              <path d="M75 278q-6-9 1-16 2-10 12-8 9 0 12 7 9 6 3 13-6 8-28 4Zm21 13q-5-7 2-14 0-8 8-9 10 0 12 9 6 3 3 10-4 7-25 4Z"/>
+              <path d="M536 280q-3-8 4-12 4-7 12-6 6 2 8 7 6 3 2 10-7 7-26 1Z"/>
+            </g>
+            <g fill="#e1d2a5">
+              <path d="M191 72l7-4 8 6-6 7-11-2zM211 81l5-2 4 6-5 4-6-3zM454 119l5-5 8 4-4 8-9-2zM386 223l8-3 8 4-5 7-11-2zM615 230l7-1 4 5-5 6-8-4z"/>
+              <circle cx="218" cy="251" r="2"/><circle cx="227" cy="245" r="1.6"/><circle cx="399" cy="91" r="2.2"/><circle cx="403" cy="96" r="1.5"/>
+            </g>
+            <path d="M33 32v27m-8-13h16m-8-14l-4 9 8-1Z" stroke="#f4e9c4" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".86"/>
+          </svg>
+          <button class="skill-node skill-node--coin" type="button" data-skill="coin" aria-label="코인 더 빨리 쌓기" aria-pressed="true">
+            <span class="skill-glyph"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="28" rx="11" ry="4"/><path d="M9 23v5m22-5v5"/><ellipse cx="20" cy="22" rx="11" ry="4"/><path d="M14 15v-4m12 4v-4"/><ellipse cx="20" cy="11" rx="6" ry="3"/><path d="M14 15c3 3 9 3 12 0"/></svg></span><span class="skill-region">살림</span>
+          </button>
+          <button class="skill-node skill-node--farm" type="button" data-skill="farm" aria-label="농사 더 빠르게" aria-pressed="false" tabindex="-1">
+            <span class="skill-glyph"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 31V19c.3-7 5-11 12-11-.4 7-4.8 12-12 12-7 0-11-3.5-11-10 6.9 0 11 3.4 11 9m-9 13h18m-15-5 3 1m6 1 3-1"/></svg></span><span class="skill-region">텃밭</span>
+          </button>
+          <button class="skill-node skill-node--walk" type="button" data-skill="walk" aria-label="속도 올리기" aria-pressed="false" tabindex="-1">
+            <span class="skill-glyph"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 26c2-3 4-2 6-4l4-9 6 3-2 7 5 4c2 2 1 5-2 5H11c-3 0-4-3-2-5Zm9-8 4 2m-5 2 4 2M9 15h8m-12 5h9m-7 12h21"/></svg></span><span class="skill-region">산책</span>
+          </button>
         </div>
-      </div>
+        <div class="skill-sheet" aria-live="polite" aria-atomic="true">
+          <h3 id="skillDetail">코인 더 빨리 쌓기</h3>
+          <span class="skill-status">준비 중</span>
+          <p id="skillDescription">일하는 동안 받는 코인을 늘리는 기능이에요.</p>
+        </div>
+      </dialog>
 
       <dialog id="arrival" aria-labelledby="arrival-title">
         <div id="setup-preview" class="setup-preview" aria-hidden="true">
