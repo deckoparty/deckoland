@@ -1,14 +1,7 @@
 // Viewport-only atmosphere: sky tint, rain and snow on a transparent canvas.
 // It never touches the world or input; the clock and forecast only decide what to draw.
 
-import {
-  resolveSky,
-  type Sky,
-  type TimeOfDay,
-  type TimeSetting,
-  type WeatherKind,
-  type WeatherSetting,
-} from '../../shared/island-sky';
+import { resolveSky, type Sky, type TimeSetting, type WeatherKind, type WeatherSetting } from '../../shared/island-sky';
 import type { SeasonSetting } from '../../shared/seasons';
 import { type Color, inLightingPalette, type LightPalette, lightPalette } from './lighting';
 import { flakes, snowLayers } from './snowfall';
