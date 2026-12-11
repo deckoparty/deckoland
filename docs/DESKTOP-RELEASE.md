@@ -16,3 +16,11 @@
 저장소의 비밀이 아닌 변수 `DESKTOP_AUTO_SCHEDULE_ENABLED=true`를 승인하면 main CI가 성공할 때 **Announce a reviewed desktop version**이 실행됩니다. 승인된 `desktop-release` 환경에서 양쪽 OS 서명이 켜져 있고 Tauri 업데이트 공개키가 설정돼 있을 때만 태그 후보를 확인합니다. 현재 main과 정확히 같은 SHA의 실제 CI와 집계 검사만 인정합니다. 앱 소스에 이미 반영된 새 버전이 기존 태그보다 높을 때만 `vX.Y.Z` 태그를 한 번 만들고 main의 릴리즈 워크플로를 호출합니다. 태그 규칙이 GitHub Actions 토큰의 생성을 차단하면 실패로 멈추며, 규칙 우회나 PAT를 쓰지 않습니다. 이미 있는 태그는 덮어쓰지 않습니다. 태그를 만든 뒤 일시적으로 작업을 호출하지 못하면 재시도하며, 같은 SHA의 같은 태그에 작업 기록이나 릴리즈가 없을 때만 CI 재실행으로 복구합니다. 작업이 이미 실패·취소된 경우에는 보호된 main에서 **Publish signed desktop release**를 같은 태그로 직접 다시 실행하세요. 실행 중이거나 성공한 작업이 있으면 중복 실행되지 않습니다.
 
 Decko의 매 병합 패치 버전 증가와 달리, 덱코랜드는 **검토하여 올린 소스 버전만 자동으로 태그**로 만듭니다. 게임 변경마다 새 버전을 만들거나 iOS 버전을 자동 수정하지 않습니다. 태그 자동 생성과 별개로 `DESKTOP_AUTO_PUBLISH_ENABLED`가 꺼져 있으면 검증이 성공해도 GitHub에는 초안만 남습니다.
+
+## 일반 GitHub 다운로드 (인앱 업데이트와 별도)
+
+`DESKTOP_DOWNLOADS_ENABLED=true`를 승인한 경우에만 **Publish desktop GitHub downloads**가 작동합니다. 쓰기 작업은 보호된 main만 허용하는 `desktop-downloads` 환경에서 실행합니다. 현재 main의 실제 CI와 운영 배포 작업이 성공했고, 마지막 공개 버전 이후 데스크톱 소스나 빌드 입력이 바뀌었을 때만 동작합니다. 같은 커밋이나 문서·워크플로만 바뀐 커밋에는 발행하지 않습니다. 기존 릴리즈에 `latest.json`이 있으면 이 경로로 Latest를 변경하지 않습니다. 서명 업데이트 환경과 키는 공유하지 않습니다.
+
+빌드 번호는 검토된 소스 버전과 GitHub 태그·릴리즈 중 가장 높은 정식 SemVer의 다음 패치입니다. 태그는 검토된 소스 커밋을 가리킵니다. CI는 별도 체크아웃에서 `bun scripts/desktop-download-version.ts stamp <sourceVersion> <desktopVersion>`으로 package/Cargo/Cargo.lock/Tauri의 데스크톱 버전을 맞춘 뒤 빌드합니다. main이나 iOS 버전은 수정하지 않습니다. 같은 바이너리 버전을 재현하려면 태그를 체크아웃하고 `BUILD-INFO.json`의 두 버전으로 위 명령을 실행하세요. 소스와 설치 파일 체크섬은 릴리즈에 포함됩니다.
+
+`Deckoland vX.Y.Z` Latest는 초기에는 **미서명 Windows x64 수동 다운로드**만 제공합니다. Windows SmartScreen 경고가 나올 수 있습니다. Mac은 서명·공증한 동일 버전의 DMG를 기존 Mac Studio 경로로 별도 검증하기 전까지 올리지 않습니다. 공증을 마쳤을 때 담당자가 해당 릴리즈에 Mac 파일과 체크섬을 별도로 첨부합니다. 서명된 업데이트 매니페스트나 자동 업데이트는 이 경로에서 발행하지 않습니다. 업로드 실패 후 태그나 미공개 초안만 남으면 자동 재할당하지 않습니다. 운영자가 기존 공개 버전·자산을 덮어쓰지 않는지 확인하고, 해당 초안을 수동 복구하거나 새 실제 소스 변경에서 재시도하세요.
