@@ -13,6 +13,7 @@ export async function readAccount(): Promise<AccountState> {
 }
 
 export function googleSignIn(room = '', link = false): void {
+  if (__IOS_SOLO__) return;
   const query = new URLSearchParams();
   if (room) query.set('room', room);
   if (link && room) query.set('intent', 'link');

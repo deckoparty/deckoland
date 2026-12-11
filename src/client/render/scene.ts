@@ -81,6 +81,8 @@ export class VillageScene extends Phaser.Scene {
   private decorations: Phaser.GameObjects.Image[] = [];
   private postboxes: Phaser.GameObjects.Image[] = [];
   private newLetter!: Phaser.GameObjects.Graphics;
+  /** Night mode: a dusk wash over the village, below the lit home cutaway. */
+  private nightWash?: Phaser.GameObjects.Rectangle;
 
   constructor(client: Client) {
     super({ key: 'village' });
@@ -159,6 +161,13 @@ export class VillageScene extends Phaser.Scene {
         .setDepth(box.y + 0.25)
         .setVisible(false);
     });
+    if (APP_MODE)
+      this.nightWash = this.add
+        .rectangle(-6000, -6000, 12000, 12000, 0x010208, 0.96)
+        .setOrigin(0)
+        .setScrollFactor(0)
+        .setDepth(FOCUS_DEPTH - 0.5)
+        .setVisible(false);
     this.newLetter = this.add.graphics().setDepth(FOCUS_DEPTH - 1);
     this.newLetter
       .fillStyle(0xffe3a5)
@@ -768,6 +777,9 @@ export class VillageScene extends Phaser.Scene {
       const visible = roomAlpha > 0 && i === game.slot;
       for (const layer of layers) layer.setVisible(visible).setAlpha(roomAlpha);
     }
+
+    const night = !!this.nightWash && document.documentElement.classList.contains('dark');
+    this.nightWash?.setVisible(night);
 
     const hover = this.hover && !game.walked && game.t - this.hover.at < 2 ? this.hover.screen : null;
     this.garden.paint(

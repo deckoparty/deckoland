@@ -14,7 +14,7 @@ export const DESKTOP = !!tauri;
 /** Only the Windows bundle has the opt-in interactive desktop overlay. */
 export const DESKTOP_WALK = DESKTOP && /^Win/i.test(navigator.platform);
 /** Keep the complete offline game in the existing non-Windows bundle. */
-export const APP_MODE = DESKTOP_WALK || new URLSearchParams(location.search).has('app');
+export const APP_MODE = !__IOS_SOLO__ && (DESKTOP_WALK || new URLSearchParams(location.search).has('app'));
 
 /** A cropped picture of the player's Decko, exactly as dressed in the game, for the desktop overlay. */
 export function petImage(painter: PropsPainter, kind: string, accessory: string, color: string): string {

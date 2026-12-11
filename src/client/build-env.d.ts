@@ -1,5 +1,6 @@
 // Build-time constants, replaced by `scripts/build.ts` for each output target.
 declare const __BUILD_TARGET__: 'web' | 'solo' | 'ios';
+declare const __IOS_SOLO__: boolean;
 
 // Bun's bundler turns image imports into hashed URLs; the single-file build inlines them as data URLs.
 declare module '*.webp' {

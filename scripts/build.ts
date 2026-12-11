@@ -22,6 +22,7 @@ export const WEB_OUTDIR = path.join(root, 'dist');
 const IOS_OUTDIR = path.join(root, 'dist-ios');
 
 interface BuildOptions {
+  iosSolo?: boolean;
   target: 'web' | 'solo' | 'ios';
   gridPreview?: boolean;
   minify?: boolean;
@@ -34,7 +35,9 @@ export async function buildClient({
   minify = true,
   sourcemap = false,
   gridPreview = false,
+  iosSolo = false,
 }: BuildOptions): Promise<BuildOutput> {
+  if (iosSolo && (target !== 'ios' || simulatorPort)) throw new Error('External iOS build must be offline');
   const result = await Bun.build({
     entrypoints: [path.join(root, 'src/client/index.html')],
     outdir: target === 'ios' ? IOS_OUTDIR : target === 'web' ? WEB_OUTDIR : undefined,
@@ -42,7 +45,8 @@ export async function buildClient({
     minify,
     sourcemap: sourcemap ? 'linked' : 'none',
     define: {
-      __BUILD_TARGET__: JSON.stringify(target),
+      __BUILD_TARGET__: JSON.stringify(iosSolo ? 'solo' : target),
+      __IOS_SOLO__: JSON.stringify(iosSolo),
       __IOS_TEST_PORT__: JSON.stringify(target === 'ios' ? (simulatorPort ?? '') : ''),
       __GRID_PREVIEW__: JSON.stringify(gridPreview && target === 'solo'),
       __UPGRADE_SAVED_ISLANDS__: JSON.stringify(process.env.DECKO_KEEP_LEGACY_CLIENT !== '1'),
@@ -53,6 +57,18 @@ export async function buildClient({
   if (!result.success) {
     for (const log of result.logs) console.error(log);
     throw new Error(`${target} build failed`);
+  }
+  if (iosSolo) {
+    const html = path.join(IOS_OUTDIR, 'index.html');
+    const source = await Bun.file(html).text();
+    if (!source.includes('<head>')) throw new Error('Missing external build CSP insertion point');
+    await writeFile(
+      html,
+      source.replace(
+        '<head>',
+        '<head>\n    <meta name="deckoland-distribution" content="solo-external"/>\n    <meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'; base-uri \'none\'; object-src \'none\'"/>',
+      ),
+    );
   }
   return result;
 }
@@ -121,9 +137,9 @@ async function writeSingleFile(): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  if (args.has('--ios')) {
+  if (args.has('--ios') || args.has('--ios-solo')) {
     await rm(IOS_OUTDIR, { recursive: true, force: true });
-    await buildClient({ target: 'ios' });
+    await buildClient({ target: 'ios', iosSolo: args.has('--ios-solo') });
     const licenses = path.join(IOS_OUTDIR, 'licenses');
     await mkdir(licenses, { recursive: true });
     for (const license of ['phaser.txt', 'zod.txt', 'simplewebauthn.txt']) {
