@@ -44,6 +44,7 @@ export const actionSchema = z.object({
   roof: z.unknown().optional(),
   decor: z.unknown().optional(),
   name: z.unknown().optional(),
+  food: z.unknown().optional(),
 });
 
 export const passkeyMode = z.enum(['register', 'sign-in']);

@@ -30,3 +30,44 @@ test('the app window replaces the slot bar with four shortcuts; the manual holds
   await page.locator('#tileCamera').click();
   expect((await download).suggestedFilename()).toMatch(/^deckoland-.*\.png$/);
 });
+
+test('in the app window the storage has no quick-slot row and asks before using a thing', async ({ page }) => {
+  const seed = 'e9553817880e93a3b5c1113df5d3a0f5';
+  await page.setViewportSize({ width: 400, height: 640 });
+  await page.goto('/?test&app');
+  await page.waitForFunction(() => window.deckoTest);
+  await page.evaluate((id) => {
+    localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { id, title: '소나무섬', mode: 'solo' } }));
+    localStorage.setItem(
+      `deckoland-solo-${id}`,
+      JSON.stringify({
+        name: '솔이',
+        map: { version: 3, seed: id },
+        pocket: { seeds: 12, saplings: 0, benches: 0, mats: 0, hoes: 1, rods: 1, flowers: 0, mailboxes: 0 },
+        harvest: 0,
+        fruit: 2,
+        hunger: 40,
+        weather: 'clear',
+        time: 'day',
+      }),
+    );
+  }, seed);
+  await page.reload();
+  await page.waitForFunction(() => window.deckoTest);
+  await page.evaluate(() => window.deckoTest.act('home'));
+  await page.waitForTimeout(2500);
+  await page.locator('#app-village').click();
+  await page.locator('#dockBag').click();
+  await expect(page.locator('.inventory-quick-label')).toBeHidden();
+  const stash = (item: string) => page.locator(`#bagSlots [data-bag-cell]:has([data-item="${item}"])`);
+  // Seeds only work next to a tilled bed.
+  await stash('seeds').click();
+  await expect(page.locator('#itemAskText')).toHaveText('여기선 못 써요. 밭에서 써 보세요.');
+  await expect(page.locator('#itemAskButtons')).toBeHidden();
+  // Fruit asks whether to eat it, and eating fills hunger.
+  await stash('fruit').click();
+  await expect(page.locator('#itemAskText')).toHaveText('과일을(를) 먹을까요?');
+  await page.locator('#itemAskYes').click();
+  await expect(page.locator('#itemAskText')).toContainText('맛있게 먹었어요');
+  expect(await page.evaluate(() => window.deckoTest.get().fruit)).toBe(1);
+});

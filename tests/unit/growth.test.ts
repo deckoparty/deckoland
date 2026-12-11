@@ -3,6 +3,7 @@ import {
   award,
   beginWalk,
   careBonus,
+  eat,
   endWalk,
   levelFor,
   levelProgress,
@@ -71,4 +72,15 @@ describe('needs', () => {
 
 test('damaged saves fall back to a fresh Decko', () => {
   expect(loadGrowth({ xp: 'x', hunger: -4, affection: 900 })).toMatchObject({ xp: 0, hunger: 0, affection: 100 });
+});
+
+test('eating fills hunger without experience and stops when full', () => {
+  const g = newGrowth();
+  g.hunger = 50;
+  expect(eat(g, 'fish', 1000)).toBe(9);
+  expect(g.hunger).toBe(59);
+  expect(g.xp).toBe(0);
+  g.hunger = 98;
+  expect(eat(g, 'fruit', 1000)).toBe(2);
+  expect(eat(g, 'fruit', 1000)).toBe(0);
 });

@@ -19,7 +19,7 @@ import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
-import { award, beginWalk, endWalk, type Growth, newGrowth, viewGrowth } from '../shared/growth';
+import { award, beginWalk, eat, endWalk, type Growth, isFood, newGrowth, viewGrowth } from '../shared/growth';
 import { settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
 import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
@@ -103,6 +103,7 @@ export interface ActionInput {
   roof?: unknown;
   decor?: unknown;
   name?: unknown;
+  food?: unknown;
 }
 
 export function createProfile(hash: string, slot: number, name: string, purchaseOnly = false): Profile {
@@ -504,6 +505,25 @@ export function applyAction(
         setDoor(user, walking);
         mark('', false, true);
         break;
+      case 'eat': {
+        const food = m.food;
+        if (!isFood(food)) {
+          message = '먹을 수 없는 물건이에요.';
+          break;
+        }
+        if (profile[food] <= 0) {
+          message = '먹을 게 없어요.';
+          break;
+        }
+        const filled = eat(profile, food, now);
+        if (filled <= 0) {
+          message = '배가 불러서 더 먹을 수 없어요.';
+          break;
+        }
+        profile[food]--;
+        mark(`맛있게 먹었어요. 배고픔 +${filled}`);
+        break;
+      }
       case 'walk-start':
       case 'walk-end': {
         if (!user.player.autoWorking) {

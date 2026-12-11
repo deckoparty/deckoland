@@ -3815,3 +3815,27 @@ html.app #appDock svg {
 .pocket-pages button:disabled {
   opacity: 0.45;
 }
+/* Storage in the app window: no quick-slot row, tap a thing to be asked about using it. */
+html.app .inventory-quick-label {
+  display: none;
+}
+.item-ask {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-weight: 750;
+}
+.item-ask p {
+  margin: 0;
+}
+.item-ask > div {
+  display: flex;
+  gap: 8px;
+}
+.item-ask[hidden],
+.item-ask > div[hidden] {
+  display: none;
+}

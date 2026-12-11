@@ -121,3 +121,16 @@ export function viewGrowth(g: Growth, now: number): Growth {
   settleGrowth(copy, now);
   return copy;
 }
+
+/** Eating raises hunger only; experience comes from growing and catching the food, not from eating it. */
+export const FOOD_HUNGER = { fruit: 6, fish: 9, harvest: 8 } as const;
+export type Food = keyof typeof FOOD_HUNGER;
+export const isFood = (value: unknown): value is Food => typeof value === 'string' && Object.hasOwn(FOOD_HUNGER, value);
+
+/** Returns how much hunger was filled; 0 when already full (the food is then not used up). */
+export function eat(g: Growth, food: Food, now: number): number {
+  settleGrowth(g, now);
+  const before = g.hunger;
+  g.hunger = Math.min(MAX_STAT, g.hunger + FOOD_HUNGER[food]);
+  return g.hunger - before;
+}

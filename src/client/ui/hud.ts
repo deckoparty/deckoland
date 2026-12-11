@@ -342,6 +342,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     cell.button.onclick = (event) => {
       if (swallowDragClick) return;
       const absolute = bagIndex(i);
+      if (APP_MODE) return askUse(absolute);
       const item = farmItemChoice(slots[absolute]);
       if (moving < 0 && item && !event.shiftKey) {
         activeSlot = absolute < QUICK_COUNT ? absolute : -1;
@@ -361,6 +362,76 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     slotsPicker.append(cell.button);
     return cell;
   });
+
+  // App window: tapping a thing in the storage asks whether to use it, instead of arranging slots.
+  const itemAsk = el('itemAsk');
+  const closeAsk = (): void => {
+    itemAsk.hidden = true;
+  };
+  function showAsk(text: string, yes: () => string | undefined): void {
+    el('itemAskText').textContent = text;
+    el('itemAskButtons').hidden = false;
+    itemAsk.hidden = false;
+    buttonEl('itemAskYes').onclick = () => {
+      const result = yes();
+      if (result) {
+        el('itemAskText').textContent = result;
+        el('itemAskButtons').hidden = true;
+      } else closeAsk();
+    };
+    buttonEl('itemAskNo').onclick = closeAsk;
+  }
+  function showNote(text: string): void {
+    showAsk(text, () => undefined);
+    el('itemAskButtons').hidden = true;
+  }
+  function askUse(index: number): void {
+    const item = slots[index];
+    closeAsk();
+    if (!item) return;
+    const name = ITEM_LABEL[item];
+    if (item === 'fruit' || item === 'fish' || item === 'harvest') {
+      showAsk(`${name}을(를) 먹을까요?`, () => game.eat(item));
+      return;
+    }
+    const farm = farmItemChoice(item);
+    if (farm) {
+      showAsk(`${name}을(를) 쓸까요?`, () => {
+        closePanel();
+        game.chooseFarm(farm.op, 'crop' in farm ? farm.crop : undefined);
+        return undefined;
+      });
+      return;
+    }
+    if (item === 'seeds') {
+      if (!game.sowSpot()) {
+        showNote('여기선 못 써요. 밭에서 써 보세요.');
+        return;
+      }
+      showAsk('씨앗을 심을까요?', () => {
+        equip('hand');
+        closePanel();
+        if (!game.useSeeds()) game.notice('여기선 못 써요.');
+        return undefined;
+      });
+      return;
+    }
+    if (item === 'cart') {
+      toggleCart();
+      return;
+    }
+    const tool = itemTool(item);
+    if (!tool) {
+      showNote(`${name}은(는) 여기선 쓸 수 없어요.`);
+      return;
+    }
+    if (!game.canEquip(tool)) {
+      showNote('상점에서 먼저 사야 해요.');
+      return;
+    }
+    equip(tool);
+    closePanel();
+  }
 
   function moveItem(from: number, to: number): void {
     if (from === to || !slots[from]) return;
@@ -384,7 +455,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     return cell && slotsPicker.contains(cell) ? cell : undefined;
   };
   slotsPicker.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0 || APP_MODE) return;
     const cell = bagCellAt(e.clientX, e.clientY);
     if (!cell) return;
     const from = Number(cell.dataset.bagCell);
@@ -512,7 +583,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawCell(cell, absolute, false);
     }
     const picked = moving >= 0 ? slots[moving] : null;
-    const hint = picked ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : '';
+    const hint = picked ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.` : APP_MODE ? '물건을 누르면 쓸 수 있어요.' : '';
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
@@ -944,6 +1015,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       inputEl('profileInvite').hidden = true;
       drawPasskey();
     }
+    closeAsk();
     if (name === 'menu') buttonEl('currentWorld').textContent = game.worldTitle || '마을 메뉴';
     if (name === 'residents') drawResidents();
     if (name === 'share') {

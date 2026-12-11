@@ -42,7 +42,19 @@ import {
   type Tool,
   treeObject,
 } from '../shared/gardening';
-import { award, beginWalk, endWalk, type Growth, loadGrowth, newGrowth } from '../shared/growth';
+import { CELL_H, CELL_W } from '../shared/grid';
+import {
+  award,
+  beginWalk,
+  eat,
+  endWalk,
+  type Food,
+  type Growth,
+  loadGrowth,
+  MAX_STAT,
+  newGrowth,
+  viewGrowth,
+} from '../shared/growth';
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
 import { retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
@@ -86,6 +98,7 @@ export type ModalName =
 export type ActionKey =
   | 'rename'
   | 'home-enter'
+  | 'eat'
   | 'walk-start'
   | 'walk-end'
   | 'focus-stop'
@@ -664,6 +677,49 @@ export class Game {
   /** Solo play applies growth here; online the server does and the next state carries it back. */
   private grow(event: 'fish' | 'fruit' | 'harvest'): void {
     if (this.netStatus === 'solo') award(this.state, event, this.worldNow());
+  }
+
+  /** Eat one fruit, fish or crop from the bag: the Decko's hunger fills. Returns what to tell the player. */
+  eat(food: Food): string {
+    if (this.state[food] <= 0) return '먹을 게 없어요.';
+    if (this.netStatus !== 'solo') {
+      this.locationAction('eat', { food });
+      return '';
+    }
+    if (viewGrowth(this.state, this.worldNow()).hunger >= MAX_STAT) return '배가 불러서 더 먹을 수 없어요.';
+    const filled = eat(this.state, food, this.worldNow());
+    this.state[food]--;
+    this.save();
+    return `맛있게 먹었어요. 배고픔 +${filled}`;
+  }
+
+  /** A tilled bed close enough to sow, or null: seeds can only be used there. */
+  sowSpot(): LandAction | null {
+    if (this.indoors) return null;
+    const { landAction } = this.layout.garden;
+    const now = this.worldNow();
+    let best: LandAction | null = null;
+    let nearest = REACH + 1;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const index = cellAt({ x: this.p.x + dx * CELL_W, y: this.p.y + dy * CELL_H });
+        if (index < 0) continue;
+        const action = landAction(this.state.ground, 'hand', index, now);
+        const d = this.distanceTo(cellCenter(index));
+        if (action?.op === 'sow' && d < nearest) {
+          best = action;
+          nearest = d;
+        }
+      }
+    return best;
+  }
+
+  /** Sow one seed on the nearest bed; false when there is none within reach. */
+  useSeeds(): boolean {
+    const spot = this.sowSpot();
+    if (!spot) return false;
+    this.tend(spot);
+    return true;
   }
 
   /** The Decko leaves for a walk on the desktop; the time away is what it earns from. */
