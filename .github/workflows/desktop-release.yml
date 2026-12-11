@@ -1,4 +1,5 @@
 name: Publish signed desktop release
+run-name: Desktop release ${{ inputs.release_tag || github.ref_name }} · ${{ github.sha }}
 
 on:
   push:
@@ -45,6 +46,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           scripts/validate-desktop-release.sh "$RELEASE_TAG" wait-for-ci
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            scripts/desktop-release-worker-guard.sh "$RELEASE_TAG"
+          fi
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   dispatch_trusted_main:
