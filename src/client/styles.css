@@ -3749,7 +3749,7 @@ html.app #appDock svg {
   stroke-linejoin: round;
 }
 [data-panel="apps"] .app-grid {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .held-farm {
@@ -3996,4 +3996,32 @@ html.app #appDock svg {
     width: 56px;
     height: 56px;
   }
+}
+
+/* Dex: badges instead of a text list. */
+html.app #fishingJournal {
+  display: none;
+}
+.dex-badges {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.dex-badge {
+  display: grid;
+  place-items: center;
+}
+.dex-badge svg {
+  width: 100%;
+  max-width: 68px;
+  filter: drop-shadow(0 2px 0 #0002);
+}
+.dex-badge[data-got="false"] svg {
+  filter: none;
+}
+[data-panel="dex"] {
+  padding: 0 18px 8px;
+  max-height: 60vh;
+  overflow-y: auto;
 }

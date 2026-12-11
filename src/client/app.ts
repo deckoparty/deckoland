@@ -79,6 +79,7 @@ export type ModalName =
   | 'share'
   | 'bag'
   | 'apps'
+  | 'dex'
   | 'map'
   | 'profile'
   | 'forecast'
