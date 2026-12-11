@@ -83,6 +83,9 @@ test('shop for a seasonal seed, water it, let rain help, and harvest from the sa
   await page.locator('#bagSlots [data-bag-cell="0"]').click();
   await page.locator('#closeModal').click();
   await page.keyboard.press('1');
+  await expect
+    .poll(() => page.evaluate(() => window.deckoTest.avatar()?.held))
+    .toMatchObject({ tool: 'held-watering' });
   await expect(page.getByRole('button', { name: '물뿌리개 내려놓기' })).toBeVisible();
   await tapCrop();
   await expect.poll(state).toMatchObject({ id: 'turnip', wet: 0, growth: 0 });

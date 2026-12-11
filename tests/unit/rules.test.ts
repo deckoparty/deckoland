@@ -13,8 +13,10 @@ import {
   type User,
 } from '../../src/server/rules';
 import { FOCUS_MS, GROW_MS } from '../../src/shared/content';
+import { castLine, FISH } from '../../src/shared/fishing';
 import { cellAt, groundKind } from '../../src/shared/gardening';
 import { INCOME_MINUTE_MS } from '../../src/shared/income';
+import { ISLAND_DAY_MS, islandDayStart } from '../../src/shared/seasons';
 import { ACTION_PLACES, HOME_SPOTS, POT_SPOTS } from '../../src/shared/village';
 
 function playerAt(x: number, y: number, coins = 8): { user: User; space: Space } {
@@ -172,6 +174,22 @@ describe('village rules', () => {
     expect(act(user, space, 'reel', user.profile.fishing!.biteAt).result.ok).toBe(true);
     expect(act(user, space, 'reel', 4000).result.ok).toBe(false);
     expect(selfState(user.profile, 4000).fish).toBe(1);
+  });
+
+  test('shared catches use the server sky and hooked tile, ignoring client species and weather', () => {
+    const { user, space } = playerAt(510, 1290);
+    const shore = { x: 510, y: 1375 };
+    const now = islandDayStart(1) + (ISLAND_DAY_MS * 18) / 24;
+    const exact = castLine({ x: 510, y: 1290 }, shore, now)!;
+    expect(
+      act(user, space, 'cast', now, { ...shore, weather: 'rain', time: 'morning', species: 'catfish' }).result.ok,
+    ).toBe(true);
+    expect(user.profile.fishing).toEqual(exact);
+    expect(FISH[exact.species!].water).toBe('sea');
+    expect(act(user, space, 'reel', exact.biteAt, { species: 'catfish' }).result.message).toContain(
+      FISH[exact.species!].name,
+    );
+    expect(selfState(user.profile, exact.biteAt).catches).toEqual({ [exact.species!]: 1 });
   });
 
   test('only edits that succeed spend pocket items; lifting a bench puts it back', () => {

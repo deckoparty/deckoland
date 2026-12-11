@@ -13,6 +13,8 @@ import {
   MAZE_COLS,
   MAZE_ROWS,
   moverPoint,
+  PROWL_ACORN_GAP,
+  prowlSpot,
   stepHut,
   towards,
 } from '../../src/shared/hut';
@@ -133,4 +135,59 @@ test('escaping the hut is worth far more experience than a single catch, and fil
   expect(gain.xp).toBeGreaterThan(fish.xp * 3);
   expect(g.hunger).toBe(before);
   expect(HUT_REWARD).toBe(10);
+});
+
+test('prowling snakes keep to their own half and never pick a spot next to an acorn', () => {
+  for (const seed of seeds.slice(0, 12)) {
+    const run = createHutRun(seed);
+    const near = run.acorns.map((i) => distances(run.maze, i));
+    for (let luck = 1; luck < 400; luck += 37)
+      for (const n of [0, 1]) {
+        const spot = prowlSpot(run, n, luck);
+        const x = spot % run.maze.cols;
+        expect(n === 0 ? x < run.maze.cols / 2 : x >= run.maze.cols / 2).toBe(true);
+        expect(near.every((d) => d[spot]! >= PROWL_ACORN_GAP)).toBe(true);
+      }
+  }
+});
+
+test('the second hunter goes around its partner instead of trailing it', () => {
+  // A ring corridor: the Decko on one side, both snakes together on the other.
+  const run = createHutRun(seeds[7]!);
+  const { maze } = run;
+  maze.open.fill(0);
+  const ring = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    4 + maze.cols,
+    4 + 2 * maze.cols,
+    3 + 2 * maze.cols,
+    2 + 2 * maze.cols,
+    1 + 2 * maze.cols,
+    2 * maze.cols,
+    maze.cols,
+  ];
+  ring.forEach((a, k) => {
+    const b = ring[(k + 1) % ring.length]!;
+    const dir = b - a === 1 ? [2, 8] : b - a === -1 ? [8, 2] : b - a === maze.cols ? [4, 1] : [1, 4];
+    maze.open[a]! |= dir[0]!;
+    maze.open[b]! |= dir[1]!;
+  });
+  run.acorns = [];
+  run.start = 999; // keep the door out of the way
+  run.time = 10;
+  // Ring: (0,0)…(4,0) along the top, down the right side, back along the bottom and up the left.
+  // The Decko is at the bottom-right corner, the chaser two cells away along the top, the ambusher right behind it.
+  run.player = { from: 4 + 2 * maze.cols, to: 4 + 2 * maze.cols, t: 0, face: { x: 0, y: 1 } };
+  run.snakes[0] = { ...run.snakes[0]!, from: 2, to: 2, t: 0, face: { x: 1, y: 0 } };
+  run.snakes[1] = { ...run.snakes[1]!, from: 1, to: 1, t: 0, face: { x: 1, y: 0 } };
+  stepHut(run, { x: 0, y: 0 }, 0.05);
+  expect(run.snakes.every((s) => s.hunting)).toBe(true);
+  // The chaser heads right, the short way. Trailing it would also be the ambusher's short way,
+  // but it goes left around the ring to come at the Decko from the other side.
+  expect(run.snakes[0]!.to).toBe(3);
+  expect(run.snakes[1]!.to).toBe(0);
 });
