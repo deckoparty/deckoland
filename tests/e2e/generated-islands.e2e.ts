@@ -41,7 +41,11 @@ test('seeded island families render different maps and keep their coast after re
     const map = await page.locator('#fullMap').screenshot({ path: info.outputPath(`world-${index}-map.png`) });
     imageHashes.push(createHash('sha256').update(map).digest('hex'));
     if (index !== 4) continue;
-    await page.locator('[data-panel="map"] [data-go="south"]').click();
+    // The large canvas can repaint while the native dialog finishes entering.
+    // Activate the real destination button through its keyboard path, rather
+    // than relying on a stale pointer position after taking a canvas screenshot.
+    await page.getByRole('button', { name: /^남쪽 해안/ }).press('Enter');
+    await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeHidden();
     await page.waitForFunction(
       () => {
         const south = window.deckoTest.places.south!;
