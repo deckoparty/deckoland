@@ -12,10 +12,12 @@ import { moveAgainstObstacles } from '../movement';
 import type { Input } from '../ui/input';
 import { visibleLine } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
+import { anglingPose } from './angling-pose';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
 import { GardenPainter } from './garden';
+import { bakeTools, type HeldTool, TOOL_GRIP, TOOL_SIZE, toolPose } from './held-tool-art';
 import { HutView } from './hut-view';
 import { Landscape, MEADOW_TEXTURE } from './landscape';
 import type { PropsPainter } from './props';
@@ -37,6 +39,7 @@ interface Actor {
   face: Phaser.GameObjects.Image;
   image: Phaser.GameObjects.Image;
   hat: Phaser.GameObjects.Image;
+  held: Phaser.GameObjects.Image;
   cartBack: Phaser.GameObjects.Image;
   cartFront: Phaser.GameObjects.Image;
   left: boolean;
@@ -213,6 +216,7 @@ export class VillageScene extends Phaser.Scene {
       this.images[key] = this.textures.get(key).getSourceImage() as SourceImage;
     this.art = new ActorArt(this.textures, this.images);
     this.client.painter.setAvatarArt(this.art);
+    bakeTools(this.textures);
     this.buildStamps();
 
     this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season === 'winter');
@@ -614,6 +618,7 @@ export class VillageScene extends Phaser.Scene {
       const image = this.add.image(0, 0, sprite.body, actorTexture('red'));
       const face = this.add.image(0, 0, sprite.face);
       const hat = this.add.image(0, 0, 'stamp-leaf').setDisplaySize(64, 64);
+      const held = this.add.image(0, 0, 'held-hoe').setOrigin(TOOL_GRIP.x, TOOL_GRIP.y).setVisible(false);
       const cartBack = this.add
         .image(0, 0, 'cart-back')
         .setOrigin(0.5, (CART_H - 2) / CART_H)
@@ -624,7 +629,19 @@ export class VillageScene extends Phaser.Scene {
         .setOrigin(0.5, (CART_H - 2) / CART_H)
         .setDisplaySize(CART_W, CART_H)
         .setVisible(false);
-      a = { shadow, image, face, hat, cartBack, cartFront, left: false, stride: 0, turnDistance: 0, walkWeight: 0 };
+      a = {
+        shadow,
+        image,
+        face,
+        hat,
+        held,
+        cartBack,
+        cartFront,
+        left: false,
+        stride: 0,
+        turnDistance: 0,
+        walkWeight: 0,
+      };
       this.actors.set(id, a);
     }
     return a;
@@ -717,6 +734,41 @@ export class VillageScene extends Phaser.Scene {
       .setFlipX(a.left)
       .setRotation(tilt)
       .setVisible(true);
+    a.held.setVisible(false);
+    const game = this.app;
+    if (id === 'player' && !sleeping && !riding && !game.arriving && !game.state.fishing && game.tool !== 'rod') {
+      const tool = game.tool;
+      const active: HeldTool | undefined =
+        game.farmSelection?.op === 'water'
+          ? 'watering'
+          : tool === 'hoe' || tool === 'axe' || tool === 'pickaxe'
+            ? tool
+            : undefined;
+      if (active) {
+        const gesture = game.toolGesture;
+        const age = gesture?.tool === active ? game.t - gesture.at : Infinity;
+        const dx = gesture ? gesture.point.x - x : 0;
+        const dy = gesture ? gesture.point.y - y : 0;
+        const length = Math.hypot(dx, dy);
+        const heading = age < 0.58 && length > 1 ? { x: dx / length, y: dy / length } : game.heading;
+        const pose = toolPose(active, heading, a.left, a.stride, sway, age, quiet);
+        const pin = this.art.grip(key, stepFrame, a.left, pose.side);
+        const px = (pin.x - origin) * a.image.displayWidth - pose.side * (pose.behind ? 4 : 1.75);
+        const py = (pin.y - s.sole) * a.image.displayHeight;
+        const sin = Math.sin(tilt);
+        const cos = Math.cos(tilt);
+        a.held
+          .setTexture(`held-${active}`)
+          .setDisplaySize(TOOL_SIZE * pose.scale, TOOL_SIZE)
+          .setFlipX(pose.side < 0)
+          // A flipped texture's off-centre grip must keep the same painted pin.
+          .setOrigin(pose.side < 0 ? 1 - TOOL_GRIP.x : TOOL_GRIP.x, TOOL_GRIP.y)
+          .setPosition(x + px * cos - py * sin, y + px * sin + py * cos)
+          .setRotation(pose.rotation + tilt)
+          .setDepth(ground + (pose.behind ? -0.017 : 0.007))
+          .setVisible(true);
+      }
+    }
     const glasses = accessory === 'glasses';
     const hatTexture = `stamp-${accessory}`;
     a.hat.setVisible(accessory !== 'none' && this.textures.exists(hatTexture));
@@ -754,6 +806,15 @@ export class VillageScene extends Phaser.Scene {
       faceWidth: a.face.displayWidth,
       faceTexture: a.face.texture.key,
       cart: a.cartBack.visible,
+      held: a.held.visible
+        ? {
+            tool: a.held.texture.key,
+            x: a.held.x,
+            y: a.held.y,
+            rotation: a.held.rotation,
+            behind: a.held.depth < a.image.depth,
+          }
+        : null,
       contact: this.wallContact,
       contactLean: this.wallLean,
       grabbed: this.grab !== null,
@@ -781,6 +842,7 @@ export class VillageScene extends Phaser.Scene {
     a.image.setVisible(false);
     a.face.setVisible(false);
     a.hat.setVisible(false);
+    a.held.setVisible(false);
     a.cartBack.setVisible(false);
     a.cartFront.setVisible(false);
   }
@@ -1069,11 +1131,13 @@ export class VillageScene extends Phaser.Scene {
       const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
       const s = SPRITES[frameFor(kind)]!;
       const a = this.actor('working');
+      a.held.setVisible(false);
       const w = avatarSize(s).w * 0.76;
       const h = (w * s.h) / s.w;
       const sprite = this.art.sprite(frameFor(kind), color);
       a.shadow.setVisible(false);
       a.hat.setVisible(false);
+      a.held.setVisible(false);
       a.cartBack.setVisible(false);
       a.cartFront.setVisible(false);
       const rx = room.cx + 22;
@@ -1149,12 +1213,18 @@ export class VillageScene extends Phaser.Scene {
       this.hideActor('working');
       this.emote.setVisible(false);
       const rest = this.quiet() ? 0 : Math.max(0, 1 - (game.t - game.restAt) * 5);
-      const line = game.state.fishing ?? game.fishingReel?.line;
-      const now = game.worldNow();
-      const q = game.fishingReel
-        ? Math.min(1, (game.t - game.fishingReel.at) / 0.54)
-        : Math.min(1, (now - (line?.castAt ?? now)) / 490);
-      const angling = !line || this.quiet() ? 0 : Math.sin(Math.max(0, q) * Math.PI) * 0.1;
+      const angling =
+        game.tool === 'rod' && (game.state.fishing || game.fishingReel)
+          ? anglingPose(
+              game.p,
+              game.heading,
+              game.state.fishing,
+              game.fishingReel,
+              game.worldNow(),
+              game.t,
+              this.quiet(),
+            )
+          : undefined;
       this.showActor(
         'player',
         game.p.x,
@@ -1165,8 +1235,8 @@ export class VillageScene extends Phaser.Scene {
         game.draft?.accessory ?? game.state.accessory,
         rest,
         game.idle === 'sleeping',
-        angling,
-        line ? line.x - game.p.x : undefined,
+        angling?.lean,
+        angling ? angling.direction.x * 25 : undefined,
         dt,
         game.riding,
       );

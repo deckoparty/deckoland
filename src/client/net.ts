@@ -1,5 +1,6 @@
 // Client side of the shared space: connect, rejoin with the saved token, and apply server messages.
 import { INVITE_PATTERN } from '../shared/content';
+import { FISH_IDS } from '../shared/fishing';
 import { HARBOR } from '../shared/island';
 import type { MailResponse } from '../shared/mail';
 import { mapRecipeSchema } from '../shared/map-recipe';
@@ -212,6 +213,7 @@ export function connect(
       const oldLayout = game.layout;
       game.state = { ...game.freshState(), name, map: recipe.data };
       game.owner = m.id as string;
+      if (!resuming || game.activeRoom !== room) game.latestCatch = undefined;
       game.activeRoom = room;
       game.useMap(recipe.data);
       game.world(m.world as never);
@@ -353,6 +355,7 @@ export function leaveWorld(game: Game): void {
   game.queued = 0;
   game.actionPending.clear();
   game.activeRoom = '';
+  game.latestCatch = undefined;
   game.roomName = '';
   game.profileName = '';
   game.friendChat = false;
@@ -382,9 +385,22 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
   }
   if (Number.isFinite(m.serverNow)) game.clockSkew = m.serverNow! - Date.now();
   const fishing = game.state.fishing;
+  const catches = game.state.catches;
   game.palette(m.self);
-  if (action === 'reel' && fishing) game.showReel(fishing, !!m.ok);
-  if (m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
+  let announced = false;
+  if (action === 'reel') {
+    if (fishing) game.showReel(fishing, !!m.ok);
+    if (m.ok) {
+      // A sync can clear the displayed line before the result arrives. Count
+      // changes are authoritative there; never redraw a guessed local species.
+      const id = fishing?.species ?? FISH_IDS.find((fish) => (m.self.catches?.[fish] ?? 0) > (catches[fish] ?? 0));
+      if (id) {
+        if (!fishing?.species) game.announceCatch(id);
+        announced = true;
+      }
+    }
+  }
+  if (!announced && m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
   if (m.ok && action === 'farm' && op && index) game.tendedFarm(op, Number(index));
   if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);

@@ -87,6 +87,13 @@
         </button>
         <div class="tool-control">
           <span id="equipped">맨손</span>
+          <div id="toolPick" class="tool-pick" role="group" aria-label="도구 고르기" hidden></div>
+          <nav id="appDock" class="tool-bar app-dock" aria-label="바로가기">
+            <button id="dockTools" type="button" aria-label="도구함" title="도구함"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/></svg></button>
+            <button id="dockBag" type="button" aria-label="보관함" title="보관함"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M6.5 8h11l1.5 11.5a1 1 0 0 1-1 1.1H6a1 1 0 0 1-1-1.1zM9 13h6"/></svg></button>
+            <button id="dockMap" type="button" aria-label="지도" title="지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg></button>
+            <button id="dockApps" type="button" aria-label="메뉴얼" title="메뉴얼"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+          </nav>
           <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
             <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
@@ -94,9 +101,9 @@
             <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
             <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
             <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
-            <button id="bagButton" type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
+            <button id="bagButton" type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
-          <button id="islandBagButton" hidden type="button" aria-label="가방" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#6a5945" stroke-width="2"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l2 11c.4 3-2 5-5 5h-10c-3 0-5.4-2-5-5z" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><path d="M8 12c0-3 2.5-5 5.5-5h5c3 0 5.5 2 5.5 5l.6 4c-4.6 3.4-12.6 3.4-17.2 0z" fill="#ddbb83" stroke="#6a5945" stroke-width="1.4"/><path d="M11 23c3 1 7 1 10 0" fill="none" stroke="#8b693e" stroke-width="1.35" stroke-linecap="round"/><rect x="14" y="16" width="4" height="5" rx="1.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.2"/></svg><kbd aria-hidden="true">Q</kbd></button>
+          <button id="islandBagButton" hidden type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
         <div class="world-actions">
@@ -345,8 +352,19 @@
             <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
           </div>
 
+          <div data-panel="apps" hidden>
+            <h2>메뉴얼</h2>
+            <div class="app-grid" role="group" aria-label="메뉴얼">
+              <button id="tileBuild" type="button" class="app-icon" disabled><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20v-6a7 7 0 0 1 14 0v6M12 7v-2M9 20v-4h6v4"/></svg></i><span>건축모드</span><small>준비 중</small></button>
+              <button id="tileCamera" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></i><span>카메라</span></button>
+            </div>
+            <div class="app-dots" aria-hidden="true"><i class="on"></i><i></i></div>
+          </div>
+
+          </div>
+
           <div data-panel="bag" hidden>
-            <h2>가방</h2>
+            <h2>보관함</h2>
             <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
             <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden></p>
             <nav id="pocketPages" class="pocket-pages" aria-label="가방 페이지" hidden>
@@ -376,8 +394,9 @@
                 <div hidden><dt>돌</dt><dd id="bagStone">0</dd></div>
               </dl>
             </div>
-            <details id="fishingJournal" class="fishing-journal" hidden>
+            <details id="fishingJournal" class="fishing-journal">
               <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
+              <p id="fishingJournalTip">잡은 물고기는 이름과 물가별로 여기에 기록돼요.</p>
               <ul id="fishingCatches" aria-label="잡은 물고기"></ul>
             </details>
           </div>

@@ -4,7 +4,6 @@ import type { Game } from '../app';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
 import { paintFishing } from './fishing-art';
-import { paintGatherTool } from './resource-art';
 
 export interface View {
   vw: number;
@@ -233,18 +232,6 @@ export class PropsPainter {
 
     if (!game.arriving && !game.indoors && game.idle !== 'sleeping' && game.tool === 'rod')
       paintFishing(c, game.p, game.heading, game.state.fishing, game.fishingReel, game.worldNow(), game.t, view.quiet);
-
-    if (
-      !game.arriving &&
-      !game.indoors &&
-      game.idle !== 'sleeping' &&
-      (game.tool === 'axe' || game.tool === 'pickaxe')
-    ) {
-      const action = game.resourceSwing;
-      const age = action ? game.t - action.at : 1;
-      const dir = Math.sign(action && age < 0.45 ? action.point.x - game.p.x : game.heading.x) || 1;
-      paintGatherTool(c, game.p, dir, game.tool === 'axe', age, view.quiet);
-    }
 
     if (game.target && game.idle !== 'going-home') {
       const g = game.route.at(-1) ?? game.target.goal;
