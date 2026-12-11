@@ -1,0 +1,546 @@
+/* Village shop (hud.ts drawShop): a striped awning over shelves of goods. */
+.shop-sign {
+  margin: 2px 0 10px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: repeating-linear-gradient(90deg, #4fb58a 0 28px, #fff8e7 28px 56px);
+  box-shadow: inset 0 -6px #00000014;
+}
+.shop-sign span {
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 2px solid #fffdf6;
+  box-shadow: 0 2px 0 #dfc99b;
+  color: var(--ink);
+  font-weight: 850;
+  font-size: 15px;
+}
+.shop-panel h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.shop-wallet {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.shop-wallet b {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.shop-items {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  border-radius: 16px;
+  background: var(--paper-2);
+  max-height: min(52vh, 430px);
+  overflow-y: auto;
+}
+.shop-items li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: #fffbf0;
+  text-align: center;
+}
+.shop-items canvas {
+  width: 56px;
+  height: 37px;
+}
+.shop-items strong {
+  font-size: 13px;
+}
+.shop-items span {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.shop-items b {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.shop-items button {
+  margin-top: 4px;
+  min-height: 34px;
+  min-width: 74px;
+  padding: 4px 10px;
+  border: 2px solid #fffdf6;
+  border-radius: 999px;
+  background: var(--forest);
+  color: #fffdf3;
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 3px 0 #1f7a52;
+}
+.shop-items button:hover:not(:disabled) {
+  background: var(--leaf);
+}
+.shop-items button:disabled {
+  background: #cbbfa3;
+  box-shadow: none;
+}
+.shop-hint {
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .shop-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A-island: the quick strip is the first five inventory squares. */
+[data-gear-slots] .tool-control {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 5px 14px;
+}
+[data-gear-slots] #equipped {
+  grid-column: 1;
+  justify-self: center;
+}
+[data-gear-slots] #toolBar {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 5px;
+  border-color: #fff9e9;
+  border-radius: 16px;
+  background: #f3e7cd;
+  box-shadow:
+    0 3px #b9935f,
+    0 5px 8px #55482726;
+}
+.quick-slots:not([hidden]) {
+  display: flex;
+  gap: 4px;
+}
+[data-gear-slots] #toolBar .quick-item {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #fff8e6;
+  border-radius: 12px;
+  background: #fff8e5;
+  box-shadow: inset 0 -2px #e8d3a9;
+}
+[data-gear-slots] #toolBar .quick-item[data-empty] {
+  background: #e6d8b8;
+  border-color: #ebddc2;
+  box-shadow: inset 0 2px #c9b68d45;
+}
+[data-gear-slots] #toolBar .quick-item[aria-pressed="true"] {
+  border-color: #f7f7e7;
+  background: var(--selection-leaf);
+  box-shadow: inset 0 -3px var(--selection-lift);
+}
+[data-gear-slots] #toolBar .quick-item[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--selection-mark);
+  pointer-events: none;
+}
+#islandBagButton:not([hidden]) {
+  grid-column: 2;
+  grid-row: 2;
+  width: 48px;
+  height: 48px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 2px solid #f5f8df;
+  border-radius: 16px;
+  background: #dee7ca;
+  box-shadow:
+    0 3px #a9b48d,
+    0 5px 8px #4654392b;
+  color: #4d5e3b;
+  pointer-events: auto;
+}
+#islandBagButton svg {
+  width: 29px;
+  height: 29px;
+  margin-top: -2px;
+}
+#islandBagButton kbd {
+  position: absolute;
+  bottom: 3px;
+  right: 5px;
+  font-size: 9px;
+}
+@media (pointer: coarse) {
+  #islandBagButton kbd,
+  [data-gear-slots] #toolBar .quick-item kbd {
+    display: none;
+  }
+}
+.quick-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.quick-art svg,
+#toolBar .quick-art svg {
+  width: min(80%, 34px);
+  height: auto;
+  stroke: none;
+}
+.quick-art canvas {
+  width: min(96%, 46px);
+  height: auto;
+}
+[data-gear-slots] #toolBar kbd {
+  right: 3px;
+  bottom: 2px;
+  color: #785c37;
+}
+.inventory-grid:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  position: relative;
+  gap: 8px 6px;
+  padding: 8px;
+  background: #ecddbd;
+  border-radius: 15px;
+  user-select: none;
+}
+.inventory-grid::before {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / 3 / -1;
+  inset: -4px;
+  border-radius: 11px;
+  background: #d9e4c9;
+  pointer-events: none;
+}
+.inventory-quick-label {
+  z-index: 0;
+  grid-column: 1 / -1;
+  padding: 0 2px;
+  margin-bottom: -3px;
+  color: #47583c;
+  font-size: 11px;
+  font-weight: 780;
+  line-height: 1.25;
+}
+.inventory-grid button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  border: 1px solid #fff8df;
+  background: #fcf4df;
+  box-shadow: inset 0 -2px #dfc69a;
+  touch-action: none;
+}
+.inventory-grid button[data-quick-row] {
+  border-color: #eff3d9;
+  background: #f4f4d9;
+  box-shadow: inset 0 -2px #c6d0ae;
+}
+.inventory-grid button[data-empty] {
+  border-color: #e9d9b8;
+  background: #e1cfaa;
+  box-shadow: inset 0 2px #b19a7044;
+  touch-action: pan-y;
+}
+.inventory-grid button[data-quick-row][data-empty] {
+  border-color: #dce8cb;
+  background: #cedcbb;
+}
+.inventory-grid button:is([aria-pressed="true"], [data-drop]) {
+  background: var(--selection-leaf);
+  box-shadow: inset 0 -3px var(--selection-lift);
+}
+.inventory-grid button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--selection-mark);
+}
+.inventory-grid button[data-drop] {
+  outline: 2px dashed var(--selection-mark);
+  outline-offset: -4px;
+}
+.inventory-grid button[data-dragging] :is(.quick-art, .item-count) {
+  opacity: 0.22;
+}
+.item-count {
+  pointer-events: none;
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  color: #533d28;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: #fff8e6;
+  border-radius: 5px;
+  padding: 2px 3px;
+  font-size: 11px;
+  font-weight: 750;
+}
+.quick-item > .item-count:empty {
+  display: none;
+}
+[data-gear-slots] #toolBar .quick-item:has(.item-count:not(:empty)) kbd {
+  left: 4px;
+  right: auto;
+  top: 3px;
+  bottom: auto;
+}
+.inventory-grid .quick-art svg {
+  width: min(77%, 45px);
+}
+.inventory-grid .quick-art canvas {
+  width: min(96%, 68px);
+}
+.inventory-ghost {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translate(-50%, -59%);
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 49px;
+  border-radius: 12px;
+  background: #fff2c9;
+  box-shadow: 0 5px 12px #67492d40;
+}
+[data-panel="bag"] .inventory-hint {
+  margin: 8px 0 1px;
+  min-height: 17px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.shop-tool-art {
+  display: grid;
+  place-items: center;
+  width: 47px;
+  height: 40px;
+}
+.shop-tool-art svg {
+  width: 39px;
+  height: 39px;
+}
+[data-gear-slots] .shop-items {
+  gap: 9px;
+}
+[data-gear-slots] .shop-items li {
+  gap: 4px;
+  padding-block: 9px;
+}
+[data-gear-slots] .shop-items button {
+  min-height: 44px;
+}
+@media (max-width: 440px) {
+  [data-gear-slots] .world-readout {
+    padding-inline: 6px 8px;
+    column-gap: 5px;
+    min-height: 44px;
+  }
+  [data-gear-slots] .world-readout .wx {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+  }
+  [data-gear-slots] .world-readout b {
+    font-size: 13px;
+  }
+  [data-gear-slots] .tool-control {
+    column-gap: 9px;
+  }
+  [data-gear-slots] #toolBar {
+    padding: 4px;
+  }
+  [data-gear-slots] #toolBar .quick-item {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-height: 440px) and (orientation: landscape) {
+  #drawer:has([data-panel="bag"]:not([hidden])) {
+    width: min(342px, var(--safe-width));
+  }
+}
+@media (max-width: 350px) {
+  [data-gear-slots] .tool-control {
+    column-gap: 7px;
+  }
+  [data-gear-slots] .quick-slots {
+    gap: 2px;
+  }
+  #islandBagButton:not([hidden]) {
+    width: 44px;
+    height: 44px;
+  }
+  .inventory-grid:not([hidden]) {
+    column-gap: 4px;
+    padding-inline: 5px;
+  }
+}
+
+.fishing-journal:not([hidden]) {
+  margin-top: 10px;
+  border-top: 1px solid #9b79502f;
+  padding-top: 5px;
+}
+
+.fishing-journal summary {
+  min-height: 44px;
+  padding: 8px 4px;
+  cursor: pointer;
+  font-weight: 730;
+}
+
+.fishing-journal summary > span:last-child {
+  float: right;
+  color: #664e3a;
+  font-size: 0.85em;
+}
+
+.fishing-journal ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 3px 4px;
+}
+
+.fishing-journal li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 0;
+  font-size: 0.86em;
+}
+
+.fishing-journal li i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+#fishingJournalTip {
+  margin: 0 3px 7px;
+  color: #664e3a;
+  font-size: 0.85em;
+}
+
+#note[data-catch]:not(:empty) {
+  border-color: #fff3c8;
+  box-shadow:
+    0 3px 0 #83a48a,
+    0 7px 16px #24483338;
+  background: #f4f9e9;
+  color: #234b34;
+  font-size: clamp(15px, 2.5vw, 20px);
+  font-weight: 800;
+}
+
+/* Catch announcements are read-only and don't block tapping another cast. */
+#note[data-catch] {
+  pointer-events: none;
+}
+
+/* Match the vertical rhythm of shorter utility panels to the main drawer. */
+#drawer :is(.forecast-days, .resident-list, .world-list) {
+  margin-block: 0 var(--card-space);
+}
+#drawer :is(.map-panel, [data-panel="harbor"]) nav {
+  margin-top: var(--card-space);
+}
+#drawer :is(#renameForm, #harborInvite, #letterForm, #saveStyle) {
+  margin-top: var(--card-space);
+}
+#drawer [data-panel="settings"] > .stack {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+.shop-items button {
+  width: 100%;
+  max-width: 106px;
+  min-height: 44px;
+}
+@media (max-height: 440px) {
+  :root {
+    --card-space: 10px;
+  }
+  #drawer .panel {
+    padding-block: 12px;
+  }
+  #drawer .panel-head:has(#menuBack[hidden]) {
+    top: 8px;
+  }
+  #chat {
+    gap: 5px;
+  }
+}
+
+.decko-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 var(--card-space);
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+.decko-sections button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 720;
+}
+.decko-sections button[aria-pressed="true"] {
+  border-color: #fffdf6;
+  background: var(--selection-leaf);
+  box-shadow: inset 0 -2px var(--selection-lift);
+}
+
+.bag-items .resource-tool-art {
+  display: block;
+  width: 54px;
+  height: 44px;
+  padding: 1px 4px;
+}
+
+.bag-items .resource-tool-art svg {
+  width: 100%;
+  height: 100%;
+}

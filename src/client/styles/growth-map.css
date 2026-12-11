@@ -1,0 +1,203 @@
+/* Growth map: one illustrated play surface and one linked sheet, not a stack of cards. */
+#skillPanel {
+  --skill-4: 4px;
+  --skill-8: 8px;
+  --skill-12: 12px;
+  --skill-16: 16px;
+  --skill-24: 24px;
+  --skill-paper: #f5eacb;
+  --skill-ink: #344537;
+  --skill-line: #c6b78f;
+  --skill-selected: #f4d792;
+  --skill-focus: #fff8de;
+  width: min(680px, calc(100% - max(16px, var(--edge-left)) - max(16px, var(--edge-right))));
+  max-height: calc(100dvh - max(8px, var(--edge-top)) - max(8px, var(--edge-bottom)));
+  box-sizing: border-box;
+  color: var(--skill-ink);
+  background: var(--skill-paper);
+  border: 2px solid #e4d5ad;
+  border-radius: var(--skill-16);
+  box-shadow:
+    0 4px 0 #a89770,
+    0 18px 49px #151d19a3;
+  overflow: auto;
+}
+#skillPanel[open] {
+  display: grid;
+}
+#skillPanel::backdrop {
+  background: #141d19ad;
+}
+.skill-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--skill-8) var(--skill-16) var(--skill-8) var(--skill-24);
+}
+.skill-map-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.5vw, 1.85rem);
+  line-height: 1.14;
+  letter-spacing: -0.035em;
+}
+#skillClose {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  color: var(--skill-ink);
+  background: #ece0bc;
+}
+#skillClose:hover {
+  background: #e7d5a7;
+}
+#skillClose:focus-visible {
+  outline: 2px solid var(--skill-ink);
+  outline-offset: 2px;
+}
+.skill-map-art {
+  height: clamp(176px, 43vw, 318px);
+  position: relative;
+  background: #9daf7e;
+  overflow: hidden;
+  margin-inline: var(--skill-12);
+  border: 1px solid #718c64;
+  border-radius: var(--skill-12);
+}
+.skill-map-land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.skill-node {
+  position: absolute;
+  left: var(--skill-x);
+  top: var(--skill-y);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--skill-4);
+  transform: translate(-50%, -50%);
+  min-width: 66px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--skill-ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+}
+.skill-node--coin {
+  --skill-x: 21%;
+  --skill-y: 61%;
+  --skill-tone: #e5c98d;
+}
+.skill-node--farm {
+  --skill-x: 51%;
+  --skill-y: 29%;
+  --skill-tone: #d4e0ad;
+}
+.skill-node--walk {
+  --skill-x: 80%;
+  --skill-y: 62%;
+  --skill-tone: #cfdfc8;
+}
+.skill-glyph {
+  display: grid;
+  width: clamp(50px, 9vw, 70px);
+  height: clamp(50px, 9vw, 70px);
+  place-items: center;
+  border: 2px solid #465a43;
+  border-radius: 50%;
+  color: var(--skill-ink);
+  background: var(--skill-tone);
+  box-shadow: 0 3px 0 #384b3c63;
+}
+.skill-glyph svg {
+  display: block;
+  width: 64%;
+  height: 64%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.skill-region {
+  min-width: 44px;
+  padding-inline: var(--skill-8);
+  border-radius: var(--skill-8);
+  background: #344d37;
+  color: #fff9e6;
+  font-weight: 680;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.skill-node[aria-pressed="true"] .skill-glyph {
+  background: var(--skill-selected);
+  border-color: #3a4937;
+  box-shadow:
+    0 0 0 3px #f6e2ad,
+    0 4px 0 3px #46594080;
+}
+.skill-node:focus-visible {
+  outline: none;
+}
+.skill-node:focus-visible .skill-glyph {
+  outline: 3px solid var(--skill-focus);
+  outline-offset: 5px;
+}
+.skill-node:hover .skill-region {
+  background: #304431;
+}
+.skill-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--skill-4) var(--skill-12);
+  margin: var(--skill-12) var(--skill-24) var(--skill-16);
+  padding-block-start: var(--skill-12);
+  border-top: 1px solid var(--skill-line);
+}
+.skill-sheet h3 {
+  margin: 0;
+  font-size: 1.03rem;
+  line-height: 1.28;
+}
+.skill-sheet p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #485747;
+  font-size: 0.89rem;
+  line-height: 1.45;
+}
+.skill-status {
+  align-self: center;
+  color: #5a512f;
+  font-size: 0.8rem;
+  font-weight: 680;
+  white-space: nowrap;
+}
+@media (max-width: 490px) and (min-height: 600px) {
+  .skill-map-art {
+    height: clamp(215px, 37dvh, 300px);
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  .skill-map-head {
+    padding-block: var(--skill-4);
+  }
+  .skill-map-art {
+    height: max(140px, min(48dvh, 232px));
+  }
+  .skill-sheet {
+    margin-block: var(--skill-8);
+    padding-block-start: var(--skill-8);
+  }
+  .skill-glyph {
+    width: 56px;
+    height: 56px;
+  }
+}

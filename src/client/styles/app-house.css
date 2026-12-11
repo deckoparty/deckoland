@@ -1,0 +1,394 @@
+/* App mode: the game is one small chat-window-sized room. In a browser it floats on a dark desktop. */
+html.app:not(.desktop) body {
+  display: grid;
+  place-items: center;
+  background: #1e2a2a;
+}
+html.app:not(.desktop) #stage {
+  width: min(400px, 100vw);
+  height: min(640px, 100dvh);
+  border-radius: 18px;
+  box-shadow: 0 18px 60px #0008;
+}
+
+/* Tall screens: keep the start hint off the very bottom edge. */
+@media (max-aspect-ratio: 1 / 1) {
+  .title-actions {
+    padding-bottom: clamp(0px, 2vh, 12px);
+  }
+}
+
+/* App window: only the house is ever shown, so the village HUD (place names, tools, map) never flashes in. */
+html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
+  visibility: hidden;
+}
+
+/* App window settings tab (top right of the house screen). */
+.app-settings {
+  position: absolute;
+  top: var(--edge-top);
+  right: var(--edge-right);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The small settings dropdown drops below the gear (the coins now share its row). */
+#appSettingsPanel:not(.app-settings-overlay) {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 190px;
+}
+/* The Decko's level is the headline: a big number, an experience bar, and the two needs. */
+.app-growth {
+  position: absolute;
+  top: var(--edge-top);
+  left: var(--edge-left);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 176px;
+  padding: 6px 12px 6px 10px;
+  color: var(--ink);
+}
+.app-growth[hidden] {
+  display: none;
+}
+.app-growth .lv {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 1;
+}
+.app-growth .lv small {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+.app-growth .lv strong {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.app-growth .gauges {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.gauge {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--recess);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--leaf);
+  transition: width 0.4s;
+}
+.gauge.xp {
+  height: 10px;
+}
+.gauge.xp i {
+  background: #f0b429;
+}
+.gauge.love i {
+  background: #e8627c;
+}
+.gauge.hunger i {
+  background: #e58a3a;
+}
+.needs {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+}
+/* Coins and income sit next to the settings gear. */
+#appWallet {
+  display: grid;
+  padding: 5px 12px;
+  line-height: 1.25;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+#appWallet strong {
+  font-size: 15px;
+}
+#appWallet small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+/* In the house the wallet moved to the top; the bottom keeps just the buttons. */
+html.app :is(#focusStatus, #home-wallet, #home-income) {
+  display: none;
+}
+#appSettingsButton,
+#skillButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+#skillButton svg {
+  width: 30px;
+  height: 24px;
+}
+#appSettingsButton svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* Settings: a centred card with tabs, like the other Deckoland panels. */
+.app-settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #0006;
+}
+.app-settings-overlay[hidden] {
+  display: none;
+}
+.app-settings-card {
+  display: grid;
+  gap: 12px;
+  width: min(360px, 100%);
+  max-height: 100%;
+  padding: 14px 16px 16px;
+  color: var(--ink);
+}
+.app-settings-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.app-settings-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+#appSettingsClose,
+#skillClose {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.app-tabs {
+  display: flex;
+  gap: 6px;
+  border-block-end: 1px solid var(--line);
+}
+.app-tabs button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.app-tabs button[aria-selected="true"] {
+  border-block-end-color: var(--leaf);
+  opacity: 1;
+}
+.app-pane {
+  display: grid;
+  gap: 10px;
+  min-height: 120px;
+  align-content: start;
+}
+.app-pane[hidden] {
+  display: none;
+}
+.app-pane .app-setting-link {
+  margin-top: 0;
+  border-block-start: 0;
+}
+.app-pane p {
+  margin: 0;
+}
+.app-update-status {
+  opacity: 0.8;
+}
+.app-update-tools {
+  display: grid;
+  gap: 10px;
+}
+.app-update-tools[hidden] {
+  display: none;
+}
+.app-changelog {
+  display: grid;
+  gap: 10px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.app-changelog > li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+}
+.app-changelog small {
+  align-self: center;
+  opacity: 0.65;
+}
+.app-changelog ul {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+}
+/* Compact setup stays simple. Saved worlds remain available from the house settings. */
+/* Growth and the two accessible house actions share the bottom edge. */
+html.app #focusRoom {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  max-width: none;
+  left: auto;
+  right: var(--edge-right);
+  transform: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* The walk has no button: drag the sitting Decko out of the window (E also works). The button stays for screen readers only. */
+html.app #focus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html.app #app-village {
+  display: grid;
+  grid-column: auto;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+html.app #app-village svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html.app #appGrowth {
+  top: auto;
+  bottom: calc(var(--edge-bottom) + 6px);
+  width: calc(100% - var(--edge-left) - var(--edge-right) - 78px);
+  min-height: 70px;
+  gap: 12px;
+  padding: 8px 16px 8px 14px;
+}
+html.app #appGrowth .lv strong {
+  font-size: 34px;
+}
+html.app #appGrowth .gauge {
+  height: 10px;
+}
+html.app #appGrowth .gauge.xp {
+  height: 12px;
+}
+html.app #app-village:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.app-setting-link {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  text-align: start;
+  cursor: pointer;
+}
+.app-setting {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink);
+  font-weight: 750;
+  cursor: pointer;
+}
+.app-setting input {
+  appearance: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--recess);
+  box-shadow: inset 0 0 0 2px var(--line);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.app-setting input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #0004;
+  transition: transform 0.2s;
+}
+.app-setting input:checked {
+  background: var(--leaf);
+}
+.app-setting input:checked::after {
+  transform: translateX(20px);
+}

@@ -26,3 +26,11 @@
 - `maps/village.json`은 Tiled에서 편집한다. 레이어·오브젝트 이름은 `src/shared/map.ts`와 계약이며, 서버의 행동 반경 좌표도 이 맵에서 나온다.
 - `tests/unit/legacy-reference.ts`는 프로토타입의 손좌표를 고정한 비교 기준이다. 새 동작에 맞춰 고치지 않는다.
 - 자동화 실행에서는 효과음을 꺼둔다(기본값). 설정에서 소리를 켜지 않는다.
+
+## 충돌 없이 자동 병합되게 하는 규칙
+
+- **스타일은 영역별 파일에 쓴다.** `src/client/styles.css`는 `@import` 목록뿐이다. 규칙은 `src/client/styles/`의 해당 영역 파일(`hud.css`, `app-dock.css`, `title.css` …)에 넣고, 맞는 곳이 없으면 새 파일을 만들어 `styles.css`에 한 줄 더한다. 공용 파일 맨 끝에 덧붙이지 않는다. 같은 자리에 덧붙인 PR끼리 반드시 충돌한다.
+- **e2e 테스트는 기능마다 새 파일**(`tests/e2e/<기능>.e2e.ts`)에 둔다. 다른 기능의 테스트 파일 끝에 덧붙이지 않는다.
+- **PR은 main에서 따로 만든다.** 다른 열린 PR 위에 쌓지 않는다. 쌓은 PR은 아래 PR이 squash되면 내용이 같아도 큰 충돌이 난다.
+- **파일 옮기기·이름 바꾸기·서식 정리는 기능 PR과 섞지 않는다.** 따로 PR을 열어 먼저 병합한다.
+- 푸시 전에 `git fetch origin main && git merge origin/main`으로 최신 main을 합쳐 충돌을 미리 푼다. 초안(draft) PR은 자동 병합되지 않으니, 끝난 PR은 초안이 아니게 연다.
