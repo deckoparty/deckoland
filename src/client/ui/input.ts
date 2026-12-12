@@ -234,9 +234,6 @@ export class Input {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       stage.addEventListener(type, release);
     window.addEventListener('resize', () => this.releaseStick());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.clear();
-    });
   }
 
   /** The stage ignores right-click, middle-click, wheel zoom and drags outside text fields and scrollable panels. */

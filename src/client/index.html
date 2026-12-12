@@ -176,11 +176,22 @@
           </nav>
           <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
-            <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
-            <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
-            <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
-            <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
-            <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
+            <button id="trayToggle" type="button" aria-label="도구함" aria-controls="toolTray" aria-expanded="false">
+              <svg viewBox="0 0 32 32" aria-hidden="true" stroke-linejoin="round" stroke="#683e27" stroke-width="1.6">
+                <path fill="#dca769" d="M9 13V9Q9 5 13 5h6q4 0 4 4v4h-4V9h-6v4Z"/>
+                <path fill="#de8153" d="M3 15h26l-1 11H4Z"/>
+                <path fill="#f9b773" d="M2 18v-4l3-3h22l3 3v4Z"/>
+                <path fill="#fff2ae" d="M8 16h4v6H8zm12 0h4v6h-4Z"/>
+              </svg>
+              <span class="quick-art" aria-hidden="true"></span>
+            </button>
+            <div id="toolTray">
+              <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
+              <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
+              <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
+              <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
+              <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
+            </div>
             <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
           <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>

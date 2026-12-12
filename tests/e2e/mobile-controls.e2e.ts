@@ -142,6 +142,7 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
 for (const [width, height] of [
   [320, 568],
   [390, 844],
+  [844, 390],
   [1280, 800],
 ] as const) {
   test(`HUD shows just weather and the date at ${width}px, while the sky conveys time`, async ({ page }, info) => {
@@ -178,6 +179,11 @@ for (const [width, height] of [
     expect(await forecast.getAttribute('title')).toBeNull();
     expect((await target(forecast)).height).toBeGreaterThanOrEqual(44);
     expect((await target(forecast)).y).toBeGreaterThanOrEqual(width === 390 ? 47 : 0);
+    if (width === 844) {
+      const preview = await target(page.locator('#mapButton'));
+      expect(preview.y).toEqual((await target(page.locator('#menuToggle'))).y);
+      expect(preview.hit).toBe(true);
+    }
     const dateLabel = (await forecast.textContent())!.trim();
     const dayColor = await skyColor();
     await page.screenshot({ path: info.outputPath('day.png') });

@@ -149,7 +149,7 @@ interface Welcome extends Inbox {
     ground: GroundState;
     homes: { slot: number; name: string; roof: string; decor: string; potted: boolean; homeStyle?: string }[];
   };
-  messages: { text: string }[];
+  messages: { text: string; sentAt?: number }[];
 }
 
 function connect(
@@ -436,8 +436,10 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   );
   expect(painted.world.homes[0]!.decor).toBe('lamp');
 
-  a.send({ type: 'chat', text: '같은 마을에서 안녕 🌱' });
-  const chat = await b.get<{ text: string; id: string }>('chat');
+  a.send({ type: 'chat', text: '같은 마을에서 안녕 🌱', sentAt: 1 });
+  const chat = await b.get<{ text: string; id: string; name: string; sentAt: number }>('chat');
+  expect(chat.name).toBe('덱코잎');
+  expect(chat.sentAt).toBeGreaterThan(1);
   expect(chat.text).toBe('같은 마을에서 안녕 🌱');
   expect(chat.id).toBe(A.id);
   expect(outside.inbox.some((x) => ['chat', 'world', 'presence', 'effect'].includes(x.type as string))).toBe(false);
@@ -513,6 +515,7 @@ test('village Durable Object: rules, persistence, recovery and isolation', async
   expect(R.world.title).toBe('봄 강변');
   expect(R.world.homes[0]!.roof).toBe('mint');
   expect(R.messages[0]?.text).toBe(chat.text);
+  expect(R.messages[0]?.sentAt).toBe(chat.sentAt);
 
   again.move(nearMailbox.x, nearMailbox.y);
   const pickedUp = await again.action('mailbox-pickup', 'tend', { op: 'lift-mailbox', index: mailboxCell });
@@ -740,32 +743,59 @@ test('house mail is private, idempotent, and survives an offline recipient and r
   const coast = { x: -1584, y: 918 };
   const dropbox = cellAt(coast);
   const secondText = '공용 우체통에서도 안녕!';
-  const publicDelivery = { type: 'mail-send', id: 'letter-from-coast', slot: b.slot, text: secondText, dropbox };
+  const publicDelivery = {
+    type: 'mail-send',
+    id: 'letter-from-coast',
+    slot: b.slot,
+    text: secondText,
+    dropbox,
+    gift: 'seeds',
+  };
   sender.move(coast.x + 39, coast.y);
   sender.send({ ...publicDelivery, id: 'no-box-here' });
   expect((await result(sender, 'no-box-here')).ok).toBe(false);
   expect((await sender.action('public-postbox', 'tend', { op: 'place-mailbox', index: dropbox })).ok).toBe(true);
   await wait(1850);
+  sender.send({ ...publicDelivery, id: 'no-stock', gift: 'wood' });
+  expect((await result(sender, 'no-stock')).ok).toBe(false);
+  sender.send({ ...publicDelivery, id: 'ambiguous', fromHouse: a.slot });
+  expect((await result(sender, 'ambiguous')).ok).toBe(false);
   sender.send(publicDelivery);
   expect((await result(sender, publicDelivery.id)).ok).toBe(true);
+  await sender.get<Welcome>('state', (m) => m.self.pocket.seeds === a.self.pocket.seeds - 1);
+  sender.send(publicDelivery);
+  expect((await result(sender, publicDelivery.id)).ok).toBe(true);
+  sender.send({ ...publicDelivery, gift: 'bench' });
+  expect((await result(sender, publicDelivery.id)).ok).toBe(false);
   expect(JSON.stringify(observer.inbox)).not.toContain(secondText);
+  expect(JSON.stringify(observer.inbox)).not.toContain('letter-from-coast');
   if (!supplied) {
     await stop();
     await start();
   }
   const restored = connect(room, '받는 덱코', b.token);
-  await restored.get('welcome');
+  const received = await restored.get<Welcome>('welcome');
+  expect(received.self.pocket.seeds).toBe(b.self.pocket.seeds + 1);
+  expect(JSON.stringify(received)).not.toContain(secondText);
   expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(2);
   restored.move(box(b.slot).x, box(b.slot).y);
   restored.send({ type: 'mail-open', id: 'read-mine' });
   const inbox = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-mine');
   expect(inbox.letters).toHaveLength(2);
-  expect(inbox.letters[0]).toMatchObject({ sender: '편지 쓰는 덱코', text: secondText, unread: true });
+  expect(inbox.letters[0]).toMatchObject({ sender: '편지 쓰는 덱코', text: secondText, gift: 'seeds', unread: true });
   expect(inbox.letters[1]).toMatchObject({ sender: '편지 쓰는 덱코', text, unread: true });
   expect((await restored.get<{ count: number }>('mail-unread')).count).toBe(0);
   restored.send({ type: 'mail-open', id: 'read-again' });
   const reread = await restored.get<{ id: string; letters: Letter[] }>('mail-inbox', (m) => m.id === 'read-again');
   expect(reread.letters[0]?.unread).toBe(false);
+  // A recipient can send just a gift from their own box, without sharing the inbox.
+  const giftOnly = { type: 'mail-send', id: 'return-seeds', slot: a.slot, fromHouse: b.slot, gift: 'seeds', text: '' };
+  restored.send({ ...giftOnly, id: 'wrong-origin', fromHouse: a.slot });
+  expect((await result(restored, 'wrong-origin')).ok).toBe(false);
+  restored.send(giftOnly);
+  expect((await result(restored, giftOnly.id)).ok).toBe(true);
+  const state = await restored.get<Welcome>('state');
+  expect(state.self.pocket.seeds).toBe(b.self.pocket.seeds);
   // Wrangler restarts and the postbox wait alone can exceed Bun's 5s default on CI runners.
 }, 60_000);
 

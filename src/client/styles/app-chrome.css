@@ -208,27 +208,27 @@ html.dark select {
     radial-gradient(ellipse 70% 50% at 90% 100%, #88ad75 96%, transparent), var(--sky);
   box-shadow: 0 0 0 1px #67422829;
 }
-[value="dawn"] {
+.game-options [value="dawn"] {
   --sun-at: 30% 68%;
   --sky: linear-gradient(#9685bd, #ffad97 70%);
 }
-[value="morning"] {
+.game-options [value="morning"] {
   --sun-at: 35% 41%;
   --sky: linear-gradient(#7ad1ea, #ffde91);
 }
-[value="day"] {
+.game-options [value="day"] {
   --sun-at: 50% 31%;
   --sky: #54c3ed;
 }
-[value="evening"] {
+.game-options [value="evening"] {
   --sun-at: 65% 58%;
   --sky: linear-gradient(#ba6c8c, #ff9950);
 }
-[value="night"] {
+.game-options [value="night"] {
   --sun-at: 72% 39%;
   --sky: #535a99;
 }
-[value="midnight"] {
+.game-options [value="midnight"] {
   --sun-at: 40% 30%;
   --sky: #222c54;
 }
@@ -237,25 +237,25 @@ html.dark select {
   font-size: 19px;
   line-height: 1.1;
 }
-[value="clear"]::before {
+.game-options [value="clear"]::before {
   content: "☀️";
 }
-[value="rain"]::before {
+.game-options [value="rain"]::before {
   content: "🌧️";
 }
-[value="snow"]::before {
+.game-options [value="snow"]::before {
   content: "🌨️";
 }
-[value="spring"]::before {
+.game-options [value="spring"]::before {
   content: "🌸";
 }
-[value="summer"]::before {
+.game-options [value="summer"]::before {
   content: "🌿";
 }
-[value="autumn"]::before {
+.game-options [value="autumn"]::before {
   content: "🍁";
 }
-[value="winter"]::before {
+.game-options [value="winter"]::before {
   content: "❄️";
 }
 #season-hint {

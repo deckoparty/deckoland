@@ -120,6 +120,16 @@ test('slow boot, title, animated crossing and mobile controls respect simulated 
     await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await touch.detach();
     await expect(page.locator('#joystick')).toBeHidden();
+    const tray = page.locator('#trayToggle');
+    await inside(tray, view);
+    await expect(page.locator('#toolTray button:visible')).toHaveCount(0);
+    await tray.tap();
+    await inside(page.locator('#toolTray'), view);
+    await page.locator('#toolTray [data-tool="hoe"]').tap();
+    await expect(tray).toHaveAccessibleName('도구함 (괭이)');
+    await tray.tap();
+    await page.locator('#toolTray [data-tool="hand"]').tap();
+    await expect(tray).toHaveAccessibleName('도구함');
     await page.locator('#menuToggle').tap();
     await inside(page.locator('#drawer'), view);
     await inside(page.locator('#closeModal'), view);

@@ -515,6 +515,12 @@
     transform 120ms ease-out,
     background 120ms;
 }
+#toolTray {
+  display: contents;
+}
+#trayToggle {
+  display: none;
+}
 .tool-bar button:hover {
   background: #fbe9bd;
   color: var(--ink);
@@ -864,7 +870,7 @@
 }
 /* One readout and three utility targets. The touch boxes stay 44px even
    when their painted icons are much smaller. Nothing sits over the stick. */
-@media (max-width: 840px), (pointer: coarse) {
+@media (max-width: 960px), (pointer: coarse) {
   #stage:not(.in-focus) .world-header {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
@@ -1041,7 +1047,47 @@
     border-color: #fffdf6;
     box-shadow: 0 2px 0 #b49568;
   }
-  .hud .held-farm {
+  #toolBar #bagButton,
+  #toolBar #trayToggle:not([hidden]) {
+    display: grid;
+    border-radius: 15px;
+    background: var(--paper);
+    box-shadow: 0 2px 0 #b49568;
+  }
+  #toolBar #bagButton svg {
+    width: 29px;
+    height: 29px;
+    stroke: #654229;
+  }
+  #toolBar #trayToggle > svg {
+    width: 31px;
+    height: 31px;
+    stroke: #683e27;
+  }
+  #toolBar #trayToggle:has(.quick-art:not(:empty)) > svg,
+  #toolBar #trayToggle .quick-art:empty,
+  #trayToggle:not([hidden])[aria-expanded="false"] + #toolTray {
+    display: none;
+  }
+  #trayToggle[aria-expanded="true"]:not([hidden]) + #toolTray {
+    display: flex;
+    gap: 4px;
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+    padding: 6px;
+    border-radius: 18px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+  }
+  .hud:has(#trayToggle[aria-expanded="true"]) :is(.world-actions, .held-farm) {
+    visibility: hidden;
+  }
+  html:not(.app) .hud:has(#go:not([hidden])) .held-farm {
+    bottom: calc(100% + 66px);
+  }
+  html:not(.app) .hud .held-farm {
     left: auto;
     right: 0;
     bottom: calc(100% + 8px);
@@ -1051,10 +1097,10 @@
     clip-path: inset(50%);
   }
 }
-@media (max-height: 530px) and (max-width: 840px), (max-height: 530px) and (pointer: coarse) {
+@media (max-height: 530px) and (max-width: 960px), (max-height: 530px) and (pointer: coarse) {
   #stage:not(.in-focus) #note {
     bottom: auto;
-    top: calc(var(--edge-top) + 56px);
+    top: calc(var(--edge-top) + 70px);
     max-width: min(290px, var(--safe-width));
   }
 }
@@ -1233,6 +1279,11 @@
   border-radius: 13px 4px 13px 13px;
   background: #287653;
   color: #fffdf3;
+}
+body:is([data-hut], [data-climb]) #speech,
+.in-focus #speech,
+#stage:has(#arrival[open], #title:not([hidden])) #speech {
+  display: none;
 }
 #speech {
   position: absolute;

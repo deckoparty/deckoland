@@ -11,7 +11,11 @@ test('a phone tap can reel on the big bite without moving the quiet camera', asy
   await page.waitForFunction(() => window.deckoTest.get().p.y > 1170 && window.deckoTest.get().route === 0, null, {
     timeout: 25_000,
   });
-  await page.getByRole('button', { name: '낚싯대' }).tap();
+  const tray = page.getByRole('button', { name: '도구함', exact: true });
+  await tray.tap();
+  await page.getByRole('button', { name: '낚싯대', exact: true }).tap();
+  await expect(page.locator('#trayToggle')).toHaveAccessibleName('도구함 (낚싯대)');
+  await expect(page.locator('#toolTray')).toBeHidden();
   const water = await page.evaluate(() => {
     const { cam, scale } = window.deckoTest.get();
     return { x: (510 - cam!.x) * scale, y: (1350 - cam!.y) * scale };

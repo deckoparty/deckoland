@@ -354,6 +354,7 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await expect(b.locator('#speech .mine')).toHaveText('같은 마을에서 안녕');
   await expect(a.locator('#speech .speech-bubble')).toHaveText('같은 마을에서 안녕');
   await a.screenshot({ path: testInfo.outputPath('shared-speech.png') });
+  await b.screenshot({ path: testInfo.outputPath('my-speech.png') });
   const unreadChat = a.getByRole('button', { name: '채팅, 읽지 않은 메시지 1개' });
   await expect(unreadChat.locator('#unread')).toBeVisible();
   await expect(a.locator('#menuToggle #unread')).toHaveCount(0);
@@ -378,6 +379,8 @@ test('shared space: two players meet, chat and see the same ground edits', async
     const { p, route } = window.deckoTest.get();
     return route === 0 && Math.hypot(p.x - door.x, p.y - door.y) < 8;
   }, shop);
+  await expect(b.locator('#speech .mine')).toHaveCount(0, { timeout: 6500 });
+  await expect(a.locator('#speech .speech-bubble')).toHaveCount(0);
   await b.keyboard.press('e');
   await expect(b.getByRole('dialog', { name: '상점' })).toBeVisible();
   await b.locator('#shopItems [value="path-kit"]').click();
@@ -843,9 +846,15 @@ test('quick chat focuses the composer without moving or leaking shortcuts into t
   await expect(message).toHaveValue('wasd/e');
   await page.keyboard.press('Enter');
   await expect(page.locator('#log')).toContainText('wasd/e');
+  await expect(page.locator('#speech .mine')).toHaveText('wasd/e');
+  const when = (await page.locator('#log time').getAttribute('datetime'))!;
   await expect(message).toHaveValue('');
   await toggle.click();
   await expect(canvas).toBeFocused();
+  await page.reload();
+  await toggle.click();
+  await expect(page.locator('#log time')).toHaveAttribute('datetime', when);
+  await expect(page.locator('#speech .mine')).toHaveCount(0);
 });
 
 test('touch: the chat tap target and composer work in a narrow viewport', async ({ browser, baseURL }, testInfo) => {

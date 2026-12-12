@@ -114,6 +114,29 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   if (__IOS_SOLO__) chatToggle.hidden = buttonEl('villageShare').hidden = true;
   let displayedUnread = 0;
   const slotNav = el('quickSlots');
+  const tray = el('toolTray');
+  const trayToggle = buttonEl('trayToggle');
+  const heldArt = trayToggle.querySelector<HTMLElement>('.quick-art')!;
+  const closeTray = () => trayToggle.setAttribute('aria-expanded', 'false');
+  trayToggle.onclick = () => trayToggle.setAttribute('aria-expanded', String(trayToggle.ariaExpanded !== 'true'));
+  tray.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('button')) closeTray();
+  });
+  const leaveTray = (event: Event) => {
+    if (trayToggle.ariaExpanded !== 'true' || !(event.target instanceof Node)) return;
+    if (!tray.contains(event.target) && !trayToggle.contains(event.target)) closeTray();
+  };
+  document.addEventListener('pointerdown', leaveTray);
+  document.addEventListener('focusin', leaveTray);
+  document.addEventListener('keydown', (event) => {
+    if (trayToggle.ariaExpanded !== 'true' || event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      trayToggle.focus();
+    }
+    if (event.key !== 'Tab' && event.key !== 'Enter' && event.key !== ' ') closeTray();
+  });
+  window.addEventListener('resize', closeTray);
   const slotsPicker = el('bagSlots');
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
@@ -457,11 +480,18 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     for (const b of legacyBarButtons) b.hidden = show;
     buttonEl('bagButton').hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
+    if (show) readSlots();
+    // Preserve direct access to a short loadout, but don't leave a full belt over the walking area.
+    trayToggle.hidden = show && slots.slice(0, QUICK_COUNT).filter(Boolean).length <= 2;
+    if (trayToggle.hidden || game.modal || game.indoors || game.friendChat) closeTray();
+    if (!trayToggle.hidden) {
+      drawSlotArt(heldArt, game.tool === 'hand' ? null : game.tool);
+      trayToggle.setAttribute('aria-label', game.tool === 'hand' ? '도구함' : `도구함 (${TOOL_LABEL[game.tool]})`);
+    }
     if (!show) {
       bagPetAction.hidden = true;
       return;
     }
-    readSlots();
     for (const [i, cell] of hotbar.entries()) drawCell(cell, i, true);
     if (game.modal !== 'bag') return;
     const pages = Math.max(1, Math.ceil((slots.length - QUICK_COUNT) / POCKET_ROWS));
