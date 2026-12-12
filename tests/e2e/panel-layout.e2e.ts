@@ -71,7 +71,7 @@ test('village panels fit portrait and landscape and the unified Decko panel pres
     await open('#forecastButton', 'forecast');
     await close();
     await open('#mapButton', 'map');
-    await expect(page.locator('[data-panel="map"] [data-go]')).toHaveCount(6);
+    await expect(page.locator('[data-panel="map"] [data-go]')).toHaveCount(8);
     await close();
 
     const slot = page.locator('#quickSlots [data-quick-slot="0"]');

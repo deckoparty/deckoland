@@ -80,7 +80,7 @@ const WORTH: Record<GrowthEvent, { xp: number; hunger: number; affection: number
   walk: { xp: 5, hunger: 0, affection: 3 },
   // Escaping the snake hut (solo only): a hard chase, worth about four fish.
   hut: { xp: 60, hunger: 0, affection: 4 },
-  // Reaching the top of the acorn tree (solo only): a few minutes of careful jumping.
+  // Reaching the top of the acorn tree: a few minutes of careful jumping.
   climb: { xp: 60, hunger: 0, affection: 4 },
 };
 

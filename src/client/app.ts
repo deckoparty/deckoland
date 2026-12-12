@@ -276,7 +276,7 @@ export class Game {
   petAway = loadObject(PET_KEY).away === true;
   /** The snake-hut chase while I am inside it (solo only, never saved). */
   hut: HutRun | null = null;
-  /** The acorn tree climb while I am on it (solo only, never saved). */
+  /** The acorn tree climb while I am on it (never saved). */
   climb: ClimbRun | null = null;
   autoWorking = false;
   private homePaidAt = 0;
@@ -562,7 +562,7 @@ export class Game {
     else this.notice('오두막에서 나왔어요.');
   }
 
-  /** The squirrel's tree is a solo game too: in shared villages it only says so. */
+  /** The squirrel offers the climb in solo and shared villages alike. */
   talkToSquirrel(): void {
     if (this.hut || this.climb || this.indoors || this.arriving) return;
     // Talking again while it asks is the same as saying yes.
