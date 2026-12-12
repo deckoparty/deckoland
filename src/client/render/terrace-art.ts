@@ -1,4 +1,5 @@
-import { CELL_H, CELL_W, cellAt, cellCenter } from '../../shared/grid';
+import { stairWidth } from '../../shared/elevation-movement';
+import { CELL_W, cellAt, cellCenter } from '../../shared/grid';
 import { type GridArc, gridShape } from '../../shared/grid-terrain';
 import type { Point } from '../../shared/map';
 import type { TerrainBlueprint } from '../../shared/terrain-blueprint';
@@ -200,21 +201,22 @@ export function paintTerraceLinks(
     c.save();
     c.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
     c.rotate(Math.atan2(a.y - b.y, a.x - b.x));
-    const half = (a.y === b.y ? CELL_H : CELL_W) * 0.45;
-    dab(c, 5, 0, 25, half + 4, '#534a303b');
+    const half = stairWidth(a.y === b.y) / 2;
+    dab(c, 7, 0, 33, half + 5, '#534a3030');
     for (let i = 0; i < 5; i++) {
-      const x = i * 7 - 13;
-      const span = half + Math.sin(i * 5 + lower) * 1.6;
-      c.fillStyle = winter ? '#818782' : '#9d7049';
+      const x = i * 10 - 19;
+      const span = half + Math.sin(i * 5 + lower);
+      c.fillStyle = winter ? '#818782' : '#996e4d';
       c.beginPath();
-      c.roundRect(x, -span, 9, span * 2, 3);
+      c.roundRect(x, -span, 13, span * 2, 4);
       c.fill();
-      c.fillStyle = winter ? '#deded0' : '#dfb47b';
+      c.fillStyle = winter ? '#deded0' : i % 2 ? '#dbaf79' : '#e2ba84';
       c.beginPath();
-      c.roundRect(x - 2, -span, 7, span * 2, 3);
+      c.roundRect(x - 2, -span, 10, span * 2, 3);
       c.fill();
       c.fillStyle = winter ? '#ffffff' : '#ffe0ab';
-      c.fillRect(x, -span + 2, 1, span * 2 - 4);
+      c.fillRect(x - 1, -span + 3, 1.5, span * 2 - 6);
+      for (const side of [-1, 1]) dab(c, x + 3, side * (span - 5), 1.1, 1.3, '#674c3659');
     }
     c.restore();
   }

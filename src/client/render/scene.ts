@@ -63,6 +63,7 @@ interface Actor {
 type SourceImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 const SPEED = 184;
+const HOP_SECONDS = 0.23;
 
 /** A stable small number per actor so pets do not flick their tongues in unison. */
 function petSeed(id: string): number {
@@ -94,6 +95,7 @@ export class VillageScene extends Phaser.Scene {
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
   private idleStall = 0;
+  private attemptedClimb?: number;
   private footpath!: Footpath;
   private wallContact = false;
   private wallGap = Infinity;
@@ -1060,6 +1062,19 @@ export class VillageScene extends Phaser.Scene {
     let dx = x;
     let dy = y;
     const next = game.route[0];
+    // Never turn a waypoint, released stick or residual velocity into a paid hop.
+    const steering = !next && (x !== 0 || y !== 0);
+    const guide = steering && elevation?.stairGuide(game.p, x, y);
+    const climb = steering && !guide && game.canJump ? elevation?.jumpTarget(game.p, x, y, 'up') : undefined;
+    if (climb !== this.attemptedClimb) {
+      // A rejected request (including hunger) must not retry every frame.
+      this.attemptedClimb = climb;
+      if (climb !== undefined) {
+        game.jump(climb, elevation);
+        if (game.hopVisual || game.jumpPending) return;
+      }
+    }
+    if (guide) ({ x: dx, y: dy } = guide);
     // Following a planned route: steer toward the next waypoint, stepping onto it when close.
     if (!x && !y && next) {
       dx = next.x - game.p.x;
@@ -1102,7 +1117,7 @@ export class VillageScene extends Phaser.Scene {
       along,
       down,
       (a, b) => game.isClear(a, b),
-      elevation?.segment,
+      next || guide ? elevation?.segment : elevation?.manualStep,
     );
     game.p.x = position.x;
     game.p.y = position.y;
@@ -1189,6 +1204,7 @@ export class VillageScene extends Phaser.Scene {
     const dt = Math.min(0.04, Math.max(0, (ms - this.last) / 1000));
     this.last = ms;
     game.t += dt;
+    if (game.hopVisual && game.t - game.hopVisual.at >= HOP_SECONDS) game.hopVisual = undefined;
     const before = { ...game.p };
     const castBeforeWalking = game.state.fishing;
     input.poll();
@@ -1211,6 +1227,7 @@ export class VillageScene extends Phaser.Scene {
       !game.friendChat &&
       !this.grab &&
       !game.jumpPending &&
+      !game.hopVisual &&
       game.idle !== 'sleeping'
     ) {
       const right = +(input.keys.has('d') || input.keys.has('arrowright'));
@@ -1221,7 +1238,17 @@ export class VillageScene extends Phaser.Scene {
       this.walk(dt, axis?.x ?? right - left, axis?.y ?? down - up, !!axis);
     } else game.vx = game.vy = 0;
 
-    this.travel = game.indoors ? { x: 0, y: 0 } : { x: game.p.x - before.x, y: game.p.y - before.y };
+    // The server already owns the landing. Follow the feet over the gap
+    // rather than panning a whole cell on the take-off frame.
+    const hop = game.hopVisual;
+    const progress = hop && !this.quiet() ? (game.t - hop.at) / HOP_SECONDS : 1;
+    const feet = hop
+      ? {
+          x: hop.from.x + (hop.to.x - hop.from.x) * progress,
+          y: hop.from.y + (hop.to.y - hop.from.y) * progress,
+        }
+      : game.p;
+    this.travel = game.indoors || hop ? { x: 0, y: 0 } : { x: game.p.x - before.x, y: game.p.y - before.y };
     game.walked = Math.hypot(this.travel.x, this.travel.y) > 0.4;
     if (game.walked) {
       this.snowTrail.walk('me', before, game.p, ms / 1000, (x, y) => snowyFooting(game, x, y), game.riding);
@@ -1244,8 +1271,10 @@ export class VillageScene extends Phaser.Scene {
     const room = villageMap.rooms[game.slot] ?? villageMap.rooms[0]!;
     const titleView = game.arriving ? game.places.plaza : undefined;
     this.cameraMotion.step(
-      titleView ?? game.p,
-      this.travel,
+      titleView ?? feet,
+      hop
+        ? { x: ((hop.to.x - hop.from.x) * dt) / HOP_SECONDS, y: ((hop.to.y - hop.from.y) * dt) / HOP_SECONDS }
+        : this.travel,
       dt,
       !titleView && game.indoors,
       !!titleView || quiet || this.snapView,
@@ -1296,7 +1325,7 @@ export class VillageScene extends Phaser.Scene {
       game.sync();
       this.client.refreshHud(ms, sky);
     }
-    this.paint(dt, ms / 1000);
+    this.paint(dt, ms / 1000, feet, hop ? Math.sin(progress * Math.PI) * 18 : 0);
     this.snowTrail.paint(ms / 1000);
     if (this.boot && this.hudAt > 0) {
       this.boot.hidden = true;
@@ -1340,7 +1369,7 @@ export class VillageScene extends Phaser.Scene {
     );
   }
 
-  private paint(dt: number, at: number): void {
+  private paint(dt: number, at: number, feet: Point, lift: number): void {
     const game = this.app;
     const roomAlpha = Math.max(0, Math.min(1, (this.focusMix - 0.12) * 5));
     for (const [i, layers] of this.roomLayers.entries()) {
@@ -1497,15 +1526,10 @@ export class VillageScene extends Phaser.Scene {
               this.quiet(),
             )
           : undefined;
-      const hop = game.hopVisual;
-      const progress = hop && !this.quiet() ? Math.min(1, (game.t - hop.at) / 0.2) : 1;
-      const back = 1 - progress;
-      const x = hop && back ? game.p.x + (hop.from.x - hop.to.x) * back : game.p.x;
-      const y = hop && back ? game.p.y + (hop.from.y - hop.to.y) * back : game.p.y;
       this.showActor(
         'player',
-        x,
-        y,
+        feet.x,
+        feet.y,
         kind,
         color,
         this.travel,
@@ -1517,7 +1541,7 @@ export class VillageScene extends Phaser.Scene {
         dt,
         game.riding,
         game.petShown,
-        back ? Math.sin(progress * Math.PI) * 15 : 0,
+        lift,
       );
     }
 

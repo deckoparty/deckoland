@@ -37,6 +37,26 @@ async function approachHouse(page: Page): Promise<{ wall: number; approach: { x:
   return geometry;
 }
 
+// Start watching before the diagonal input and keep the first qualifying frame.
+// A second round trip to the browser can sample beyond the end of the wall.
+async function checkSlide(page: Page, wall: number, pastY: number, steer: () => Promise<unknown>) {
+  const [sample] = await Promise.all([
+    page.waitForFunction(
+      ({ wall, pastY }) => {
+        const { p } = window.deckoTest.get();
+        if (p.y <= pastY) return;
+        return { x: p.x, clear: window.deckoTest.clear(p.x, p.y), besideWall: !window.deckoTest.clear(wall - 1, p.y) };
+      },
+      { wall, pastY },
+    ),
+    steer(),
+  ]);
+  const slid = await sample.jsonValue();
+  expect(slid?.besideWall).toBe(true);
+  expect(slid?.x).toBeGreaterThanOrEqual(wall - 0.1);
+  expect(slid?.clear).toBe(true);
+}
+
 test('a house contact settles without clipping, slides on diagonal input and releases immediately @smoke', async ({
   page,
 }) => {
@@ -51,12 +71,8 @@ test('a house contact settles without clipping, slides on diagonal input and rel
     expect(stopped.x).toBeGreaterThanOrEqual(wall - 0.1);
     expect(stopped.x).toBeLessThan(wall + 1.5);
     expect(stopped.y).toBeCloseTo(approach.y);
-    await page.keyboard.down('ArrowDown');
     try {
-      await page.waitForFunction((y) => window.deckoTest.get().p.y > y + 14, stopped.y);
-      const slid = await page.evaluate(() => window.deckoTest.get().p);
-      expect(slid.x).toBeGreaterThanOrEqual(wall - 0.1);
-      expect(await page.evaluate(({ x, y }) => window.deckoTest.clear(x, y), slid)).toBe(true);
+      await checkSlide(page, wall, stopped.y + 14, () => page.keyboard.down('ArrowDown'));
     } finally {
       await page.keyboard.up('ArrowDown');
     }
@@ -95,9 +111,9 @@ test('a touch stick glides along the same wall without decorative motion in redu
     await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
     expect(await page.evaluate(() => window.deckoTest.avatar()?.contactLean)).toBe(0);
     const start = await page.evaluate(() => window.deckoTest.get().p.y);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 20 }] });
-    await page.waitForFunction((from) => window.deckoTest.get().p.y > from + 14, start);
-    expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThanOrEqual(wall - 0.1);
+    await checkSlide(page, wall, start + 14, () =>
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 20 }] }),
+    );
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
     await context.close();
@@ -123,9 +139,7 @@ test('the standard gamepad mapping can steer off an obstacle without a second bu
     page.evaluate((detail) => window.dispatchEvent(new CustomEvent('test-axes', { detail })), [x, y]);
   await axes(-1, 0);
   await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
-  await axes(-0.8, 0.5);
-  await page.waitForFunction((y) => window.deckoTest.get().p.y > y + 12, approach.y);
-  expect(await page.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThanOrEqual(wall - 0.1);
+  await checkSlide(page, wall, approach.y + 12, () => axes(-0.8, 0.5));
   await axes(1, 0);
   await page.waitForFunction((edge) => window.deckoTest.get().p.x > edge + 20, wall);
   await axes(0, 0);

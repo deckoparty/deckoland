@@ -33,7 +33,22 @@ test('segments and click routes do not jump a cliff or cut through its diagonal 
   expect(move.segment(cellCenter(lower), cellCenter(shelf))).toBe(false);
   expect(move.segment(cellCenter(lower), cellCenter(diagonal))).toBe(false);
   expect(move.segment(cellCenter(lower), cellCenter(side))).toBe(true);
-  expect(move.jumpLanding(cellCenter(lower), lower, shelf)).toBeUndefined();
+  // Start a little more than half a cell out, without snapping across the lane.
+  const approach = { x: beforeCliff.x - 23, y: beforeCliff.y + 9 };
+  expect(move.jumpLanding({ ...approach, x: approach.x - 5 }, lower, shelf)).toBeUndefined();
+  expect(move.jumpTarget(approach, 1, 0, 'up')).toBe(shelf);
+  expect(move.jumpTarget(approach, 1, 1, 'up')).toBe(shelf);
+  expect(move.jumpTarget(approach, 0.2, 1, 'up')).toBeUndefined();
+  expect(move.jumpTarget(approach, 0, 0, 'up')).toBeUndefined();
+  expect(move.jumpLanding(approach, lower, shelf)).toEqual({ x: cellCenter(shelf).x, y: approach.y });
+  const foot = { ...approach, x: approach.x + 4 };
+  expect(move.manualStep(foot, { ...foot, x: foot.x + 1 })).toBe(false);
+  expect(move.manualStep(foot, { ...foot, x: foot.x - 1 })).toBe(true);
+  expect(move.manualStep(foot, { ...foot, y: foot.y + 1 })).toBe(true);
+  const lip = { ...beforeCliff, x: beforeCliff.x + 13 };
+  expect(move.jumpTarget(lip, -1, 0, 'up')).toBeUndefined();
+  expect(move.jumpTarget(lip, -1, 0, 'down')).toBe(lower);
+  expect(move.manualStep(lip, { ...lip, x: lip.x - 1 })).toBe(false);
   expect(move.jumpLanding(beforeCliff, lower, shelf)).toEqual(cellCenter(shelf));
   expect(move.jumpLanding(beforeCliff, lower, diagonal)).toBeUndefined();
 
@@ -42,6 +57,9 @@ test('segments and click routes do not jump a cliff or cut through its diagonal 
   expect(connected.segment(cellCenter(lower), cellCenter(shelf))).toBe(true);
   expect(connected.segment(cellCenter(shelf), cellCenter(lower))).toBe(true);
   expect(connected.jumpLanding(beforeCliff, lower, shelf)).toBeUndefined();
+  expect(connected.jumpTarget(approach, 1, 0, 'up')).toBeUndefined();
+  expect(connected.manualStep(foot, { ...foot, x: foot.x + 1 })).toBe(true);
+  expect(connected.stairGuide(approach, 1, 0)!.y).toBeLessThan(0);
   const rotatedWrong = createElevationMovement(
     elevation,
     {
@@ -57,6 +75,8 @@ test('segments and click routes do not jump a cliff or cut through its diagonal 
       x > beforeCliff.x + 2 && x < beforeCliff.x + 6 ? null : elevation.heightAt(x, y),
   };
   expect(createElevationMovement(waterStrip, {}, () => true).jumpLanding(beforeCliff, lower, shelf)).toBeUndefined();
+  const obstruction = createElevationMovement(elevation, {}, (x, y) => x < beforeCliff.x || y < approach.y);
+  expect(obstruction.jumpTarget(approach, 1, 0, 'up')).toBeUndefined();
   const furnishing = (x: number, y: number) => cellAt({ x, y }) !== shelf;
   expect(createElevationMovement(elevation, stairs, furnishing).segment(cellCenter(lower), cellCenter(shelf))).toBe(
     false,

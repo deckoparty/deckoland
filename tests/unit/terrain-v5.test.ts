@@ -20,6 +20,35 @@ function island(recipe: Extract<MapRecipe, { version: 5 }>) {
   return { terrain, walking, garden, elevation, ground, clear, movement, bp: elevation.blueprint };
 }
 
+test('inlet: a curved bank leaves room for take-off and the wide stair guides feet through its real opening', () => {
+  const { movement, elevation } = island(TERRAIN_PRESETS[0].recipe);
+  const move = movement();
+  for (const x of [450, 484]) {
+    const p = { x, y: 246 };
+    while (p.y > 150 && move.jumpTarget(p, 0, -1, 'up') === undefined) {
+      const next = { x, y: p.y - 1 };
+      expect(move.manualStep(p, next)).toBe(true);
+      p.y--;
+    }
+    const to = move.jumpTarget(p, 0, -1, 'up')!;
+    expect(elevation.heightAt(x, p.y - 24)).toBe(0);
+    const landing = move.jumpLanding(p, cellAt(p), to)!;
+    expect(landing.x).toBe(x);
+    expect(elevation.heightAt(x, landing.y)).toBe(1);
+  }
+  for (const x of [362, 430]) {
+    let p = { x, y: 230 };
+    while (p.y > 150) {
+      const guide = move.stairGuide(p, 0, -1);
+      if (!guide) expect(move.jumpTarget(p, 0, -1, 'up')).toBeUndefined();
+      const next = { x: p.x + (guide?.x ?? 0), y: p.y + (guide?.y ?? -1) };
+      expect(move.segment(p, next)).toBe(true);
+      p = next;
+    }
+    expect(elevation.heightAt(p.x, p.y)).toBe(1);
+  }
+});
+
 test('the chart colour samples cover three separate heights on the waterfall island', () => {
   const { elevation } = island(TERRAIN_PRESETS[1].recipe);
   expect([770, 240, -184].map((y) => elevation.heightAt(120, y))).toEqual([0, 1, 2]);

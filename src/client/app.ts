@@ -1662,31 +1662,26 @@ export class Game {
     return elevation && createElevationMovement(elevation, this.state.ground, (x, y) => this.isClear(x, y));
   }
 
-  jumpTarget(): number | undefined {
-    if (
+  get canJump(): boolean {
+    return !(
       this.hut ||
+      this.climb ||
       this.outdoorMode ||
       this.jumpPending ||
+      this.hopVisual ||
       this.riding ||
       this.indoors ||
       this.arriving ||
       this.modal ||
       this.friendChat ||
       (this.owner && this.netStatus !== 'online')
-    )
-      return;
-    const movement = this.elevationMovement();
-    if (!movement) return;
-    const from = cellAt(this.p);
-    if (from < 0) return;
-    const center = cellCenter(from);
-    const horizontal = Math.abs(this.heading.x) >= Math.abs(this.heading.y);
-    const dx = horizontal ? Math.sign(this.heading.x) : 0;
-    const dy = horizontal ? 0 : Math.sign(this.heading.y);
-    const to = cellAt({ x: center.x + dx * CELL_W, y: center.y + dy * CELL_H });
-    if (to < 0) return;
-    if (!movement.jumpLanding(this.p, from, to)) return;
-    return to;
+    );
+  }
+
+  // Only a drop needs a button. Uphill hops come from live walking input.
+  jumpTarget(): number | undefined {
+    if (!this.canJump) return;
+    return this.elevationMovement()?.jumpTarget(this.p, this.heading.x, this.heading.y, 'down');
   }
 
   resetElevationConnection(): void {
@@ -1706,6 +1701,7 @@ export class Game {
 
   private landHop(to: Point): void {
     this.hopVisual = { from: this.p, to, at: this.t };
+    this.heading = { x: Math.sign(to.x - this.p.x), y: Math.sign(to.y - this.p.y) };
     this.correctElevationPosition(to.x, to.y);
     this.sound.beep(398, 0.08);
   }
@@ -1724,16 +1720,16 @@ export class Game {
     this.state.growthAt = this.worldNow();
   }
 
-  jump(): void {
-    const to = this.jumpTarget();
-    const movement = this.elevationMovement();
-    if (to === undefined || !movement) return;
+  jump(to = this.jumpTarget(), movement = this.elevationMovement()): void {
+    if (to === undefined || !movement || !this.canJump) return;
+    const from = cellAt(this.p);
+    const landing = movement.jumpLanding(this.p, from, to);
+    if (!landing) return;
     this.cancelFishing();
     this.resetIdle();
     this.route = [];
     this.target = null;
     this.vx = this.vy = 0;
-    const from = cellAt(this.p);
     const sequence = ++this.elevationSequence;
     if (this.owner) {
       this.publish(true);
@@ -1765,13 +1761,13 @@ export class Game {
       movement.findStair,
     );
     if (!result.result.ok) {
-      this.notice('배가 고파서 뛰기 어려워요. 계단으로 내려갈 수 있어요.');
+      this.notice('배가 고파서 뛰기 어려워요. 계단으로 가 보세요.');
       return;
     }
     this.state.hunger = result.state.hunger;
     this.state.growthAt = growth.growthAt;
     this.state.affection = growth.affection;
-    this.landHop(cellCenter(to));
+    this.landHop(landing);
     this.save();
   }
 

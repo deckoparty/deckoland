@@ -69,11 +69,13 @@ for (const hasTouch of [false, true]) {
   test.describe(hasTouch ? 'touch cliff traversal' : 'keyboard cliff traversal', () => {
     test.use({ hasTouch, reducedMotion: 'reduce' });
 
-    test('a deliberate hop charges four; an attempt on flat ground charges nothing', async ({ page }, info) => {
+    test('walking hops up once; dropping back down still requires a button', async ({ page }, info) => {
       const id = 'e9553817880e93a3b5c1113df5d3a0f5';
       const map = { version: 4, seed: id, family: 'inlet' } as const;
       // A dry ground-to-shelf boundary north of the inlet village, away from natural ramps.
-      const { low, high, from, key } = { low: 235, high: 168, from: { x: 264, y: 126 }, key: 'ArrowUp' };
+      const low = 235,
+        high = 168,
+        from = { x: 264, y: 126 };
       await page.clock.setFixedTime(new Date('2026-06-01T03:00:00Z'));
       await page.goto('/?test&intro');
       await page.evaluate(
@@ -108,19 +110,41 @@ for (const hasTouch of [false, true]) {
           { timeout: 25_000 },
         )
         .toBe(true);
-      await page.keyboard.down(key);
       const jump = page.getByRole('button', { name: '뛰어넘기' });
+      expect(cellAt((await state()).p)).toBe(low);
+      expect((await state()).hunger).toBe(before.hunger);
+      const touch = hasTouch && (await page.context().newCDPSession(page));
+      if (touch) {
+        const pad = (await page.locator('#joystick').boundingBox())!;
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height * 0.15 }],
+        });
+      } else await page.keyboard.down('ArrowUp');
+      try {
+        await page.waitForFunction(() => window.deckoTest.get().p.y < 108);
+      } finally {
+        if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        else await page.keyboard.up('ArrowUp');
+      }
+      expect(cellAt((await state()).p)).toBe(high);
+      expect((await state()).hunger).toBe(before.hunger - 4);
+      await expect(jump).toBeHidden();
+      await page.keyboard.down('ArrowDown');
       try {
         await expect(jump).toBeVisible();
+        await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
       } finally {
-        await page.keyboard.up(key);
+        await page.keyboard.up('ArrowDown');
       }
-      expect(cellAt((await state()).p)).toBe(low);
+      const lip = await state();
+      expect(lip.p.y).toBeLessThan(100);
+      expect(lip.hunger).toBe(before.hunger - 4);
       await page.screenshot({ path: info.outputPath('terrace-edge.png') });
       if (hasTouch) await jump.tap();
       else await page.keyboard.press('Space');
-      await expect.poll(async () => cellAt((await state()).p)).toBe(high);
-      expect((await state()).hunger).toBe(before.hunger - 4);
+      await expect.poll(async () => cellAt((await state()).p)).toBe(low);
+      expect((await state()).hunger).toBe(before.hunger - 8);
       await expect(jump).toBeHidden();
     });
   });
