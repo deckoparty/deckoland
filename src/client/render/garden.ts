@@ -19,7 +19,7 @@ import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
 import { paintAWeed } from './a-surfaces';
-import { swayTree } from './a-trees';
+import { ORCHARD_SIZE, swayTree } from './a-trees';
 import { FarmPainter } from './farm-art';
 import { outdoorFrame } from './outdoor-frame';
 import { paintOutdoorFurnishing } from './outdoor-furnishing-art';
@@ -246,10 +246,7 @@ export class GardenPainter {
       const sprite = this.scene.add
         .image(x, y, artKey)
         .setOrigin(0.5, STAMP_FOOT)
-        .setDisplaySize(
-          newTiles && treeObject(obj) && mature ? 139 : 128,
-          newTiles && treeObject(obj) && mature ? 151 : 128,
-        )
+        .setDisplaySize(newTiles && tall ? ORCHARD_SIZE.width : 128, newTiles && tall ? ORCHARD_SIZE.height : 128)
         .setDepth(obj.kind === 'mat' ? -9988 : y + 0.2);
       this.plants.push(sprite);
       if (tall) this.trees.push(sprite);

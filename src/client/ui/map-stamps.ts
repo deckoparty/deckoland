@@ -6,6 +6,15 @@ import { dab, daisy } from '../render/meadow';
 
 type Ink = CanvasRenderingContext2D;
 
+const trees = new Map<string, 'pine' | 'meadow' | 'apple' | 'orange'>([
+  ['north', 'pine'],
+  ['climb', 'meadow'],
+  ['trail', 'apple'],
+  ['orange', 'orange'],
+  ['apple-bare', 'apple'],
+  ['orange-bare', 'orange'],
+]);
+
 // Cache by the rendered facade, never by resident or village.
 const stamps = new Map<string, HTMLCanvasElement>();
 export function houseStamp(game: Game, slot: number) {
@@ -27,6 +36,7 @@ export function stamp(
   const c = canvas.getContext('2d')!;
   c.scale(2, 2);
   c.translate(24, 24);
+  const tree = trees.get(place);
   if (place === 'farm') {
     dab(c, 0, 8, 22, 8, '#709755');
     for (const x of [-12, 0, 12]) {
@@ -43,16 +53,9 @@ export function stamp(
     c.translate(-24, -22);
     if (place === 'shop') paintAShop(c, 48, 42, ROOFS.blue, 0.36);
     else paintAHouse(c, 48, 42, ROOFS[roof], place === 'home' ? style : 'shed');
-  } else if (place === 'north' || place === 'climb' || place === 'trail' || place === 'orange') {
+  } else if (tree) {
     c.translate(-24, -24);
-    paintATree(
-      c,
-      48,
-      52,
-      place === 'north' ? 'pine' : place === 'climb' ? 'meadow' : place === 'orange' ? 'orange' : 'apple',
-      9,
-      place === 'trail' || place === 'orange',
-    );
+    paintATree(c, 48, 52, tree, 9, place === 'trail' || place === 'orange');
   } else if (place === 'pond' || place === 'plaza') {
     if (place === 'plaza') dab(c, 0, 7, 23, 12, '#9b7556');
     dab(c, 0, 4, 23, 12, '#d5f8e4');

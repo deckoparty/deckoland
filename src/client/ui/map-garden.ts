@@ -38,7 +38,9 @@ export function paintMapGarden(c: CanvasRenderingContext2D, game: Game, view: Re
     const { x, y } = cellCenter(id);
     if (obj.kind === 'apple' || obj.kind === 'orange') {
       const size = treeMature(obj, now) ? 88 : 44;
-      c.drawImage(stamp(obj.kind === 'apple' ? 'trail' : 'orange'), x - size / 2, y - size * 0.8, size, size);
+      const ready = garden.fruitReady(ground, id, now);
+      const marker = ready ? (obj.kind === 'apple' ? 'trail' : 'orange') : `${obj.kind}-bare`;
+      c.drawImage(stamp(marker), x - size / 2, y - size * 0.8, size, size);
     } else {
       c.save();
       c.translate(x - 64, y - 104);

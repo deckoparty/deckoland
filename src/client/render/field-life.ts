@@ -3,7 +3,7 @@ import { gatherKind, RESOURCE_GAIN } from '../../shared/resources';
 import { villageMap } from '../../shared/village';
 import type { Game } from '../app';
 import { chimney, houseShape } from './a-house';
-import { paintFruit } from './a-trees';
+import { FRUIT_BRANCH, ORCHARD_SIZE, paintFruit } from './a-trees';
 import { grain } from './coast';
 import { dab } from './meadow';
 import type { View } from './props';
@@ -147,7 +147,9 @@ export function harvest(c: Ink, game: Game, quiet: boolean): void {
   } = hit;
   const resource = gatherKind(op);
   const picking = op === 'fruit';
-  const high = picking ? 72 : resource === 'wood' ? 33 : 6;
+  const branch = fruit && game.layout.terrain.grid ? FRUIT_BRANCH[fruit] : undefined;
+  const fromX = x + (branch ? (branch.x * ORCHARD_SIZE.width) / 128 : 0);
+  const high = branch ? (-branch.y * ORCHARD_SIZE.height) / 128 : picking ? 72 : resource === 'wood' ? 33 : 6;
   const q = Math.min(1, age / 0.65);
   c.save();
   if (!quiet && q < 1) {
@@ -155,9 +157,9 @@ export function harvest(c: Ink, game: Game, quiet: boolean): void {
     c.globalAlpha = (1 - q) ** 0.72;
     const foliage = picking || op === 'weed' || op === 'pull-tree' || op === 'gather-wood';
     const soil = op === 'till' || op === 'lay' || op === 'sow' || op === 'level';
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (picking ? 3 : 8); i++) {
       const a = i * 2.4;
-      const px = x + Math.cos(a) * u * (foliage ? 51 : 28),
+      const px = fromX + Math.cos(a) * u * (foliage ? 51 : 28),
         py = y - high + Math.sin(a) * u * 16 - 23 * Math.sin(Math.PI * q) + q * q * high * 0.64;
       if (foliage) dab(c, px, py, 6, 2.9, i % 2 ? '#588e44' : '#c1dd6e', a + q * 7);
       else if (soil) dab(c, px, py, 3.8, 2.4, i % 2 ? '#915536' : '#dc9c56', a + q * 7);
@@ -165,9 +167,12 @@ export function harvest(c: Ink, game: Game, quiet: boolean): void {
     }
     if (fruit) {
       const t = ease(Math.min(1, age / 0.58));
-      c.translate(x + (game.p.x - x) * t, y - high + (game.p.y - y + high - 28) * t - Math.sin(Math.PI * t) * 54);
-      c.rotate((1 - t) * 1.1);
-      const scale = (1 + Math.sin(t * Math.PI) * 0.7) * (1 - t ** 6);
+      c.translate(
+        fromX + (game.p.x - fromX) * t,
+        y - high + (game.p.y - y + high - 28) * t - Math.sin(Math.PI * t) * 42,
+      );
+      c.rotate((branch?.tilt ?? 0) + t * 0.8);
+      const scale = (1.22 + Math.sin(t * Math.PI) * 0.25) * (1 - t ** 6);
       c.globalAlpha = 1;
       c.scale(scale, scale);
       paintFruit(c, fruit === 'apple');
