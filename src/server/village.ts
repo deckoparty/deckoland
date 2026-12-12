@@ -834,9 +834,16 @@ export class VillageSpace extends DurableObject<VillageEnv> {
           space.ground,
           (a, b) => layout.walking.clear(a, b, slots) && !layout.garden.blockedByObject(space.ground, a, b),
         );
-        if (Math.hypot(x - player.x, y - player.y) > 240 || !movement.segment({ x: player.x, y: player.y }, { x, y })) {
-          this.send(ws, { type: 'elevation-position', x: player.x, y: player.y });
-          return;
+        // One distance budget and one commit for the whole walk, not per turn.
+        let remaining = 240;
+        let from = { x: player.x, y: player.y };
+        for (const to of [...(move.data.via ?? []), { x, y }]) {
+          remaining -= Math.hypot(to.x - from.x, to.y - from.y);
+          if (remaining < 0 || !movement.segment(from, to)) {
+            this.send(ws, { type: 'elevation-position', x: player.x, y: player.y });
+            return;
+          }
+          from = to;
         }
       }
       if (

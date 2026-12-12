@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { moveAgainstObstacles } from '../../src/client/movement';
+import { moveAgainstObstacles, movementPoint, movementTurns } from '../../src/client/movement';
+import { createElevationMovement } from '../../src/shared/elevation-movement';
+import { loadLayout } from '../../src/shared/layout';
+import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 
 describe('footpoint contact', () => {
   test('controls clear ground normally and cannot tunnel through a solid strip', () => {
@@ -84,6 +87,34 @@ describe('footpoint contact', () => {
       expect(Math.hypot(next.x - p.x, next.y - p.y)).toBeLessThanOrEqual(length + 0.000001);
       p = next;
     }
+  });
+
+  test('keeps the bend between reports even when one frame rounds the entire corner', () => {
+    const layout = loadLayout(TERRAIN_PRESETS[0]!.recipe);
+    const clear = (x: number, y: number) => layout.walking.footing(x, y, [0]);
+    const move = createElevationMovement(layout.terrain.elevation!, {}, clear);
+    for (const frames of [1, 6, 48]) {
+      const start = { x: 498, y: 423 };
+      const trail = [start];
+      let p = start;
+      for (let frame = 0; frame < frames; frame++) {
+        p = moveAgainstObstacles(p, -9 / frames, 9 / frames, clear, move.manualStep, trail);
+      }
+      const end = movementPoint(p, clear);
+      expect(move.segment(start, end)).toBe(false);
+      const turns = movementTurns(trail, end, move.segment)!;
+      expect(turns.length).toBeGreaterThan(0);
+      let from = start;
+      for (const to of [...turns, end]) {
+        expect(move.segment(from, to)).toBe(true);
+        from = to;
+      }
+      expect(movementTurns(trail, { x: 498, y: 435 }, move.segment)).toBeUndefined();
+    }
+  });
+
+  test('wire rounding keeps feet outside the inclusive edge of a placed object', () => {
+    expect(movementPoint({ x: 461.999, y: 430.18 }, (x) => x < 462)).toEqual({ x: 461.9, y: 430.2 });
   });
 
   test('does not twitch inside a blocked corner', () => {
