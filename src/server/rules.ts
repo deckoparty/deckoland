@@ -29,7 +29,7 @@ import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { gatherKind } from '../shared/resources';
-import { buyItem, withObject } from '../shared/shop';
+import { buyItem, purchaseMessage } from '../shared/shop';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
 import { legacyWalkable, type Walkable } from '../shared/walkable';
 import type { SavedPasskey } from './passkeys';
@@ -607,9 +607,7 @@ export function applyAction(
           message = sale.message;
           break;
         }
-        mark(
-          `${withObject(sale.item.name)} 샀어요.${sale.item.pocket === 'pot' ? ' 집 앞에 놓을 수 있어요.' : ' 가방에 넣었어요.'}`,
-        );
+        mark(purchaseMessage(sale.item));
         break;
       }
       case 'place-pot': {

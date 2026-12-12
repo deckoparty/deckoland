@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { CART_PRICE } from '../../src/shared/content';
 import { PET_PRICE } from '../../src/shared/pet';
 import { starterPocket } from '../../src/shared/pocket';
-import { buyItem, SHOP_ITEMS, withObject } from '../../src/shared/shop';
+import { buyItem, purchaseMessage, SHOP_ITEMS, stockLimit, withObject } from '../../src/shared/shop';
 
 const shopper = (coins: number) => ({ coins, pocket: starterPocket(), bought: false, potted: false });
 
@@ -26,6 +26,21 @@ describe('village shop', () => {
     full.pocket.fences = 98;
     expect(buyItem(full, 'fence').ok).toBe(false);
     expect(full.coins).toBe(99);
+  });
+
+  test('shelf availability matches the last complete bundle and the shared receipt', () => {
+    const who = shopper(20);
+    const seeds = SHOP_ITEMS.find((item) => item.id === 'seeds')!;
+    who.pocket.seeds = 96;
+    expect(stockLimit(seeds, who.pocket.seeds)).toBeNull();
+    expect(buyItem(who, 'seeds').ok).toBe(true);
+    expect(who.pocket.seeds).toBe(99);
+    expect(purchaseMessage(seeds)).toBe('씨앗 봉투를 샀어요.');
+    who.pocket.seeds = 97;
+    expect(stockLimit(seeds, who.pocket.seeds)).toBe('full');
+    expect(buyItem(who, 'seeds').ok).toBe(false);
+    expect(who.coins).toBe(16);
+    expect(stockLimit(SHOP_ITEMS.find((item) => item.id === 'cart')!, 1)).toBe('owned');
   });
 
   test('a pot is a one-off', () => {

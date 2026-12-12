@@ -44,9 +44,7 @@ export function mountAppSettings(game: Game): void {
         : '지금은 저장할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
       return;
     }
-    game.state.name = name;
-    game.save();
-    status.textContent = '이름을 바꿨어요.';
+    status.textContent = game.renameSolo(name);
   });
   const open = (on: boolean): void => {
     panel.hidden = !on;

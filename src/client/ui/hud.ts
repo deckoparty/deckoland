@@ -1,7 +1,7 @@
 // DOM HUD: buttons, drawer panels, chat, toasts and the throttled status readout.
 
 import { avatarColor } from '../../shared/avatar';
-import { MAX_PLAYERS } from '../../shared/content';
+import { MAX_PLAYERS, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
 import { CROPS, type CropId } from '../../shared/farming';
 import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
 import { cellCenter, type Tool } from '../../shared/gardening';
@@ -12,7 +12,7 @@ import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
 import type { Point } from '../../shared/map';
 import { OUTDOOR_GROUPS, outdoorFromKey, outdoorSpec } from '../../shared/outdoor-catalog';
 import { islandDay, SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { type ShopItem, shopItems, shopOwned } from '../../shared/shop';
+import { type ShopItem, shopItems, shopOwned, stockLimit } from '../../shared/shop';
 import { googleSignIn } from '../account';
 import type { Game, ModalName, Profile } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
@@ -24,6 +24,7 @@ import { cartPreview } from '../render/cart-art';
 import { petPreview } from '../render/pet-art';
 import type { PropsPainter } from '../render/props';
 import { forecast, type Sky } from '../render/weather';
+import { SAVE_CONFLICT } from '../solo-save';
 import { loadObject, storeObject } from '../world-library';
 import { setupAppDock } from './app-dock';
 import { arrival, inviteCode, inviteLink } from './arrival';
@@ -475,12 +476,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const picked = moving >= 0 ? slots[moving] : null;
     bagPetAction.hidden = picked !== 'chameleon';
     if (!bagPetAction.hidden) bagPetAction.textContent = game.petShown ? '가방에서 쉬기' : '함께 다니기';
-    const hint =
-      picked && picked !== 'chameleon'
-        ? `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.`
-        : APP_MODE
-          ? '물건을 누르면 쓸 수 있어요.'
-          : '';
+    let hint = '';
+    if (picked && picked !== 'chameleon') hint = `${ITEM_LABEL[picked]} · 옮길 칸을 골라요.`;
+    else if (APP_MODE) hint = '물건을 누르면 쓸 수 있어요.';
+    else if (!picked && !slots.slice(0, QUICK_COUNT).some(Boolean)) {
+      hint = slots.every((item) => !item || item === 'seeds')
+        ? '지도에서 상점을 골라 보세요. 괭이를 사면 밭을 일굴 수 있어요.'
+        : '물건을 누르고 맨 위의 빈칸을 누르면 빠른 슬롯에 들어가요.';
+    }
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
   }
@@ -737,6 +740,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         )
         .map((item) => {
           const li = document.createElement('li');
+          li.tabIndex = -1;
           let art: HTMLElement;
           if (item.tool) {
             art = document.createElement('span');
@@ -767,16 +771,19 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           const buy = document.createElement('button');
           buy.type = 'button';
           buy.dataset.buy = item.id;
-          const soldOut = item.pocket === 'pot' ? bought || potted : (!!item.tool || !!item.once) && have > 0;
-          buy.disabled = soldOut || coins < item.price;
-          buy.textContent = soldOut ? '샀어요' : `${item.price}코인`;
-          buy.setAttribute('aria-label', `${item.name} ${item.price}코인에 사기`);
+          const limit = stockLimit(item, have);
+          buy.disabled = !!limit || coins < item.price;
+          buy.textContent = limit === 'owned' ? '샀어요' : limit ? '가방 가득' : `${item.price}코인`;
+          buy.setAttribute('aria-label', `${item.name} ${limit ? buy.textContent : `${item.price}코인에 사기`}`);
           buy.onclick = () => game.buy(item.id);
           li.append(owned, art, name, note, buy);
           return li;
         }),
     );
-    if (focused) document.querySelector<HTMLElement>(`[data-buy="${focused}"]`)?.focus({ preventScroll: true });
+    if (focused) {
+      const next = document.querySelector<HTMLButtonElement>(`[data-buy="${focused}"]`);
+      (next?.disabled ? next.parentElement : next)?.focus({ preventScroll: true });
+    }
   }
 
   let rosterSignature = '';
@@ -898,7 +905,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const title = {
       map: '섬 지도',
       bag: '보관함',
-      apps: '메뉴얼',
+      apps: '마을 앱',
+      settings: '설정',
       dex: '도감',
       profile: '내 덱코',
       style: '내 덱코',
@@ -923,6 +931,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (name === 'map') paintMap(canvasEl('fullMap'), game, true);
     if (name === 'shop') {
       shopSignature = '';
+      el('shopReceipt').textContent = '';
+      el('shopHint').textContent = APP_MODE
+        ? '산 물건은 보관함에서 꺼내요. 집에서 일하면 1분마다 1코인을 받아요.'
+        : game.bagGrid
+          ? '보관함에서 물건을 고른 뒤 맨 위 칸을 누르면 빠른 슬롯에 들어가요.'
+          : '산 물건은 보관함에 들어가요. 집에서 일하면 1분마다 1코인을 받아요.';
       drawShop();
     }
     if (name === 'harbor') {
@@ -997,7 +1011,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawPasskey();
     }
     closeAsk();
-    if (name === 'menu') buttonEl('currentWorld').textContent = game.worldTitle || '마을 메뉴';
+    if (name === 'menu') {
+      worldName.textContent = game.worldTitle || '마을 메뉴';
+      worldName.disabled = !game.soloId;
+      worldName.title = game.soloId ? '눌러서 마을 이름 바꾸기' : '';
+      el('worldNameStatus').textContent = '';
+    }
     if (name === 'residents') drawResidents();
     if (name === 'share') {
       inputEl('visibleInvite').hidden = true;
@@ -1187,12 +1206,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('harborStatus').textContent = '지금 머물고 있는 마을이에요.';
       return;
     }
+    exitToLibrary(room);
+  }
+
+  function exitToLibrary(room?: string): void {
+    if (!leaveWorld(game)) return;
     closePanel();
-    leaveWorld(game);
     setPasskeyStatus('', false);
     chatInput.value = '';
     drawLog();
-    start.visit(room);
+    if (room) start.visit(room);
+    else start.show();
   }
   game.shopAction = () => {
     if (game.indoors || game.modal || game.arriving || game.friendChat) return;
@@ -1343,14 +1367,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     closePanel();
     start.convert();
   };
-  buttonEl('worldSelect').onclick = () => {
-    closePanel();
-    leaveWorld(game);
-    setPasskeyStatus('', false);
-    chatInput.value = '';
-    drawLog();
-    start.show();
-  };
+  buttonEl('worldSelect').onclick = buttonEl('shareWorlds').onclick = () => exitToLibrary();
   // Other villages are reached from the village itself, never from inside the house.
   if (APP_MODE) buttonEl('worldSelect').textContent = '다른 마을 가기';
   buttonEl('closeModal').onclick = closePanel;
@@ -1371,23 +1388,19 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       return;
     }
     Object.assign(game.state, game.draft);
-    game.save();
+    const saved = game.save();
     closePanel();
-    game.notice('덱코와 집 외관을 꾸몄어요.');
+    if (saved) game.notice('덱코와 집 외관을 꾸몄어요.');
   };
   buttonEl('myDecko').onclick = () => openPanel('profile');
-  // The village name in the menu is a button: solo villages rename in place, shared ones open the profile.
+  // Only a solo village can be renamed. The resident's name belongs in the profile.
   const worldName = buttonEl('currentWorld');
   worldName.onclick = () => {
-    if (game.netStatus !== 'solo' || !game.soloId) {
-      openPanel('profile');
-      inputEl('profileName').focus();
-      return;
-    }
+    if (game.netStatus !== 'solo' || !game.soloId) return;
     const soloId = game.soloId;
     const input = document.createElement('input');
     input.className = 'world-title-edit';
-    input.maxLength = 24;
+    input.maxLength = WORLD_TITLE_MAX_LENGTH;
     input.value = game.worldTitle;
     input.setAttribute('aria-label', '마을 이름');
     let done = false;
@@ -1395,20 +1408,24 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       if (done) return;
       done = true;
       const value = input.value.normalize('NFC').trim();
-      if (save && value && value !== game.worldTitle) {
-        game.worldTitle = value;
-        game.library.remember({ mode: 'solo', id: soloId, title: value });
+      const status = el('worldNameStatus');
+      status.textContent = '';
+      if (save && !value) status.textContent = '마을 이름을 비울 수 없어요.';
+      else if (save && value !== game.worldTitle) {
+        if (game.save() && game.library.remember({ mode: 'solo', id: soloId, title: value })) game.worldTitle = value;
+        else status.textContent = '마을 이름을 저장하지 못해 원래 이름을 유지했어요.';
       }
       worldName.textContent = game.worldTitle || '마을 메뉴';
       worldName.hidden = false;
       input.remove();
     };
     input.onkeydown = (event) => {
-      if (event.isComposing) return;
-      if (event.key === 'Enter') finish(true);
-      else if (event.key === 'Escape') {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
-        finish(false);
+        finish(event.key === 'Enter');
+        worldName.focus();
       }
     };
     input.onblur = () => finish(true);
@@ -1435,9 +1452,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         el('rename-status').textContent = '지금은 저장할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
       return;
     }
-    game.state.name = name;
-    game.save();
-    el('rename-status').textContent = '이름을 바꿨어요.';
+    el('rename-status').textContent = game.renameSolo(name);
   });
   buttonEl('profileGoogle').onclick = () => {
     if (!game.owner || game.netStatus !== 'online') return;
@@ -1520,13 +1535,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (shared && village.textContent !== game.worldTitle) village.textContent = game.worldTitle;
     el('shareActions').hidden = !shared;
     // In the app the village starts out solo; one button turns it into a shared one.
-    buttonEl('shareConvert').hidden = !(APP_MODE && !shared && !!game.soloId && __BUILD_TARGET__ !== 'solo');
+    const convertible = APP_MODE && !shared && !!game.soloId && __BUILD_TARGET__ !== 'solo';
+    buttonEl('shareConvert').hidden = !convertible;
+    buttonEl('shareWorlds').hidden = shared || APP_MODE || __BUILD_TARGET__ !== 'web';
     const help = !shared
       ? __BUILD_TARGET__ === 'solo'
         ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'
-        : isIosApp
-          ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
-          : '이 마을은 이 브라우저에만 저장돼 있어요. 친구를 초대하려면 월드 목록에서 새 공유 마을을 만들어 주세요.'
+        : convertible
+          ? '지금 마을을 새 공유 마을로 복사해요. 전환하면 월드 목록에는 공유 마을만 보여요. 원본은 이 기기에 남아요.'
+          : isIosApp
+            ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
+            : '이 마을은 이 브라우저에만 저장돼 있어요. 친구와 함께하려면 월드 목록에서 공유 마을을 새로 만들어 주세요.'
       : game.homeSlots.length >= MAX_PLAYERS
         ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
         : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';
@@ -1576,9 +1595,32 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (document.hidden) input.clear();
   });
 
+  function confirmUnsaved(event: BeforeUnloadEvent): void {
+    if (!game.saveIssue) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+  buttonEl('retrySave').onclick = () => {
+    if (game.save()) buttonEl('closeModal').focus();
+  };
+  function showSaveIssue(): void {
+    const warning = el('saveWarning');
+    const problem = el('saveProblem');
+    if (warning.textContent !== game.saveIssue) {
+      warning.textContent = el('saveDetails').textContent = game.saveIssue;
+      buttonEl('retrySave').hidden = game.saveIssue === SAVE_CONFLICT;
+      if (game.saveIssue) window.addEventListener('beforeunload', confirmUnsaved);
+      else window.removeEventListener('beforeunload', confirmUnsaved);
+    }
+    const hideWarning = !game.saveIssue || drawer.open || game.arriving || game.friendChat;
+    if (warning.hidden !== hideWarning) warning.hidden = hideWarning;
+    if (problem.hidden !== !game.saveIssue) problem.hidden = !game.saveIssue;
+  }
+
   // ---- throttled readout ----
   function refresh(sky: Sky): void {
     start.ready();
+    showSaveIssue();
     const jumpTarget = game.jumpTarget();
     elevationJump.hidden = jumpTarget === undefined;
     syncChat();

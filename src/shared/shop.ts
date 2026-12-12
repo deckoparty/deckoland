@@ -1,7 +1,7 @@
 import { CART_PRICE, POT_PRICE } from './content';
 import { CROP_IDS, CROPS, type CropId, emptyFarmPocket, FARM_CAN_PRICE, FARM_SPRINKLER_PRICE } from './farming';
 import type { Gear } from './gear';
-import { OUTDOOR_CATALOG, type OutdoorId, outdoorKey, purchaseOutdoor } from './outdoor-catalog';
+import { OUTDOOR_CATALOG, OUTDOOR_STACK_LIMIT, type OutdoorId, outdoorKey, purchaseOutdoor } from './outdoor-catalog';
 import { PET_PRICE } from './pet';
 import type { Pocket } from './pocket';
 import { islandSeason, SEASON_NAMES } from './seasons';
@@ -174,7 +174,19 @@ export interface Shopper {
   potted: boolean;
 }
 
-/** Buys one shelf for the shopper. Returns the error to show, or null after the purchase is applied. */
+/** The shelf and both transaction paths must agree, including the last incomplete bundle. */
+export function stockLimit(item: ShopItem, have: number): 'owned' | 'full' | null {
+  if (item.tool || item.once || item.pocket === 'pot') return have > 0 ? 'owned' : null;
+  const limit = item.pocket === 'outdoor' ? OUTDOOR_STACK_LIMIT : POCKET_MAX;
+  return have + item.qty > limit ? 'full' : null;
+}
+
+export function purchaseMessage(item: ShopItem): string {
+  const receipt = `${withObject(item.name)} 샀어요.`;
+  return item.pocket === 'pot' ? `${receipt} 집 앞에 놓을 수 있어요.` : receipt;
+}
+
+/** Validate before changing stock or charging the shopper. */
 export function buyItem(
   who: Shopper,
   id: unknown,
@@ -183,13 +195,15 @@ export function buyItem(
 ): { ok: true; item: ShopItem } | { ok: false; message: string } {
   const item = shopItems(gearMode, now).find((x) => x.id === id);
   if (!item) return { ok: false, message: '상점에 없는 물건이에요.' };
+  const count = shopOwned(item, who.pocket, who.bought, who.potted);
+  const limit = stockLimit(item, count);
+  if (limit === 'owned')
+    return { ok: false, message: item.pocket === 'pot' ? '이미 화분을 갖고 있어요.' : '이미 가방에 있어요.' };
+  if (limit === 'full') return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
+  if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
   if (item.pocket === 'farm') {
     const key = item.farmItem;
     if (!key) return { ok: false, message: '상점에 없는 물건이에요.' };
-    const count = farmShelfOwned(item, who.pocket);
-    if (key === 'can' && count) return { ok: false, message: '이미 가방에 있어요.' };
-    if (count >= POCKET_MAX) return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
-    if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
     const farm = who.pocket.farm ?? emptyFarmPocket();
     who.pocket.farm =
       key === 'can'
@@ -202,19 +216,12 @@ export function buyItem(
   }
   if (item.pocket === 'outdoor') {
     if (!item.outdoorId) return { ok: false, message: '상점에 없는 물건이에요.' };
-    if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
     const result = purchaseOutdoor(who.coins, who.pocket.outdoor ?? {}, item.outdoorId);
     if (!result) return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
     who.coins = result.coins;
     who.pocket.outdoor = result.stock;
     return { ok: true, item };
   }
-  if ((item.tool || item.once) && item.pocket !== 'pot' && who.pocket[item.pocket] > 0)
-    return { ok: false, message: '이미 가방에 있어요.' };
-  if (item.pocket === 'pot' && (who.bought || who.potted)) return { ok: false, message: '이미 화분을 갖고 있어요.' };
-  if (item.pocket !== 'pot' && who.pocket[item.pocket] + item.qty > POCKET_MAX)
-    return { ok: false, message: '가방에 더 넣을 자리가 없어요.' };
-  if (who.coins < item.price) return { ok: false, message: `${item.price}코인이 있어야 살 수 있어요.` };
   who.coins -= item.price;
   if (item.pocket === 'pot') who.bought = true;
   else who.pocket[item.pocket] += item.qty;

@@ -246,6 +246,36 @@ input[type="checkbox"] {
   color: var(--forest);
   font-size: 13px;
 }
+#arrival-title-back {
+  float: right;
+  margin-top: -6px;
+  padding-inline: 6px;
+}
+#saveWarning,
+#saveProblem {
+  color: #803824;
+  background: var(--paper);
+  font-size: 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#saveWarning {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--edge-top) + 55px);
+  inset-inline: var(--edge-left) var(--edge-right);
+  max-width: 400px;
+  margin: 0 auto;
+  text-align: center;
+  pointer-events: none;
+}
+#saveProblem {
+  padding: 0 var(--card-gutter) 8px;
+}
+#retrySave {
+  display: block;
+  font-weight: 700;
+}
 #arrival-status,
 #inviteStatus {
   color: var(--forest);
@@ -359,8 +389,7 @@ input[type="checkbox"] {
 }
 .world-library > section:not([hidden]) + section {
   margin-top: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
+  padding-top: 4px;
 }
 .world-library h2 {
   margin: 0 0 6px;
@@ -377,7 +406,9 @@ input[type="checkbox"] {
 #arrival-resume {
   margin: 4px 0 0;
 }
-#arrival-status {
+#arrival-status,
+#arrival-resume-status {
+  scroll-margin-block: 16px;
   color: #733b2a;
 }
 .world-list,

@@ -41,7 +41,6 @@ import {
   emptyGround,
   expandLegacyBeds,
   type GroundState,
-  groundSchema,
   type LandAction,
   outdoorAt,
   REACH,
@@ -71,22 +70,22 @@ import {
   CURRENT_ISLAND_VERSION,
   hasIslandFinish,
   type MapRecipe,
-  mapRecipeSchema,
   newMapRecipe,
   upgradeMap,
 } from '../shared/map-recipe';
 import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '../shared/npc-deckos';
 import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
-import { canSpend, keepExistingTools, type Pocket, pocketSchema, settlePocket, starterPocket } from '../shared/pocket';
+import { canSpend, keepExistingTools, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
-import { buyItem, withObject } from '../shared/shop';
+import { buyItem, purchaseMessage } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
+import { readSolo, type SoloSave } from './solo-save';
 import { el } from './ui/dom';
 import { plan } from './world';
-import { type Identity, LEGACY_SOLO, loadObject, soloKey, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
+import { type Identity, LEGACY_SOLO, loadObject, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
 
 const PET_KEY = `${VIEW_KEY}-pet`;
 
@@ -244,6 +243,8 @@ export class Game {
   farmSelection: { op: FarmOp; crop?: CropId } | null = null;
   outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
   private soloWorldId: string | null = null;
+  private saveSolo?: SoloSave;
+  saveIssue = '';
   get soloId(): string | null {
     return this.soloWorldId;
   }
@@ -372,18 +373,18 @@ export class Game {
     title: string,
     identity?: Identity & { accessory?: string; homeStyle?: HomeStyle },
     island?: MapRecipe,
+    mode: 'resume' | 'fixture' = 'resume',
   ): boolean {
+    const slot = readSolo(id, identity ? 'create' : mode);
+    if (!slot) return false;
     this.riding = false;
     this.hut = null;
     this.climb = null;
     this.squirrelTalk = null;
     this.farmSelection = null;
     this.cancelOutdoor();
-    const { ground, plots, pocket, messages, map, career, ...other } = loadObject(soloKey(id));
+    const { ground, plots, pocket, messages, map: previous, career, ...other } = slot.data;
     const historic = retainedCareer(career);
-    const loaded = groundSchema.safeParse(ground);
-    const savedPocket = pocketSchema.safeParse(pocket);
-    const previous = mapRecipeSchema.safeParse(map).data;
     const isExisting = !identity && (previous !== undefined || Object.keys(other).length > 0 || !!ground || !!plots);
     const upgrade = isExisting && !hasIslandFinish(previous) && __UPGRADE_SAVED_ISLANDS__;
     const recipe = identity
@@ -391,7 +392,7 @@ export class Game {
       : upgrade
         ? upgradeMap(previous)
         : previous;
-    const inventory = savedPocket.success ? savedPocket.data : starterPocket(hasIslandFinish(recipe) && !upgrade);
+    const inventory = pocket ?? starterPocket(hasIslandFinish(recipe) && !upgrade);
     this.state = {
       ...defaultProfile(),
       ...other,
@@ -406,9 +407,10 @@ export class Game {
       catches: catchesSchema.parse(other.catches),
       messages: Array.isArray(messages) ? messages.filter((m) => m?.who === '나' && typeof m.text === 'string') : [],
       pocket: upgrade ? keepExistingTools(inventory) : inventory,
-      ground: loaded.success ? loaded.data : expandLegacyBeds(plots),
+      ground: ground ?? expandLegacyBeds(plots),
     };
     this.latestCatch = undefined;
+    this.saveSolo = slot.save;
     this.soloWorldId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
@@ -426,8 +428,8 @@ export class Game {
     }
     this.state.start = 0;
     this.state.paid = 0;
-    const saved = this.save();
-    return this.library.remember({ mode: 'solo', id, title }) && saved;
+    this.save();
+    return true;
   }
 
   homeStyleAt(slot: number): HomeStyle | undefined {
@@ -461,6 +463,8 @@ export class Game {
   closeSoloSession(): void {
     if (this.soloWorldId === null) return;
     this.soloWorldId = null;
+    this.saveSolo = undefined;
+    this.saveIssue = '';
     this.npcs = [];
     this.squirrelTalk = null;
     this.farmSelection = null;
@@ -469,7 +473,13 @@ export class Game {
   }
 
   save(): boolean {
-    return !!this.owner || this.soloWorldId === null || storeObject(soloKey(this.soloWorldId), this.state);
+    if (!this.owner && this.saveSolo) this.saveIssue = this.saveSolo(this.state, this.worldTitle, this.library);
+    return !this.saveIssue;
+  }
+
+  renameSolo(name: string): string {
+    this.state.name = name;
+    return this.save() ? '이름을 바꿨어요.' : '아직 이름을 저장하지 못했어요.';
   }
 
   saveView(): void {
@@ -772,7 +782,9 @@ export class Game {
   /** Sends an action to the server, at most once per key until the result arrives. */
   locationAction(action: ActionKey, fields: Record<string, unknown> = {}): boolean {
     if (!this.owner || this.socket?.readyState !== 1 || !this.worldReady) {
-      this.notice('마을에 연결된 뒤 다시 시도해 주세요.');
+      const message = '마을에 연결된 뒤 다시 시도해 주세요.';
+      if (action === 'buy') this.purchaseFeedback(message);
+      else this.notice(message);
       return false;
     }
     const key = `${action}:${fields.op ?? ''}:${fields.index ?? ''}`;
@@ -785,7 +797,9 @@ export class Game {
       if (this.actionPending.get(key) !== id) return;
       this.actionPending.delete(key);
       this.send({ type: 'sync' });
-      this.notice('연결이 느려요. 마을 상태를 확인하고 있어요.');
+      const message = '연결이 느려요. 마을 상태를 확인하고 있어요.';
+      if (action === 'buy') this.purchaseFeedback(message);
+      else this.notice(message);
     }, 5500);
     return true;
   }
@@ -1589,20 +1603,23 @@ export class Game {
     else this.notice('근처에 할 수 있는 일이 없어요.');
   }
 
+  purchaseFeedback(message: string): void {
+    if (this.modal === 'shop') el('shopReceipt').textContent = message;
+    else this.notice(message);
+  }
+
   /** Buys one shelf of the shop; online the server decides, solo applies the same rule here. */
   buy(id: string): void {
     if (this.gearMode && this.modal !== 'shop') return;
     if (this.owner) {
-      this.locationAction('buy', { op: id });
+      if (this.locationAction('buy', { op: id })) this.purchaseFeedback('구매 확인 중…');
       return;
     }
     const sale = buyItem(this.state, id, this.gearMode, this.worldNow());
-    if (!sale.ok) return void this.notice(sale.message);
+    if (!sale.ok) return void this.purchaseFeedback(sale.message);
     this.sound.beep(660, 0.08);
     this.save();
-    this.notice(
-      `${withObject(sale.item.name)} 샀어요.${sale.item.pocket === 'pot' ? ' 집 앞에 놓을 수 있어요!' : ' 가방에 넣었어요.'}`,
-    );
+    this.purchaseFeedback(purchaseMessage(sale.item));
   }
 
   toggleChat(): void {

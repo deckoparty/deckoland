@@ -129,6 +129,7 @@ export function arrival(
     game.arriving = false;
     if (location.hash.startsWith('#space=')) history.replaceState(null, '', `${location.pathname}${location.search}`);
     code.value = '';
+    code.removeAttribute('aria-invalid');
     ticket.close();
     ticket.classList.remove('setup');
     delete ticket.dataset.setupStep;
@@ -146,6 +147,7 @@ export function arrival(
       if (!ticket.open) return;
       setBusy(false, message);
       retryFocus?.focus();
+      (passkey.hidden ? status : el('arrival-resume-status')).scrollIntoView({ block: 'nearest' });
     },
   };
 
@@ -172,6 +174,22 @@ export function arrival(
       accountResume,
       conversion,
     });
+  }
+
+  function reportReadFailure(creating = false): void {
+    if (!ticket.open) showLibrary();
+    status.textContent = creating
+      ? '새 마을을 만들 수 없어요. 이 기기의 저장 권한을 확인해 주세요.'
+      : '이 마을의 저장을 읽을 수 없어요. 원본은 바꾸지 않았어요. 저장 권한과 게임 버전을 확인해 주세요.';
+    status.tabIndex = -1;
+    status.focus();
+  }
+
+  function resumeSolo(entry: SavedWorld): void {
+    code.removeAttribute('aria-invalid');
+    if (!game.openSolo(entry.id, entry.title)) reportReadFailure();
+    else if (ticket.open) finish();
+    else enterNow();
   }
 
   function drawLibrary(): void {
@@ -207,11 +225,7 @@ export function arrival(
             else showPasskey(entry.id, button);
           };
         } else {
-          button.onclick = () => {
-            const saved = game.openSolo(entry.id, entry.title);
-            finish();
-            if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
-          };
+          button.onclick = () => resumeSolo(entry);
         }
         li.append(button);
         entries.append(li);
@@ -303,6 +317,8 @@ export function arrival(
     task = null;
     game.arriving = true;
     heading.textContent = '내 월드';
+    code.removeAttribute('aria-invalid');
+    buttonEl('arrival-title-back').hidden = !!game.soloId || !!game.owner;
     form.hidden = true;
     passkey.hidden = true;
     library.hidden = false;
@@ -347,6 +363,17 @@ export function arrival(
     if (account.signedIn || worlds.length) return { library: true };
     return { newSolo: true };
   }
+
+  function backToTitle(): void {
+    if (busy || game.owner || game.soloId) return;
+    task = null;
+    firstRun = false;
+    linkRoom = undefined;
+    ticket.close();
+    hideTitle();
+    showTitle();
+  }
+  buttonEl('arrival-title-back').onclick = backToTitle;
 
   /** Continue from the title without turning a cloud-only resident into a local island owner. */
   function showTitle(): void {
@@ -402,9 +429,7 @@ export function arrival(
     } else if ('localWorld' in next) {
       const world = next.localWorld;
       if (world.mode === 'solo') {
-        const saved = game.openSolo(world.id, world.title);
-        enterNow();
-        if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
+        resumeSolo(world);
       } else {
         showLibrary();
         if (world.token) join(world.id, { name: world.name });
@@ -486,17 +511,15 @@ export function arrival(
     const identity = game.library.identity;
     library.hidden = true;
     form.hidden = false;
+    buttonEl('arrival-title-back').hidden = true;
     heading.textContent =
-      next.mode === 'join'
-        ? '마을에 방문하기'
-        : isIosApp && next.mode === 'solo'
-          ? '혼자 마을 만들기'
-          : '내 마을 만들기';
+      next.mode === 'join' ? '마을에 방문하기' : next.mode === 'solo' ? '혼자 마을 만들기' : '공유 마을 만들기';
     buttonEl('world-submit').textContent = next.mode === 'join' ? '주민으로 참가' : '마을 만들기';
     el('world-title-field').hidden = next.mode === 'join';
     title.disabled = next.mode === 'join';
     title.required = next.mode !== 'join';
     title.value = '';
+    title.setCustomValidity('');
     name.required = true;
     name.value = identity?.name ?? '';
     name.setCustomValidity('');
@@ -591,7 +614,8 @@ export function arrival(
     el('terrain-field').hidden = !isVillage;
     el('starter-house-field').hidden = !isVillage;
     buttonEl('arrival-next').hidden = isVillage;
-    buttonEl('arrival-avatar-back').hidden = !isVillage;
+    buttonEl('arrival-avatar-back').hidden = false;
+    buttonEl('arrival-avatar-back').textContent = isVillage ? '← 덱코' : '← 처음 화면';
     const submit = buttonEl('world-submit');
     submit.hidden = !isVillage;
     submit.textContent = '마을로 들어가기';
@@ -612,7 +636,7 @@ export function arrival(
     setFirstStep(true);
   }
   buttonEl('arrival-next').onclick = nextFirstStep;
-  buttonEl('arrival-avatar-back').onclick = () => setFirstStep(false);
+  buttonEl('arrival-avatar-back').onclick = () => (villageStep ? setFirstStep(false) : backToTitle());
   el('arrival-terrains').addEventListener('change', updateVillageChoice);
 
   let passkeyReturn: HTMLElement | undefined;
@@ -624,6 +648,7 @@ export function arrival(
     passkeyReturn = trigger;
     library.hidden = true;
     passkey.hidden = false;
+    buttonEl('arrival-title-back').hidden = true;
     heading.textContent = '내 덱코로 돌아가기';
     passkeyCode.hidden = el('arrival-resume-room').hidden = !!room;
     passkeyCode.value = room || code.value;
@@ -643,6 +668,7 @@ export function arrival(
     if (!room) {
       el('arrival-resume-status').textContent = '초대 링크나 마을 코드를 확인해 주세요.';
       passkeyCode.focus();
+      el('arrival-resume-status').scrollIntoView({ block: 'nearest' });
       return;
     }
     retryFocus = buttonEl('arrival-sign-in');
@@ -652,9 +678,11 @@ export function arrival(
 
   ticket.addEventListener('cancel', (event) => {
     event.preventDefault();
-    if (!busy && firstRun && villageStep) setFirstStep(false);
-    else if (!busy && !passkey.hidden) buttonEl('arrival-resume-back').click();
-    else if (!busy && task && !buttonEl('arrival-back').hidden) buttonEl('arrival-back').click();
+    if (busy) return;
+    if (firstRun && villageStep) setFirstStep(false);
+    else if (!passkey.hidden) buttonEl('arrival-resume-back').click();
+    else if (task && !firstRun) buttonEl('arrival-back').click();
+    else backToTitle();
   });
   name.addEventListener('input', () => {
     name.setCustomValidity('');
@@ -687,14 +715,14 @@ export function arrival(
       readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value) ?? DEFAULT_HOME_STYLE;
     game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
-      const saved = game.openSolo(
+      const opened = game.openSolo(
         newWorldId(),
         worldName,
         { ...identity, accessory: accessory(), homeStyle },
         selectedRecipe(),
       );
+      if (!opened) return reportReadFailure(true);
       finish();
-      if (!saved) game.notice('이 브라우저에 월드를 저장하지 못했어요.');
     } else if (task.mode === 'shared') join(newWorldId(), { ...identity, homeStyle }, worldName, account.signedIn);
     else if (task.mode === 'join') join(task.room, { ...identity, homeStyle }, undefined, account.signedIn);
   });
@@ -708,6 +736,7 @@ export function arrival(
       code.setAttribute('aria-invalid', 'true');
       status.textContent = '초대 링크나 마을 코드를 확인해 주세요.';
       code.focus();
+      status.scrollIntoView({ block: 'nearest' });
       return;
     }
     if (enterInvite(room)) return;
@@ -783,11 +812,7 @@ export function arrival(
       if (ready) return;
       ready = true;
       title.maxLength = WORLD_TITLE_MAX_LENGTH;
-      if (isIosApp || __IOS_SOLO__) {
-        buttonEl('arrival-solo').textContent = '혼자 마을 만들기';
-        buttonEl('arrival-solo').classList.remove('green');
-        buttonEl('arrival-new').textContent = '공유 마을 만들기';
-      }
+      if (isIosApp || __IOS_SOLO__) buttonEl('arrival-solo').classList.remove('green');
       for (const kind of PLAYABLE_DECKOS) {
         const label = document.createElement('label');
         const radio = document.createElement('input');
@@ -824,7 +849,7 @@ export function arrival(
       }
       if (params.has('test') && !params.has('intro') && !invited) {
         const position = game.p;
-        game.openSolo(LEGACY_SOLO, '내 첫 마을');
+        if (!game.openSolo(LEGACY_SOLO, '내 첫 마을', undefined, undefined, 'fixture')) return reportReadFailure();
         if (!game.state.start && !game.layout.recipe) game.p = position;
         return;
       }
