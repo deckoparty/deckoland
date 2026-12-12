@@ -4,6 +4,7 @@ import { type GridArc, gridShape } from '../../shared/grid-terrain';
 import type { Point } from '../../shared/map';
 import type { TerrainBlueprint } from '../../shared/terrain-blueprint';
 import { dab } from './meadow';
+import { paintOutdoorFurnishing } from './outdoor-furnishing-art';
 
 export type TerraceTier = 0 | 1 | 2;
 export type TerraceSide = 'north' | 'east' | 'south' | 'west';
@@ -198,26 +199,12 @@ export function paintTerraceLinks(
   for (const { lower, upper } of links) {
     const a = cellCenter(lower),
       b = cellCenter(upper);
-    c.save();
-    c.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
-    c.rotate(Math.atan2(a.y - b.y, a.x - b.x));
-    const half = stairWidth(a.y === b.y) / 2;
-    dab(c, 7, 0, 33, half + 5, '#534a3030');
-    for (let i = 0; i < 5; i++) {
-      const x = i * 10 - 19;
-      const span = half + Math.sin(i * 5 + lower);
-      c.fillStyle = winter ? '#818782' : '#996e4d';
-      c.beginPath();
-      c.roundRect(x, -span, 13, span * 2, 4);
-      c.fill();
-      c.fillStyle = winter ? '#deded0' : i % 2 ? '#dbaf79' : '#e2ba84';
-      c.beginPath();
-      c.roundRect(x - 2, -span, 10, span * 2, 3);
-      c.fill();
-      c.fillStyle = winter ? '#ffffff' : '#ffe0ab';
-      c.fillRect(x - 1, -span + 3, 1.5, span * 2 - 6);
-      for (const side of [-1, 1]) dab(c, x + 3, side * (span - 5), 1.1, 1.3, '#674c3659');
-    }
-    c.restore();
+    const side = a.y === b.y;
+    const rotation = side ? (b.x > a.x ? 1 : 3) : b.y > a.y ? 2 : 0;
+    const width = side ? 64 : stairWidth(false);
+    const height = side ? stairWidth(true) : 44;
+    // Match the opening at the lip. The bottom tread rests just beyond the bank's shadow.
+    const foot = (a.y + b.y) / 2 + height / 2 + (side ? 6 : rotation === 0 ? 10 : 2);
+    paintOutdoorFurnishing(c, 'wood-stairs', (a.x + b.x) / 2, foot, { rotation, width, height, snow: winter });
   }
 }

@@ -12,6 +12,7 @@ export interface GridTerrain {
   land: GridShape;
   garden: GridShape;
   beach: GridShape;
+  clearings?: GridShape;
   river: GridShape;
   pond: GridShape;
 }

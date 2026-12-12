@@ -13,6 +13,8 @@ export interface OutdoorFurnishingPaintOptions {
   time?: number;
   /** Illuminate the streetlamp, lantern or campfire. Defaults to false. */
   lit?: boolean;
+  /** Snow on the exposed treads of the hillside stairs. */
+  snow?: boolean;
 }
 
 // Local coordinates: 32 px footprint, x=0 at center, y=0 at the front ground contact.
@@ -83,7 +85,7 @@ function glow(g: Brush, x: number, y: number, radius: number, warmth: number): v
 }
 
 const connectors = {
-  'wood-stairs': [oak, wood, bark, '#e3bd8d'],
+  'wood-stairs': ['#d5af7e', '#a47952', '#896444', '#f2d7a2'],
   'stone-stairs': ['#c4bdab', stone, mortar, '#e0d5bc'],
   ramp: [oak, wood, bark, '#e2bd89'],
 } as const;
@@ -100,13 +102,16 @@ function connectorGeometry(turn: number, ramp: boolean): readonly Plane[] {
   const planes: Plane[] = [];
   // Project the ground rectangle first, and then lift its surfaces vertically.
   // The long axis runs from the low cell toward N/E/S/W; a normalized footprint is 32 × 32.
-  const rise = turn & 1 ? 13 : 6.5;
+  const side = turn === 1 || turn === 3;
+  const rise = ramp ? (side ? 13 : 6.5) : turn === 2 ? 5 : 10;
   function plane(paint: Plane[0], ...points: PlanPoint[]): void {
     const shape = new Path2D();
     for (const [i, [t, u, z]] of points.entries()) {
       const px = turn === 0 ? u : turn === 1 ? t : turn === 2 ? 1 - u : 1 - t;
       const py = turn === 0 ? 1 - t : turn === 1 ? u : turn === 2 ? t : 1 - u;
-      const x = (px - 0.5) * 32;
+      // Narrow the far end slightly. The exposed side always drops down the
+      // screen, even when the player climbs east or west.
+      const x = (px - 0.5) * 32 * (ramp || side ? 1 : 0.83 + 0.17 * py);
       const y = (py - 1) * 32 - z * rise;
       if (i === 0) shape.moveTo(x, y);
       else shape.lineTo(x, y);
@@ -117,8 +122,8 @@ function connectorGeometry(turn: number, ramp: boolean): readonly Plane[] {
 
   const low = 0.035;
   const high = 0.965;
-  const left = 0.045;
-  const right = 0.955;
+  const left = ramp ? 0.045 : 0.02;
+  const right = 1 - left;
   const cheek = turn === 2 || turn === 3 ? left : right;
   plane('shadow', [0, 0.02, -0.12], [1, 0.02, -0.12], [1, 0.98, -0.12], [0, 0.98, -0.12]);
 
@@ -153,8 +158,15 @@ function connectorGeometry(turn: number, ramp: boolean): readonly Plane[] {
       plane(0, [start, left, z], [start, right, z], [end, right, z], [end, left, z]);
       // On the south-facing climb, put the groove inside the tread so the next step cannot cover it.
       const seam = turn === 2 ? end - 0.075 : start;
-      const edge = seam + 0.026;
+      const edge = seam + 0.037;
       plane(turn === 2 ? 1 : 3, [seam, left, z], [seam, right, z], [edge, right, z], [edge, left, z]);
+    }
+    // In profile, leave the silhouette of the far steps visible above the near stringer.
+    for (const edge of side ? [turn === 1 ? 0.92 : 0] : [0, 0.92]) {
+      const far = edge + 0.08;
+      plane(2, [low, edge, 0], [low, far, 0], [low, far, 0.3], [low, edge, 0.3]);
+      plane(1, [low, edge, 0.3], [low, far, 0.3], [high, far, 1.11], [high, edge, 1.11]);
+      plane(0, [low, edge, 0.3], [low, edge + 0.05, 0.3], [high, edge + 0.05, 1.11], [high, edge, 1.11]);
     }
   }
   connectorPlanes[key] = planes;
@@ -498,7 +510,7 @@ export function paintOutdoorFurnishing(
     g.lineJoin = 'round';
     g.setLineDash([]);
     if (isConnector(kind)) {
-      const colors = connectors[kind];
+      const colors = options?.snow ? (['#e1e5dc', '#a69480', '#807669', '#ffffff'] as const) : connectors[kind];
       g.scale(sx, h / 32);
       for (const [tone, shape] of connectorGeometry(turn, kind === 'ramp')) {
         g.fillStyle = tone === 'shadow' ? 'rgba(48, 43, 31, 0.19)' : colors[tone];

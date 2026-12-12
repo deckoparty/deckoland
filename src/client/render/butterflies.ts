@@ -21,7 +21,7 @@ export function butterfly(c: Ink, i: number, span = 1) {
     c.fillStyle = wing;
     c.strokeStyle = edge;
     c.lineJoin = 'round';
-    c.lineWidth = 1.7;
+    c.lineWidth = i === 2 ? 1.05 : 1.7;
     c.beginPath();
     c.moveTo(0, 0);
     if (i === 1) {
@@ -47,7 +47,7 @@ export function butterfly(c: Ink, i: number, span = 1) {
     c.stroke();
     c.restore();
   }
-  dab(c, 0, 1, 1.6, 5.7, '#563d37');
+  dab(c, 0, 1, 1.6, 5.7, i === 2 ? '#446d70' : '#563d37');
 }
 
 function drawWing(c: Ink, i: number, p: Point, t: number, s: number, quiet: boolean, tilt = 0) {
