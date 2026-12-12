@@ -25,7 +25,7 @@ jobs:
       matrix:
         include:
           - name: macOS universal
-            runner: macos-15
+            runner: macos-26
             target: universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundle: dmg
@@ -65,6 +65,24 @@ jobs:
       - name: Build installer
         shell: bash
         run: bunx --package '@tauri-apps/cli@2.12.2' tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} -- --locked
+      - name: Verify the macOS disk image and both CPU architectures
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          images=(src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          [[ ${#images[@]} == 1 && -s "${images[0]}" ]]
+          hdiutil verify "${images[0]}"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          apps=("$mount"/*.app)
+          [[ ${#apps[@]} == 1 ]]
+          executable=$(plutil -extract CFBundleExecutable raw "${apps[0]}/Contents/Info.plist")
+          archs=$(lipo -archs "${apps[0]}/Contents/MacOS/$executable")
+          echo "DMG architectures: $archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+          shasum -a 256 "${images[0]}" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload test installer (not published)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

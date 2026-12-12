@@ -22,13 +22,9 @@ on:
       - ".github/workflows/ios-simulator.yml"
   workflow_dispatch:
     inputs:
-      deployed_sha:
+      checked_sha:
         type: string
-        description: Exact revision deployed by CI (empty for a manual build)
-        required: false
-      deployment_run_id:
-        type: string
-        description: GitHub Actions CI run that published this revision
+        description: Exact main revision checked by CI (empty for a manual build)
         required: false
 
 permissions:
@@ -40,17 +36,13 @@ concurrency:
 
 jobs:
   iphone:
-    # A fresh main can land between the web deployment and dispatch. Let its
-    # own deploy queue native checks, rather than labeling the new head as deployed.
-    if: >-
-      !cancelled() &&
-      (github.event_name != 'workflow_dispatch' ||
-       (github.ref == 'refs/heads/main' && !inputs.deployed_sha && !inputs.deployment_run_id))
+    # CI queues the simulator separately with TestFlight after web deployment.
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && !inputs.checked_sha)
     uses: ./.github/workflows/ios-simulator.yml
     with:
       source_ref: ${{ github.sha }}
   desktop:
-    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && (!inputs.deployed_sha || inputs.deployed_sha == github.sha))
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (!inputs.checked_sha || inputs.checked_sha == github.sha))
     uses: ./.github/workflows/desktop.yml
     with:
       source_ref: ${{ github.sha }}

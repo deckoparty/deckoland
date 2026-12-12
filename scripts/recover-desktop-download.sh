@@ -36,7 +36,7 @@ jq -e --arg repo "$repo" '
   and .path==".github/workflows/desktop-downloads.yml"
   and (.event=="workflow_run" or .event=="schedule" or .event=="workflow_dispatch")
 ' <<< "$run" >/dev/null
-plan="$(DOWNLOAD_RESERVED_TAG="v$DOWNLOAD_VERSION" "$policy/plan-desktop-download.sh")"
+plan="$(DOWNLOAD_RESERVED_TAG="v$DOWNLOAD_VERSION" DOWNLOAD_RESERVED_ID="$DOWNLOAD_RECOVER_ID" "$policy/plan-desktop-download.sh")"
 jq -e --arg sha "$DOWNLOAD_SHA" --arg version "$DOWNLOAD_VERSION" --arg previous "$DOWNLOAD_BASE_SHA" \
   --arg ci "$DOWNLOAD_CI_RUN" --arg attempt "$DOWNLOAD_CI_ATTEMPT" '
     .sha==$sha and .version==$version and .base_sha==$previous and .ci_run==$ci and .ci_attempt==$attempt
@@ -45,4 +45,4 @@ temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 gh run download "$DOWNLOAD_BUILD_RUN" --repo "$repo" --name "deckoland-download-windows-$DOWNLOAD_SHA" --dir "$temp"
 "$policy/publish-desktop-download.sh" "$temp"
-echo "recovered=true" >> "${GITHUB_OUTPUT:?}"
+echo "recovered_tag=v$DOWNLOAD_VERSION" >> "${GITHUB_OUTPUT:?}"

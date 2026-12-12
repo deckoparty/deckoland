@@ -115,16 +115,19 @@ jobs:
             ' <<< "$live"
           }
 
-          # GitHub can return null while recomputing the test merge after main changed.
-          for attempt in 1 2 3 4 5; do
+          # main may have moved or the required check may not yet be visible to
+          # branch protection. Re-read all holds and the exact head while waiting.
+          for delay in 0 2 4 8 16 30; do
+            if (( delay )); then sleep "$delay"; fi
             read_pr
             reason=$(blocker)
             if [[ -n "$reason" ]]; then
               note "PR #$pr: $reason"
               exit 0
             fi
-            if [[ $(jq -r '.mergeable' <<< "$live") == true ]]; then break; fi
-            if [[ "$attempt" != 5 ]]; then sleep 2; fi
+            if jq -e --arg mode "$MERGE_MODE" '
+              .mergeable == true and (.mergeable_state != "blocked" or ($mode | startswith("queue-")))
+            ' <<< "$live" >/dev/null; then break; fi
           done
           if [[ $(jq -r '.mergeable' <<< "$live") != true ]]; then
             echo "::error::GitHub did not finish evaluating mergeability for PR #$pr."
@@ -254,11 +257,23 @@ jobs:
             # main or the head may have moved between the last GET and the merge attempt.
             # "behind" only blocks here, if branch protection requires up-to-date branches again.
             read_pr
+            # A dropped HTTP response must not strand an already merged bot commit
+            # without main CI. Human merges have their own push event.
+            if merge_sha=$(jq -er --arg sha "$SHA" --arg repo "$HEAD_REPO" '
+              select(.merged and .merged_by.login == "github-actions[bot]" and
+                .base.ref == "main" and .head.sha == $sha and .head.repo.full_name == $repo)
+              | .merge_commit_sha | select(test("^[0-9a-f]{40}$"))
+            ' <<< "$live"); then
+              printf 'merge_sha=%s\n' "$merge_sha" >> "$GITHUB_OUTPUT"
+              note "PR #$pr: verified bot merge $merge_sha after a dropped response."
+              exit 0
+            fi
             reason=$(blocker after-merge-failure)
             if [[ -n "$reason" ]]; then
               note "PR #$pr: $reason"
               exit 0
             fi
+            echo "::error::GitHub refused the exact-head merge of PR #$pr. Check branch rules and token permissions, especially for workflow changes from forks."
             exit 1
           fi
       - name: Dispatch main CI after a verified merge

@@ -62,10 +62,20 @@ fi
 build_number="$major.$((bucket / 100 % 100)).$((bucket % 100))"
 echo "::notice::Archiving $distribution TestFlight build $build_number."
 archive="$work/Deckoland.xcarchive"
+# An ephemeral runner has no Apple Development identity. Do not create one
+# on every archive. Xcode signs for distribution during authenticated export.
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
-  "${auth[@]}" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-  CURRENT_PROJECT_VERSION="$build_number" archive
+  CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$build_number" archive
+
+app="$archive/Products/Applications/App.app"
+[[ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" == party.decko.land &&
+   "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" == "$build_number" &&
+   "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" == iPhoneOS ]] || {
+  echo '::error::Unexpected archive identity, build number or device platform.' >&2
+  exit 1
+}
+cmp "$asset" "$app/public/index.html"
 
 cat > "$work/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

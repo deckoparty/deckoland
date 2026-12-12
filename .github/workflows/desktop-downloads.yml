@@ -11,9 +11,7 @@ on:
       - "scripts/plan-desktop-download.sh"
       - "scripts/publish-desktop-download.sh"
       - "scripts/recover-desktop-download.sh"
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
+  # CI dispatches directly from the protected main check; schedules repair missed wakes.
   workflow_dispatch:
   schedule:
     # Reconcile main's history; queued events may be replaced by GitHub Actions.
@@ -31,12 +29,8 @@ jobs:
     if: >-
       github.repository == 'deckoparty/deckoland' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      vars.DESKTOP_DOWNLOADS_ENABLED == 'true' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_branch == 'main' &&
-       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+      vars.DESKTOP_DOWNLOADS_ENABLED == 'true' && vars.DESKTOP_AUTO_SCHEDULE_ENABLED != 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: desktop-downloads
@@ -44,7 +38,7 @@ jobs:
       actions: read
       contents: write
     outputs:
-      recovered: ${{ steps.recover.outputs.recovered }}
+      recovered_tag: ${{ steps.recover.outputs.recovered_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,15 +57,7 @@ jobs:
     needs: recover
     if: >-
       github.repository == 'deckoparty/deckoland' &&
-      always() && !cancelled() &&
-      (github.event_name == 'pull_request' || (needs.recover.result == 'success' &&
-      needs.recover.outputs.recovered != 'true' && vars.DESKTOP_DOWNLOADS_ENABLED == 'true' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_branch == 'main' &&
-       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))))
+      !cancelled() && (github.event_name == 'pull_request' || needs.recover.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -97,6 +83,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          DOWNLOAD_RECOVERED_TAG: ${{ needs.recover.outputs.recovered_tag }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             # Read-only proof of the real NSIS stamp path; never reaches publish.
@@ -172,9 +159,10 @@ jobs:
 
   publish:
     if: >-
-      (github.event_name == 'workflow_run' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      github.ref == 'refs/heads/main' &&
-      github.ref_protected && vars.DESKTOP_DOWNLOADS_ENABLED == 'true' && needs.plan.outputs.version != ''
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      vars.DESKTOP_DOWNLOADS_ENABLED == 'true' && vars.DESKTOP_AUTO_SCHEDULE_ENABLED != 'true' &&
+      needs.plan.outputs.version != ''
     needs: [plan, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
