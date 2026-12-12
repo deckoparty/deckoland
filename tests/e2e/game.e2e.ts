@@ -261,6 +261,7 @@ test('shared idle Decko walks home before showing work without coins or public c
     await a.click('#arrival-new');
     await a.fill('#world-name', '조용한 마을');
     const room = await enterShared(a, '풀잎', 'red');
+    await b.click('#open-invite');
     await b.fill('#arrival-code', room);
     await b.click('#arrival-join');
     await enterShared(b, '민트', 'red');
@@ -321,6 +322,7 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await expect.poll(() => a.evaluate(() => window.deckoTest.get().visibleHomes)).toEqual([0]);
   expect(await a.evaluate(() => window.deckoTest.clear(-982, 372))).toBe(true);
   await boot(b, '/?test&intro');
+  await b.click('#open-invite');
   await b.fill('#arrival-code', room);
   await b.click('#arrival-join');
   await enterShared(b, '민트', 'blue');
@@ -417,13 +419,13 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await expect(a.locator('#netState')).toHaveText('혼자 월드');
   expect(await a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).not.toBe('path');
   await boot(a, '/?test&intro');
-  await expect(a.getByRole('heading', { name: '내 월드', exact: true })).toBeVisible();
-  await a.getByRole('button', { name: '봄 강변 내가 만든 월드' }).click();
+  await expect(a.getByRole('heading', { name: '마을 선택', exact: true })).toBeVisible();
+  await a.getByRole('button', { name: '봄 강변 내가 만든 마을 · 덱코' }).click();
   await expect(a.locator('#arrival')).toBeHidden();
   expect(await a.evaluate(() => window.deckoTest.get().slot)).toBe(0);
   expect(await a.evaluate((p) => window.deckoTest.groundAt(p), patch!)).toBe('path');
   await b.reload();
-  await b.getByRole('button', { name: '봄 강변 참가한 월드' }).click();
+  await b.getByRole('button', { name: '봄 강변 참가한 마을 · 민트' }).click();
   await expect(b.locator('#arrival')).toBeHidden();
   expect(await b.evaluate(() => window.deckoTest.get().slot)).toBe(1);
   await first.close();
@@ -703,7 +705,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     expect(await host.evaluate(() => window.deckoTest.get().p.x)).toBeGreaterThan(before + 10);
     await openMenuItem(host, '#worldSelect');
     await expect(host.locator('#arrival-new')).toBeVisible();
-    await host.getByRole('button', { name: '강 너머 내가 만든 월드' }).click();
+    await host.getByRole('button', { name: '강 너머 내가 만든 마을 · 새싹' }).click();
     await expect(host.locator('#arrival')).toBeHidden();
     expect(await host.evaluate(() => window.deckoTest.places.pond)).toEqual(sharedPond);
   } finally {
@@ -726,7 +728,7 @@ test('boat travel lands new and returning residents at the harbor', async ({ bro
     await openMenuItem(host, '#worldSelect');
     await expect(host.locator('#arrival-new')).toBeVisible();
     await expect(host.locator('#arrival-solo')).toBeHidden();
-    await host.getByRole('button', { name: '내 마을 내가 만든 월드' }).click();
+    await host.getByRole('button', { name: '내 마을 내가 만든 마을 · 풀잎' }).click();
     await expect(host.locator('#arrival')).toBeHidden();
     const guest = await visitor.newPage();
     await boot(guest, `/?test&intro#space=${room}`);
@@ -806,7 +808,7 @@ test('legacy local saves and resident tokens still open from the world library',
   await expect(page.locator('#log')).not.toContainText('예전 자동 답장');
   await page.keyboard.press('Escape');
   await openMenuItem(page, '#worldSelect');
-  await page.getByRole('button', { name: `공유 마을 ${room.slice(0, 6)} 저장된 월드` }).click();
+  await page.getByRole('button', { name: `공유 마을 ${room.slice(0, 6)} 저장된 마을` }).click();
   await expect(page.locator('#arrival')).toBeHidden();
   expect(await page.evaluate(() => window.deckoTest.get().slot)).toBe(0);
   expect(await page.evaluate(() => window.deckoTest.get().kind)).toBe('blue');
@@ -949,6 +951,7 @@ test('a saved solo island keeps its rendered map and edits after reload', async 
 test('short viewport: first arrival validation and plaza chat return keyboard focus to the world', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 240 });
   await boot(page, '/?test&intro');
+  await page.click('#open-invite');
   const code = page.locator('#arrival-code');
   await code.fill('잘못된 링크');
   await page.keyboard.press('Enter');
@@ -958,6 +961,8 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await code.fill('다른 링크');
   await expect(code).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#arrival-status')).toBeEmpty();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#open-invite')).toBeFocused();
   await page.click('#arrival-new');
   const title = page.locator('#world-name');
   const name = page.locator('#arrival-name');
@@ -1209,7 +1214,7 @@ test('leave an offline neighbor a private letter at their house @smoke', async (
     await sender.screenshot({ path: info.outputPath('letter-sent.png'), animations: 'disabled' });
     await sender.keyboard.press('Escape');
 
-    await receiver.getByRole('button', { name: '편지 마을 참가한 월드' }).click();
+    await receiver.getByRole('button', { name: '편지 마을 참가한 마을' }).click();
     await expect(receiver.locator('#arrival')).toBeHidden();
     await tapWorld(receiver, box.x, box.y - 16);
     await expect(receiver.getByRole('dialog', { name: '내 우체통' })).toBeVisible();

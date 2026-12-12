@@ -31,7 +31,7 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     }
     const first = await a.newPage();
     await first.goto('/');
-    await first.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).tap();
+    await first.getByRole('button', { name: '마을 선택', exact: true }).tap();
     await expect(first.locator('#account-sign-out')).toBeVisible();
     for (const title of ['솔바람 마을', '별빛 마을']) {
       await first.locator('#arrival-new').tap();
@@ -45,10 +45,10 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     await first.screenshot({ path: info.outputPath('account-worlds-phone.png'), animations: 'disabled' });
     const second = await b.newPage();
     await second.goto('/');
-    await second.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
+    await second.getByRole('button', { name: '마을 선택', exact: true }).click();
     await expect(second.locator('#worlds-account .world-row')).toHaveCount(2);
     await second.reload();
-    await second.getByRole('button', { name: '시작하기', exact: true }).click();
+    await second.getByRole('button', { name: /^이어하기 / }).click();
     await expect(second.locator('#arrival')).toBeHidden();
     await menu(second, '내 덱코');
     await expect(second.locator('#profileName')).toHaveValue('별이');
@@ -79,7 +79,7 @@ test('returns to the proven guest after Google sign-in before connecting the acc
       route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
+    await page.getByRole('button', { name: '함께하기', exact: true }).click();
     await page.locator('#arrival-new').click();
     await page.locator('#world-name').fill('이전 마을');
     await page.locator('#arrival-name').fill('이전 주민');
@@ -91,7 +91,7 @@ test('returns to the proven guest after Google sign-in before connecting the acc
     expect(villageId).toMatch(/^[a-f0-9]{32}$/);
     await page.unroute('**/api/account');
     await page.reload();
-    await page.getByRole('button', { name: '시작하기', exact: true }).click();
+    await page.getByRole('button', { name: '이어하기 이전 마을' }).click();
     await expect(page.locator('#arrival')).toBeHidden();
     await menu(page, '내 덱코');
     await expect(page.locator('#profileGoogle')).toHaveText('Google로 로그인');
@@ -118,7 +118,7 @@ test('returns to the proven guest after Google sign-in before connecting the acc
     await fresh.addCookies([{ url: baseURL!, name: 'deckoland-session', value: cookie, httpOnly: true }]);
     const second = await fresh.newPage();
     await second.goto('/?login=success');
-    await expect(second.getByRole('heading', { name: '내 월드', exact: true })).toBeVisible();
+    await expect(second.getByRole('heading', { name: '마을 선택', exact: true })).toBeVisible();
     await expect(second.locator('#arrival-status')).toBeEmpty();
     await second
       .locator('#worlds-account')
@@ -163,7 +163,7 @@ test('a Google session cannot claim a legacy resident without the old passkey', 
       route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
+    await page.getByRole('button', { name: '함께하기', exact: true }).click();
     await page.locator('#arrival-new').click();
     await page.locator('#world-name').fill('복구 마을');
     await page.locator('#arrival-name').fill('복구 주민');

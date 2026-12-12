@@ -147,6 +147,7 @@ test('the second resident can tap their own door beside the acorn tree and has a
   });
   try {
     await guest.goto('/?test&intro');
+    await guest.click('#open-invite');
     await guest.fill('#arrival-code', room);
     await guest.click('#arrival-join');
     await enterShared(guest, '솔잎');

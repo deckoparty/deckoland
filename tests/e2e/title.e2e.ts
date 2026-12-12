@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 
-test('tapping the title goes straight to naming my Decko, then into my own village; returning players skip it', async ({
+test('solo start leads to character setup; returning players see the village they will resume', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -14,8 +14,9 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
   await expect(page.locator('#title-start')).toBeFocused();
   await page.screenshot({ path: info.outputPath('title.png') });
 
-  // Tapping anywhere starts; the snowy meadow stays behind the setup while the logo and house leave.
   await page.mouse.click(420, 200);
+  await expect(page.locator('#arrival')).toBeHidden();
+  await page.getByRole('button', { name: '혼자 시작하기', exact: true }).click();
   await expect(title).toHaveClass(/setup-mode/);
   await expect(page.locator('#arrival-identity')).toBeVisible();
   // Character first: the next scene asks where to settle.
@@ -39,7 +40,7 @@ test('tapping the title goes straight to naming my Decko, then into my own villa
 
   // Reloading goes into the saved village instead of making another one.
   await page.reload();
-  await page.locator('#title').click();
+  await page.getByRole('button', { name: '이어하기 내 마을' }).click();
   await expect(page.locator('.hud')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBe(saved);
 });
@@ -63,7 +64,7 @@ test('Tapping start resumes the verified account founder before using local worl
     socket.onMessage((message) => joins.push(JSON.parse(String(message))));
   });
   await page.goto('/?test&title');
-  await page.getByRole('button', { name: '시작하기', exact: true }).click();
+  await page.getByRole('button', { name: '이어하기 솔숲' }).click();
   await expect
     .poll(() => joins[0])
     .toMatchObject({
@@ -78,20 +79,58 @@ test('Tapping start resumes the verified account founder before using local worl
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
 });
 
-test('the title always offers the world and invitation list before first-time setup', async ({ page }) => {
+test('the title separates solo, invitation and login; back restores the code and keyboard focus', async ({ page }) => {
   await page.route('**/api/account', (route) =>
     route.fulfill({ json: { available: true, signedIn: false, worlds: [] } }),
   );
   await page.goto('/?test&title');
-  await expect(page.getByRole('button', { name: '시작하기', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: '혼자 시작하기' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '월드 목록 · 로그인', exact: true })).toBeFocused();
+  const together = page.getByRole('button', { name: '함께하기' });
+  await expect(together).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#title')).toBeHidden();
-  await expect(page.locator('#arrival-library')).toBeVisible();
-  await expect(page.locator('#arrival-code')).toBeVisible();
-  await expect(page.locator('#account-sign-in')).toBeVisible();
+  await expect(page.locator('#title-start')).toBeHidden();
+  await expect(page.locator('#arrival-new')).toBeVisible();
+  await expect(page.locator('#arrival-code')).toBeHidden();
+  await expect(page.locator('#account-sign-in')).toBeHidden();
+  await page.locator('#open-invite').click();
+  const code = page.locator('#arrival-code');
+  await expect(code).toBeFocused();
+  await code.fill('my-invite');
+  await page.locator('#library-login').click();
+  await expect(page.locator('#account-sign-in')).toBeFocused();
+  await expect(code).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(code).toHaveValue('my-invite');
+  await page.locator('#arrival-join').click();
+  await expect(page.locator('#arrival-name')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveValue('my-invite');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#open-invite')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(together).toBeFocused();
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
+});
+
+test('a changed destination opens the picker instead of silently entering another village', async ({ page }) => {
+  const id = 'a'.repeat(32);
+  let title = '노을섬';
+  await page.route('**/api/account', (route) =>
+    route.fulfill({
+      json: { available: true, signedIn: true, worlds: [{ id, title, name: '새싹', founder: true }] },
+    }),
+  );
+  await page.goto('/?test&title');
+  const resume = page.getByRole('button', { name: '이어하기 노을섬' });
+  await expect(resume).toBeVisible();
+  title = '다른 섬';
+  await resume.click();
+  await expect(page.locator('#worlds-account .world-row')).toContainText('다른 섬');
+  await expect(page.locator('#crossing')).toBeHidden();
+  await expect(page.locator('#arrival-email')).toBeHidden();
+  await expect(page.locator('#arrival-invite')).toBeHidden();
 });
 
 test('the optional first-run settings keep the land preset and custom village name', async ({ page }) => {

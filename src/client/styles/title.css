@@ -112,45 +112,73 @@ html.app #title-worlds {
 .title-actions {
   position: relative;
   z-index: 2;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: min(100%, 236px);
+  gap: 14px 10px;
 }
-.title-tap {
-  margin: 0;
-  min-height: 44px;
-  padding: 0 32px;
+.title-actions button {
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  transition: transform 120ms ease;
+}
+.title-actions .title-tap {
+  flex: 1 0 100%;
+  min-height: 56px;
   border: 3px solid #fff8da;
-  border-radius: 999px;
   background: #236449;
   color: #fffbe3;
   box-shadow:
     0 4px #274c3b,
     0 8px 16px #52453530;
-  font-size: clamp(16px, 2vw, 19px);
-  font-weight: 800;
-  animation: title-fade 0.35s ease 0.35s both;
+  font-size: clamp(18px, 2vw, 21px);
+}
+#title-destination {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 2px;
 }
 .title-tap:hover {
   background: #287757;
 }
-.title-tap:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px #274c3b;
-}
-#title-worlds {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid #b7a589;
-  border-radius: 999px;
+.title-actions button:not(.title-tap) {
+  flex: 1 1 auto;
+  border: 2px solid var(--paper);
   background: var(--paper);
-  color: #59432e;
+  color: var(--ink);
+  box-shadow: 0 3px #70503196;
+}
+.title-actions button:not(.title-tap):hover {
+  background: var(--paper-2);
+}
+.title-actions button:active {
+  transform: translateY(2px);
+}
+.title-actions button:focus-visible {
+  outline: 3px solid #383326;
+  outline-offset: 4px;
+}
+.title-screen.choosing .title-side,
+.title-screen.choosing .title-side > * {
+  display: none;
+}
+.title-screen.choosing {
+  pointer-events: none;
 }
 html.app .title-tap:focus-visible {
   outline: 2px solid var(--paper);
   outline-offset: 3px;
 }
-.title-screen {
+html.app .title-screen {
   cursor: pointer;
 }
 .title-screen:focus-visible {
@@ -179,10 +207,21 @@ html.app .title-tap:focus-visible {
     align-self: center;
     height: auto;
     width: min(100%, 66vh * 800 / 810);
+    max-height: 100%;
   }
   .title-actions {
     grid-row: 3;
     justify-self: center;
+  }
+  .title-screen.choosing {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+    padding-top: var(--edge-top);
+  }
+  .title-screen.choosing .title-house {
+    grid-row: 1;
+    align-self: start;
+    width: min(92%, 45vh);
   }
   /* 앱 창에서도 아래쪽 여백을 남긴다. */
   html.app .title-screen {
@@ -557,9 +596,6 @@ html.dark #arrival.setup[open] {
   --setup-paper: #343b35;
   --setup-ink: #fff0c9;
   --setup-jade: #8ecb9e;
-}
-#arrival.setup .arrival-title-art {
-  display: none;
 }
 #arrival.setup .arrival-content {
   width: 100%;

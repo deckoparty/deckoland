@@ -375,7 +375,7 @@ export function connect(
         );
       } else {
         el('netState').textContent = '재연결 필요';
-        game.notice('연결이 돌아오면 내 월드에서 다시 들어와 주세요.');
+        game.notice('연결이 돌아오면 ‘마을 선택’에서 다시 들어와 주세요.');
       }
     } else {
       game.netStatus = 'solo';

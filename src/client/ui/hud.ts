@@ -783,7 +783,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const canCopy = !online && !!scope && !game.cloud;
     const canLogin = !signedIn && (online ? !google && decko : google || decko);
     sync.hidden = !canCopy && !canLogin;
-    sync.textContent = canCopy ? '계정에 복사' : '월드 목록에서 로그인';
+    sync.textContent = canCopy ? '계정에 복사' : '마을 나가서 로그인';
     const link = buttonEl('profileGoogle');
     link.hidden = !online || !linkable || game.accountLinked;
     link.textContent = !signedIn
@@ -799,7 +799,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const help = el('passkeyHelp');
     if (!online) {
       help.textContent = game.cloud
-        ? `${game.accountLabel}에 자동으로 저장해요. 다른 기기에서는 월드 목록에서 이 마을을 여세요.`
+        ? `${game.accountLabel}에 자동으로 저장해요. 다른 기기에서는 ‘마을 선택’에서 이 마을을 여세요.`
         : canCopy
           ? `${game.accountLabel}에 복사하면 지금부터 계정에 자동으로 저장해요. 이 기기의 원본은 그대로 남아요.`
           : canLogin
@@ -807,7 +807,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             : '이 마을은 이 기기에 저장돼요.';
     } else if (linkable) {
       help.textContent = game.accountLinked
-        ? '다른 기기에서 같은 계정으로 로그인하면 내 월드에서 바로 열 수 있어요.'
+        ? '다른 기기에서도 같은 계정으로 로그인하면 이 마을을 열 수 있어요.'
         : signedIn
           ? `${game.accountLabel}에 이 주민을 연결하면 다른 기기에서도 이어갈 수 있어요.`
           : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어요.';
@@ -1132,14 +1132,14 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     exitToLibrary(room);
   }
 
-  async function exitToLibrary(room?: string) {
+  async function exitToLibrary(room?: string, loginRequested = false) {
     if (!(await leaveWorld(game))) return;
     closePanel();
     setPasskeyStatus('', false);
     chatInput.value = '';
     drawLog();
     if (room) start.visit(room);
-    else start.show();
+    else start.show(loginRequested);
   }
   game.shopAction = () => {
     if (game.indoors || game.modal || game.arriving || game.friendChat) return;
@@ -1384,7 +1384,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('rename-status').textContent = game.renameSolo(name);
   });
   buttonEl('profileSync').onclick = async () => {
-    if (!game.account.scope) return exitToLibrary();
+    if (!game.account.scope) return exitToLibrary(undefined, true);
     if (game.owner) return;
     const started = game.copyToAccount();
     drawPasskey();
@@ -1462,7 +1462,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             ? '지금 마을을 새 공유 마을로 복사해요. 전환하면 월드 목록에는 공유 마을만 보여요. 원본은 이 기기에 남아요.'
             : isIosApp
               ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
-              : '이 마을은 이 브라우저에만 저장돼 있어요. 친구와 함께하려면 월드 목록에서 공유 마을을 새로 만들어 주세요.'
+              : '이 마을은 이 브라우저에만 저장돼 있어요. 친구와 함께하려면 ‘마을 선택’에서 공유 마을을 새로 만들어 주세요.'
         : game.homeSlots.length >= MAX_PLAYERS
           ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
           : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';

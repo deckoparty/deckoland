@@ -203,6 +203,7 @@ test('in a shared village everyone climbs the same tree, sees each other there, 
     await a.click('#arrival-new');
     await a.fill('#world-name', '도토리 마을');
     const room = await enterShared(a, '풀잎');
+    await b.click('#open-invite');
     await b.fill('#arrival-code', room);
     await b.click('#arrival-join');
     await enterShared(b, '민트');

@@ -4,6 +4,9 @@ import { EMAIL_RESEND_SECONDS } from '../../src/shared/account';
 import { deliveredCode } from '../email-outbox';
 
 async function signIn(page: Page, email = `${randomUUID()}@example.org`, seen = new Set<string>()) {
+  if (!(await page.locator('#arrival-login').isVisible())) {
+    await page.getByRole('button', { name: '로그인', exact: true }).click();
+  }
   await page.getByRole('textbox', { name: '이메일', exact: true }).fill(email);
   await page.getByRole('button', { name: '인증번호 받기' }).click();
   const code = page.getByRole('textbox', { name: '인증번호', exact: true });
@@ -118,11 +121,11 @@ test('Decko Party email sign-in resumes a private island and the same shared res
     const session = (await phone.cookies()).find((c) => c.name === 'deckoland-session')!;
     expect(session.httpOnly).toBe(true);
     await second.locator('#account-sign-out').click();
-    await expect(second.locator('#login-email')).toBeVisible();
+    await expect(second.locator('#library-login')).toBeFocused();
     await phone.addCookies([session]);
     expect((await (await second.request.get('/api/account')).json()).signedIn).toBe(false);
     await second.reload();
-    await expect(second.locator('#login-email')).toBeVisible();
+    await expect(second.locator('#library-login')).toBeVisible();
     await expect(second.locator('.world-row')).toHaveCount(0);
     expect(await second.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
   } finally {
@@ -135,7 +138,7 @@ test('a phone can correct an address, retry a failed send, and enter the receive
 }, info) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  await page.getByRole('button', { name: '월드 목록 · 로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   const email = `${randomUUID()}@example.org`;
   const field = page.getByRole('textbox', { name: '이메일', exact: true });
   await expect(page.getByText(/패스키|비밀번호/).filter({ visible: true })).toHaveCount(0);
@@ -173,7 +176,6 @@ test('a new account island retries a failed save and never falls back to a guest
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '월드 목록 · 로그인' }).click();
   await signIn(page);
   await page.locator('#account-solo').click();
   await page.locator('#arrival-name').fill('찻잎');
@@ -197,7 +199,7 @@ test('a new account island retries a failed save and never falls back to a guest
   const elsewhere = await page.context().newPage();
   await elsewhere.goto('/?intro');
   await elsewhere.locator('#account-sign-out').click();
-  await expect(elsewhere.locator('#login-email')).toBeVisible();
+  await expect(elsewhere.locator('#library-login')).toBeVisible();
   await rename(page, '미저장');
   await expect(page.locator('#saveDetails')).toContainText('세션이 끝났어요');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();

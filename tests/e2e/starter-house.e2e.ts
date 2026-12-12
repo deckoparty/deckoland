@@ -89,6 +89,7 @@ test('two residents select different homes in the same shared village', async ({
       });
     });
     await guest.goto('/?test&intro');
+    await guest.locator('#open-invite').tap();
     await guest.locator('#arrival-code').fill(room);
     await guest.locator('#arrival-join').tap();
     await guest.locator('#arrival-name').fill('둘째 주민');

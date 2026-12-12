@@ -85,7 +85,7 @@ test('renames an existing resident and resumes the same house with a passkey on 
     expect(await second.evaluate(() => localStorage.getItem('deckoland-worlds'))).not.toContain('"token"');
     await second.keyboard.press('Escape');
     await menu(second, '월드 나가기');
-    await second.getByRole('button', { name: '함께 사는 섬 내가 만든 월드' }).tap();
+    await second.getByRole('button', { name: '함께 사는 섬 내가 만든 마을 · 민트잎' }).tap();
     await second.getByRole('button', { name: '패스키로 입장' }).tap();
     await expect(second.locator('#arrival')).toBeHidden();
     expect(await second.evaluate(() => window.deckoTest.get().slot)).toBe(0);

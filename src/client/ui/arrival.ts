@@ -1,4 +1,4 @@
-import type { AccountState, AccountWorld } from '../../shared/account';
+import type { AccountState, AccountWorld, SoloWorld } from '../../shared/account';
 import { avatarColor, SHAPE_NAMES } from '../../shared/avatar';
 import type { Carry } from '../../shared/carry';
 import { PLAYABLE_DECKOS, ROOM_PATTERN, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
@@ -42,6 +42,7 @@ export function inviteLink(code: string): string {
   return url.href;
 }
 
+type LibraryPage = 'picker' | 'invite' | 'login';
 type Task = { mode: 'solo' | 'shared' } | { mode: 'join'; room: string };
 
 export function arrival(
@@ -54,6 +55,12 @@ export function arrival(
   const ticket = document.querySelector<HTMLDialogElement>('#arrival')!;
   const params = new URLSearchParams(location.search);
   const library = el('arrival-library');
+  const picker = el('village-picker');
+  const back = buttonEl('arrival-title-back');
+  const login = buttonEl('library-login');
+  let page: LibraryPage = 'picker';
+  let loginFrom: 'picker' | 'invite' | 'title' = 'picker';
+  let titleReturn = buttonEl('title-start');
   const form = el('arrival-identity') as HTMLFormElement;
   // The handler validates the context-specific set of visible fields.
   form.noValidate = true;
@@ -218,17 +225,13 @@ export function arrival(
     const libraryEntries = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
     // The app keeps one village of your own: once there is one, there is nothing more to create.
     const hasOwn = APP_MODE && libraryEntries.some((entry) => entry.mode === 'solo' || entry.founder === true);
-    const soloWorlds = libraryEntries.some((entry) => entry.mode === 'solo');
-    el('worlds-solo-section').hidden = __BUILD_TARGET__ === 'web' && !soloWorlds;
-    buttonEl('arrival-solo').hidden = __BUILD_TARGET__ === 'web';
-    buttonEl('arrival-new').hidden = __BUILD_TARGET__ === 'solo';
-    if (hasOwn) buttonEl('arrival-solo').hidden = buttonEl('arrival-new').hidden = true;
-    el('worlds-solo-title').hidden = !soloWorlds;
-    el('worlds-shared-title').hidden = !libraryEntries.some((entry) => entry.mode === 'shared');
+    buttonEl('arrival-solo').hidden = __BUILD_TARGET__ === 'web' || hasOwn;
+    buttonEl('arrival-new').hidden = __BUILD_TARGET__ === 'solo' || hasOwn;
+    buttonEl('open-invite').hidden = __BUILD_TARGET__ === 'solo';
     for (const mode of ['solo', 'shared'] as const) {
       const entries = el(`worlds-${mode}`);
       const worlds = libraryEntries.filter((entry) => entry.mode === mode);
-      entries.hidden = !worlds.length;
+      el(`worlds-${mode}-section`).hidden = entries.hidden = !worlds.length;
       entries.replaceChildren();
       for (const entry of worlds) {
         const li = document.createElement('li');
@@ -240,7 +243,8 @@ export function arrival(
         if (entry.mode === 'shared') {
           const role = document.createElement('span');
           role.textContent =
-            entry.founder === undefined ? '저장된 월드' : entry.founder ? '내가 만든 월드' : '참가한 월드';
+            entry.founder === undefined ? '저장된 마을' : entry.founder ? '내가 만든 마을' : '참가한 마을';
+          role.append(` · ${entry.name}`);
           button.append(role);
           button.onclick = () => {
             if (entry.token) join(entry.id, { name: entry.name });
@@ -257,28 +261,20 @@ export function arrival(
 
   function drawAccount(): void {
     const signed = account.signedIn;
-    el('world-account').hidden = !account.available && !account.decko && !signed;
+    el('world-account').hidden = !signed;
     buttonEl('arrival-resume').textContent = account.available
       ? '예전에 등록한 패스키로 복구'
       : account.decko
         ? '마을 패스키로 이어하기'
         : '패스키로 이어하기';
-    el('world-account-title').textContent = signed
-      ? game.accountLabel
-      : account.decko
-        ? 'Decko Party 계정'
-        : 'Google 계정';
+    el('world-account-title').textContent = signed ? game.accountLabel : '';
     buttonEl('account-sign-in').hidden = signed || !account.available;
     el('arrival-email').hidden = signed || !account.decko;
-    buttonEl('account-sign-out').hidden = !signed;
     buttonEl('account-solo').hidden = !signed || !account.scope || APP_MODE;
-    el('account-help').textContent = !signed
-      ? account.decko
-        ? ''
-        : '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
-      : game.library.entries().some((entry) => entry.mode === 'solo') && !account.solo?.length
+    el('account-help').textContent =
+      signed && game.library.entries().some((entry) => entry.mode === 'solo') && !account.solo?.length
         ? '이 기기의 혼자 마을을 열고 ‘내 덱코’에서 계정에 복사하세요.'
-        : !account.worlds.length && !account.solo?.length
+        : signed && !account.worlds.length && !account.solo?.length
           ? '새 마을을 만들거나 기존 마을의 ‘내 덱코’에서 계정에 연결하세요.'
           : '';
     // A converted village has a local recovery token even when it belongs to this account.
@@ -290,7 +286,6 @@ export function arrival(
     const solo = account.solo ?? [];
     list.hidden = !worlds.length && !solo.length;
     list.replaceChildren();
-    el('worlds-solo-title').textContent = signed ? '이 기기에 저장된 혼자 마을' : '저장된 혼자 마을';
     for (const entry of [...solo, ...worlds]) {
       const li = document.createElement('li');
       const button = document.createElement('button');
@@ -302,7 +297,7 @@ export function arrival(
         role.textContent = '혼자 마을';
         button.onclick = () => resumeCloud(entry.id);
       } else {
-        role.textContent = entry.founder ? '내가 만든 마을' : '참가한 마을';
+        role.textContent = `${entry.founder ? '내가 만든 마을' : '참가한 마을'} · ${entry.name}`;
         button.onclick = () => join(entry.id, { name: entry.name }, undefined, true, true);
       }
       button.append(label, role);
@@ -316,7 +311,11 @@ export function arrival(
     const latest = await readAccount();
     if (current !== accountRequest) return;
     account = game.account = latest;
-    if (!busy && !library.hidden) drawAccount();
+    if (!busy && ticket.open && !library.hidden) {
+      drawAccount();
+      if (page === 'login' && !canLogin()) showPage(loginFrom === 'invite' ? 'invite' : 'picker');
+      else updateHeading();
+    }
   }
 
   function loadAccount(): Promise<void> | null {
@@ -338,17 +337,13 @@ export function arrival(
     await refreshAccount();
     if (!account.signedIn) throw new Error('session');
     setBusy(false);
-    email.reset();
     drawAccount();
-    (
-      el('worlds-account').querySelector('button') ??
-      library.querySelector<HTMLButtonElement>('#worlds-solo button') ??
-      buttonEl(APP_MODE ? 'account-sign-out' : 'account-solo')
-    ).focus();
+    if (loginFrom === 'invite') showPage('invite', buttonEl('arrival-join'));
+    else showPage('picker');
   });
 
   buttonEl('account-solo').onclick = () => configure({ mode: 'solo' });
-  buttonEl('account-sign-in').onclick = () => googleSignIn(inviteCode(code.value));
+  buttonEl('account-sign-in').onclick = () => googleSignIn(loginFrom === 'invite' ? inviteCode(code.value) : '');
   buttonEl('account-sign-out').onclick = async () => {
     if (__IOS_SOLO__ || busy) return;
     setBusy(true);
@@ -358,13 +353,55 @@ export function arrival(
       await refreshAccount();
       setBusy(false);
       drawAccount();
-      (account.decko ? inputEl('login-email') : buttonEl('account-sign-in')).focus();
+      showPage('picker', login);
     } catch {
       setBusy(false, '로그아웃하지 못했어요. 다시 시도해 주세요.');
     }
   };
 
-  function showLibrary(focus?: HTMLElement): void {
+  function canLogin(): boolean {
+    return !account.signedIn && !!(account.available || account.decko);
+  }
+
+  function updateHeading(): void {
+    login.hidden = page === 'login' || !canLogin();
+    if (page === 'picker') {
+      heading.textContent =
+        __BUILD_TARGET__ === 'web' && !account.signedIn && !picker.querySelector('.world-row')
+          ? '함께하기'
+          : '마을 선택';
+    } else heading.textContent = page === 'invite' ? '초대로 참가하기' : '로그인';
+    const toTitle = page === 'picker' || (page === 'login' && loginFrom === 'title');
+    back.hidden = toTitle && (!!game.soloId || !!game.owner);
+    back.ariaLabel = toTitle ? '처음 화면으로 돌아가기' : '뒤로 가기';
+  }
+
+  function showPage(next: LibraryPage, focus?: HTMLElement): void {
+    page = next;
+    picker.hidden = page !== 'picker';
+    el('arrival-invite').hidden = page !== 'invite';
+    el('arrival-login').hidden = page !== 'login';
+    updateHeading();
+    code.removeAttribute('aria-invalid');
+    buttonEl('arrival-resume').hidden = !canUsePasskeys() || !inviteCode(code.value);
+    status.textContent = '';
+    email.reset();
+    if (!ticket.open) ticket.showModal();
+    content.scrollTop = 0;
+    if (focus?.getClientRects().length) focus.focus();
+    else if (page === 'invite') code.focus();
+    else if (page === 'login') (account.decko ? inputEl('login-email') : buttonEl('account-sign-in')).focus();
+    else
+      (picker.querySelector<HTMLButtonElement>('.world-row, .village-actions button:not([hidden])') ?? heading).focus();
+  }
+
+  buttonEl('open-invite').onclick = () => showPage('invite');
+  login.onclick = () => {
+    loginFrom = page === 'invite' ? 'invite' : 'picker';
+    showPage('login');
+  };
+
+  function showLibrary(next: LibraryPage = 'picker', focus?: HTMLElement): void {
     firstRun = false;
     ticket.classList.remove('setup', 'simple');
     delete ticket.dataset.setupStep;
@@ -373,25 +410,22 @@ export function arrival(
     arriveByBoat = false;
     task = null;
     game.arriving = true;
-    heading.textContent = '내 월드';
-    code.removeAttribute('aria-invalid');
-    buttonEl('arrival-title-back').hidden = !!game.soloId || !!game.owner;
-    form.hidden = true;
-    email.reset();
-    passkey.hidden = true;
+    form.hidden = passkey.hidden = true;
     library.hidden = false;
-    buttonEl('arrival-resume').hidden = !canUsePasskeys() || !inviteCode(code.value);
-    drawLibrary();
-    // Don't leave stale account rows actionable while rechecking the session.
-    el('world-account').hidden = true;
+    if (__BUILD_TARGET__ === 'web' && !APP_MODE) {
+      mountTitleArt(painter, game.season);
+      el('title').hidden = false;
+      el('title').classList.add('choosing');
+    }
     setBusy(false);
-    if (!ticket.open) ticket.showModal();
+    drawLibrary();
+    // Never expose an old account's rows while rechecking the session.
+    el('world-account').hidden = buttonEl('account-solo').hidden = true;
+    el('worlds-account').replaceChildren();
+    el('arrival-email').hidden = !account.decko;
+    buttonEl('account-sign-in').hidden = !account.available;
+    showPage(next, focus);
     void loadAccount();
-    (focus && !focus.hidden
-      ? focus
-      : (library.querySelector<HTMLButtonElement>('.world-row') ??
-        buttonEl(__BUILD_TARGET__ === 'solo' ? 'arrival-solo' : 'arrival-new'))
-    ).focus();
   }
 
   function enterNow(): void {
@@ -403,34 +437,33 @@ export function arrival(
   function hideTitle(): void {
     const screen = el('title');
     screen.hidden = true;
-    screen.classList.remove('setup-mode', 'leaving');
+    screen.classList.remove('setup-mode', 'leaving', 'choosing');
   }
 
   type FirstStop =
-    | { soloAccount: string }
-    | { accountWorld: AccountWorld }
-    | { localWorld: SavedWorld }
-    | { library: true }
-    | { newSolo: true };
+    | { kind: 'soloAccount'; world: SoloWorld }
+    | { kind: 'accountWorld'; world: AccountWorld }
+    | { kind: 'localWorld'; world: SavedWorld }
+    | { kind: 'library' | 'newSolo'; world?: never };
 
   function firstStop(): FirstStop {
     if (account.signedIn && account.solo?.length) {
-      if (account.solo.length === 1 && !account.worlds.length) return { soloAccount: account.solo[0]!.id };
-      return { library: true };
+      if (account.solo.length === 1 && !account.worlds.length) return { kind: 'soloAccount', world: account.solo[0]! };
+      return { kind: 'library' };
     }
     const cloud = account.signedIn && account.worlds.find((world) => world.founder);
-    if (cloud) return { accountWorld: cloud };
+    if (cloud) return { kind: 'accountWorld', world: cloud };
     const worlds = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
     const ownedGuest = worlds.find((world) => world.mode === 'shared' && world.founder && world.token);
-    if (ownedGuest) return { localWorld: ownedGuest };
+    if (ownedGuest) return { kind: 'localWorld', world: ownedGuest };
     const solo = worlds.find((world) => world.mode === 'solo');
-    if (solo) return { localWorld: solo };
+    if (solo) return { kind: 'localWorld', world: solo };
     const ownedWithoutToken = worlds.find((world) => world.mode === 'shared' && world.founder);
-    if (ownedWithoutToken && canUsePasskeys()) return { localWorld: ownedWithoutToken };
+    if (ownedWithoutToken && canUsePasskeys()) return { kind: 'localWorld', world: ownedWithoutToken };
     // Signed-in players with no owned world should be able to make a shared one
     // or visit their existing invitations rather than accidentally starting offline.
-    if (account.signedIn || worlds.length) return { library: true };
-    return { newSolo: true };
+    if (account.signedIn || worlds.length) return { kind: 'library' };
+    return { kind: 'newSolo' };
   }
 
   function backToTitle(): void {
@@ -441,29 +474,72 @@ export function arrival(
     email.reset();
     ticket.close();
     hideTitle();
-    showTitle();
+    showTitle(titleReturn);
   }
-  buttonEl('arrival-title-back').onclick = backToTitle;
 
-  /** Continue from the title without turning a cloud-only resident into a local island owner. */
-  function showTitle(): void {
+  function goBack(): void {
+    if (page === 'invite') showPage('picker', buttonEl('open-invite'));
+    else if (page === 'login' && loginFrom !== 'title') showPage(loginFrom, login);
+    else backToTitle();
+  }
+  back.onclick = goBack;
+
+  function showTitle(focus = buttonEl('title-start')): void {
     game.arriving = true;
     const screen = el('title');
     screen.hidden = false;
     mountTitleArt(painter, game.season);
-    if (__BUILD_TARGET__ === 'web') buttonEl('title-worlds').textContent = '월드 목록 · 로그인';
-    buttonEl('title-start').focus({ preventScroll: true });
+    const start = buttonEl('title-start');
+    const worlds = buttonEl('title-worlds');
+    const signIn = buttonEl('title-login');
+    const webMenu = __BUILD_TARGET__ === 'web' && !APP_MODE;
     let started = false;
+    let preview: FirstStop | undefined;
+    let previewScope: string | undefined;
+    function renderMenu(): void {
+      if (!webMenu || screen.hidden || ticket.open) return;
+      preview = firstStop();
+      const destination = el('title-destination');
+      previewScope = account.scope;
+      destination.hidden = !preview.world;
+      destination.textContent = preview.world?.title ?? '';
+      el('title-action').textContent = preview.world
+        ? '이어하기'
+        : preview.kind === 'newSolo'
+          ? '혼자 시작하기'
+          : '마을 선택';
+      worlds.hidden = preview.kind === 'library';
+      worlds.textContent = preview.kind === 'newSolo' ? '함께하기' : '마을 선택';
+      signIn.hidden = !canLogin();
+    }
+    renderMenu();
+    (focus.hidden ? start : focus).focus({ preventScroll: true });
+    if (webMenu) void loadAccount()?.then(renderMenu);
     const go = async (): Promise<void> => {
-      if (started || screen.hidden) return;
+      if (started || screen.hidden || ticket.open) return;
       started = true;
+      titleReturn = start;
+      const shown = preview;
+      const scope = previewScope;
       const ready = loadAccount();
       if (ready) await ready;
       if (screen.hidden || ticket.open) return;
       const next = firstStop();
+      // Another tab may have changed the account or save since this button was shown.
+      if (
+        webMenu &&
+        (next.kind === 'library' ||
+          scope !== account.scope ||
+          shown?.kind !== next.kind ||
+          shown.world?.id !== next.world?.id ||
+          shown.world?.title !== next.world?.title)
+      ) {
+        showLibrary();
+        return;
+      }
       const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const fade = calm ? 0 : 450;
-      if ('newSolo' in next) {
+      if (next.kind === 'newSolo') {
         screen.classList.add('setup-mode');
         setTimeout(() => {
           if (screen.hidden || ticket.open) return;
@@ -482,26 +558,34 @@ export function arrival(
       if (APP_MODE) handOver();
       else setTimeout(handOver, fade);
     };
-    buttonEl('title-start').onclick = () => void go();
-    buttonEl('title-worlds').onclick = () => {
-      hideTitle();
+    start.onclick = () => void go();
+    worlds.onclick = () => {
+      titleReturn = worlds;
+      if (!webMenu) hideTitle();
       showLibrary();
     };
-    screen.onclick = (event) => {
-      if (!(event.target instanceof Element && event.target.closest('button'))) void go();
+    signIn.onclick = () => {
+      titleReturn = signIn;
+      loginFrom = 'title';
+      showLibrary('login');
     };
+    screen.onclick = webMenu
+      ? null
+      : (event) => {
+          if (!(event.target instanceof Element && event.target.closest('button'))) void go();
+        };
   }
 
   function enterOwnVillage(next: FirstStop): void {
-    if ('soloAccount' in next) {
+    if (next.kind === 'soloAccount') {
       showLibrary();
-      void resumeCloud(next.soloAccount);
-    } else if ('accountWorld' in next) {
-      const world = next.accountWorld;
+      void resumeCloud(next.world.id);
+    } else if (next.kind === 'accountWorld') {
+      const world = next.world;
       showLibrary();
       join(world.id, { name: world.name }, undefined, true, true);
-    } else if ('localWorld' in next) {
-      const world = next.localWorld;
+    } else if (next.kind === 'localWorld') {
+      const world = next.world;
       if (world.mode === 'solo') {
         resumeSolo(world);
       } else {
@@ -509,9 +593,10 @@ export function arrival(
         if (world.token) join(world.id, { name: world.name });
         else showPasskey(world.id);
       }
-    } else if ('library' in next) showLibrary();
+    } else if (next.kind === 'library') showLibrary();
     else {
       showLibrary();
+      el('title').classList.remove('choosing');
       firstRun = true;
       configure({ mode: 'solo' });
     }
@@ -583,9 +668,10 @@ export function arrival(
     villageStep = false;
     previewSeed = next.mode === 'solo' ? newWorldId() : '';
     const identity = game.library.identity;
+    if (!firstRun) hideTitle();
     library.hidden = true;
     form.hidden = false;
-    buttonEl('arrival-title-back').hidden = true;
+    back.hidden = login.hidden = true;
     heading.textContent =
       next.mode === 'join' ? '마을에 방문하기' : next.mode === 'solo' ? '혼자 마을 만들기' : '공유 마을 만들기';
     buttonEl('world-submit').textContent = next.mode === 'join' ? '주민으로 참가' : '마을 만들기';
@@ -619,6 +705,7 @@ export function arrival(
     delete ticket.dataset.setupStep;
     ticket.classList.toggle('simple', firstRun);
     buttonEl('arrival-back').hidden = firstRun;
+    buttonEl('arrival-back').textContent = page === 'invite' ? '← 초대로 참가하기' : '← 마을 선택';
     buttonEl('arrival-next').hidden = true;
     buttonEl('arrival-avatar-back').hidden = true;
     if (firstRun) {
@@ -722,8 +809,9 @@ export function arrival(
     passkeyReturn = trigger;
     library.hidden = true;
     passkey.hidden = false;
-    buttonEl('arrival-title-back').hidden = true;
+    back.hidden = login.hidden = true;
     heading.textContent = '내 덱코로 돌아가기';
+    buttonEl('arrival-resume-back').textContent = page === 'invite' ? '← 초대로 참가하기' : '← 마을 선택';
     passkeyCode.hidden = el('arrival-resume-room').hidden = !!room;
     passkeyCode.value = room || code.value;
     setBusy(false);
@@ -733,7 +821,7 @@ export function arrival(
   buttonEl('arrival-resume').onclick = () => showPasskey(inviteCode(code.value), buttonEl('arrival-resume'));
   buttonEl('arrival-resume-back').onclick = () => {
     linkRoom = undefined;
-    showLibrary(passkeyReturn?.classList.contains('world-row') ? undefined : passkeyReturn);
+    showLibrary(page, passkeyReturn);
   };
   passkey.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -750,13 +838,23 @@ export function arrival(
     connect(game, room, '', networkHooks, { usePasskey: true, arriveByBoat });
   });
 
-  ticket.addEventListener('cancel', (event) => {
-    event.preventDefault();
+  function previousStep(): void {
     if (busy) return;
     if (firstRun && villageStep) setFirstStep(false);
     else if (!passkey.hidden) buttonEl('arrival-resume-back').click();
     else if (task && !firstRun) buttonEl('arrival-back').click();
-    else backToTitle();
+    else if (firstRun) backToTitle();
+    else goBack();
+  }
+  // Repeated native cancel events can be non-cancelable. Keep the dialog open between steps.
+  ticket.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    if (!event.repeat && !event.isComposing && event.keyCode !== 229) previousStep();
+  });
+  ticket.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    previousStep();
   });
   name.addEventListener('input', () => {
     name.setCustomValidity('');
@@ -806,7 +904,7 @@ export function arrival(
     event.preventDefault();
     if (busy || __BUILD_TARGET__ === 'solo') return;
     await pendingAccount;
-    if (busy || library.hidden || !ticket.open) return;
+    if (busy || library.hidden || page !== 'invite' || !ticket.open) return;
     const room = inviteCode(code.value);
     if (!room) {
       code.setAttribute('aria-invalid', 'true');
@@ -824,24 +922,26 @@ export function arrival(
   buttonEl('arrival-solo').onclick = () => configure({ mode: 'solo' });
   buttonEl('arrival-new').onclick = async () => {
     await pendingAccount;
-    if (!busy && !library.hidden && ticket.open) configure({ mode: 'shared' });
+    if (!busy && !library.hidden && page === 'picker' && ticket.open) configure({ mode: 'shared' });
   };
-  buttonEl('arrival-back').onclick = () =>
-    showLibrary(
-      task?.mode === 'join'
-        ? code
-        : buttonEl(task?.mode === 'solo' ? (account.scope ? 'account-solo' : 'arrival-solo') : 'arrival-new'),
-    );
+  buttonEl('arrival-back').onclick = () => {
+    if (page === 'invite') return showLibrary('invite', code);
+    const solo = account.scope ? 'account-solo' : 'arrival-solo';
+    showLibrary('picker', buttonEl(task?.mode === 'solo' ? solo : 'arrival-new'));
+  };
 
   return {
-    show: showLibrary,
+    show(loginRequested = false) {
+      loginFrom = 'picker';
+      showLibrary(loginRequested && canLogin() ? 'login' : 'picker');
+    },
     offerInvite(room: string) {
       if (__IOS_SOLO__) return;
       arrivingInvite = room;
       if (ready && !busy) {
         hideTitle();
         code.value = room;
-        showLibrary(buttonEl('arrival-join'));
+        showLibrary('invite', buttonEl('arrival-join'));
       }
     },
     /** Turns the solo village that is open now into a shared one with the same island, so friends can be invited. */
@@ -892,7 +992,6 @@ export function arrival(
       if (ready) return;
       ready = true;
       title.maxLength = WORLD_TITLE_MAX_LENGTH;
-      if (isIosApp || __IOS_SOLO__) buttonEl('arrival-solo').classList.remove('green');
       for (const kind of PLAYABLE_DECKOS) {
         const label = document.createElement('label');
         const radio = document.createElement('input');
@@ -918,7 +1017,6 @@ export function arrival(
         chip.append(radio, label);
         el('arrival-accessories').append(chip);
       }
-      if (__BUILD_TARGET__ === 'solo') el('worlds-shared-section').hidden = true;
       const invited = arrivingInvite ?? (__BUILD_TARGET__ === 'web' ? inviteCode(location.href) : '');
       if (
         __IOS_SOLO__ ||
@@ -934,7 +1032,8 @@ export function arrival(
         return;
       }
       if (invited) code.value = invited;
-      showLibrary(invited ? buttonEl('arrival-join') : undefined);
+      if (invited) showLibrary('invite', buttonEl('arrival-join'));
+      else showLibrary();
       if (params.has('login')) {
         const outcome = params.get('login');
         history.replaceState(null, '', location.pathname + location.hash);

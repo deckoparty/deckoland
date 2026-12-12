@@ -6,6 +6,7 @@ export function emailForm(setBusy: (busy: boolean) => void, signedIn: () => Prom
   const form = el('arrival-email') as HTMLFormElement;
   const email = inputEl('login-email');
   const code = inputEl('login-code');
+  const label = el('login-label') as HTMLLabelElement;
   const submit = buttonEl('email-submit');
   const resend = buttonEl('email-resend');
   const status = el('email-status');
@@ -17,7 +18,9 @@ export function emailForm(setBusy: (busy: boolean) => void, signedIn: () => Prom
     email.hidden = email.disabled = false;
     code.hidden = code.disabled = el('email-options').hidden = true;
     status.textContent = code.value = '';
-    hint.textContent = '처음이라면 이메일 인증과 함께 가입돼요.';
+    label.htmlFor = email.id;
+    label.textContent = '이메일';
+    hint.textContent = '처음 인증하면 Decko Party 계정이 만들어져요.';
     submit.textContent = '인증번호 받기';
   }
 
@@ -25,6 +28,8 @@ export function emailForm(setBusy: (busy: boolean) => void, signedIn: () => Prom
     email.hidden = email.disabled = true;
     code.hidden = code.disabled = el('email-options').hidden = false;
     code.value = '';
+    label.htmlFor = code.id;
+    label.textContent = '인증번호';
     hint.textContent = `${email.value}로 보낸 인증번호를 10분 안에 입력해 주세요.`;
     submit.textContent = '로그인';
     const until = Date.now() + EMAIL_RESEND_SECONDS * 1000;
