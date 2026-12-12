@@ -228,7 +228,7 @@ export function connect(
       game.accountLinked = m.linked === true;
       if (announced || typeof m.error === 'string')
         hooks.accountStatus?.(
-          typeof m.error === 'string' ? m.error : game.accountLinked ? 'Google 계정에 연결됐어요.' : '',
+          typeof m.error === 'string' ? m.error : game.accountLinked ? `${game.accountLabel}에 연결됐어요.` : '',
         );
     } else if (type === 'passkey-saved' && game.onlineSelf) {
       clearTimeout(registrationTimer);
@@ -384,9 +384,15 @@ export function connect(
   };
 }
 
-export function leaveWorld(game: Game): boolean {
+export async function leaveWorld(game: Game): Promise<boolean> {
   game.sync();
-  if (!game.save() && !window.confirm(`${game.saveIssue}\n\n이번 변경을 저장하지 않고 나갈까요?`)) return false;
+  game.save();
+  const cloud = game.cloud;
+  if (cloud) {
+    await cloud.flush();
+    if (cloud !== game.cloud) return false;
+  }
+  if (game.saveIssue && !window.confirm(`${game.saveIssue}\n\n이번 변경을 저장하지 않고 나갈까요?`)) return false;
   clearTimeout(game.retryTimer);
   const ws = game.socket;
   game.socket = null;

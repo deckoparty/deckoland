@@ -79,15 +79,25 @@ import { canSpend, keepExistingTools, type Pocket, settlePocket, starterPocket }
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
 import { islandDay, islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
 import { buyItem, purchaseMessage } from '../shared/shop';
+import type { CloudSave } from '../shared/solo-cloud';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
 import { ButterflyWalk, WINGS } from './butterfly-walk';
+import { CloudSlot } from './cloud-slot';
 import { previewPrefix } from './preview-mode';
 import { readSolo, type SoloSave } from './solo-save';
 import { el } from './ui/dom';
 import { plan } from './world';
-import { type Identity, LEGACY_SOLO, loadObject, storeObject, VIEW_KEY, WorldLibrary } from './world-library';
+import {
+  type Identity,
+  LEGACY_SOLO,
+  loadObject,
+  newWorldId,
+  storeObject,
+  VIEW_KEY,
+  WorldLibrary,
+} from './world-library';
 
 const PET_KEY = `${VIEW_KEY}-pet`;
 
@@ -246,7 +256,12 @@ export class Game {
   outdoorMode: { id: OutdoorId | null; rotation: OutdoorRotation; index: number | null } | null = null;
   private soloWorldId: string | null = null;
   private saveSolo?: SoloSave;
-  saveIssue = '';
+  private localIssue = '';
+  cloud?: CloudSlot;
+  get saveIssue() {
+    return this.cloud?.issue ?? this.localIssue;
+  }
+
   get soloId(): string | null {
     return this.soloWorldId;
   }
@@ -311,6 +326,9 @@ export class Game {
   guestToken?: string;
   passkeySession?: string;
   accountAvailable = false;
+  deckoAvailable = false;
+  accountScope?: string;
+  accountLabel = 'Google 계정';
   accountSignedIn = false;
   accountJoined = false;
   accountLinked = false;
@@ -378,17 +396,19 @@ export class Game {
     title: string,
     identity?: Identity & { accessory?: string; homeStyle?: HomeStyle },
     island?: MapRecipe,
-    mode: 'resume' | 'fixture' = 'resume',
+    mode: 'resume' | 'fixture' | { scope: string; initial?: CloudSave } = 'resume',
   ): boolean {
-    const slot = readSolo(id, identity ? 'create' : mode);
-    if (!slot) return false;
+    const slot = typeof mode === 'string' ? readSolo(id, identity ? 'create' : mode) : null;
+    if (typeof mode === 'string' && !slot) return false;
+    const data: NonNullable<ReturnType<typeof readSolo>>['data'] =
+      typeof mode === 'string' ? slot!.data : (mode.initial?.data ?? {});
     this.riding = false;
     this.hut = null;
     this.climb = null;
     this.squirrelTalk = null;
     this.farmSelection = null;
     this.cancelOutdoor();
-    const { ground, plots, pocket, messages, map: previous, career, ...other } = slot.data;
+    const { ground, plots, pocket, messages, map: previous, career, ...other } = data;
     const historic = retainedCareer(career);
     const isExisting = !identity && (previous !== undefined || Object.keys(other).length > 0 || !!ground || !!plots);
     const upgrade = isExisting && !hasIslandFinish(previous) && __UPGRADE_SAVED_ISLANDS__;
@@ -415,7 +435,9 @@ export class Game {
       ground: ground ?? expandLegacyBeds(plots),
     };
     this.latestCatch = undefined;
-    this.saveSolo = slot.save;
+    this.saveSolo = slot?.save;
+    this.cloud = typeof mode === 'string' ? undefined : new CloudSlot(mode.scope, id, mode.initial);
+    this.localIssue = '';
     this.soloWorldId = id;
     this.worldTitle = title;
     this.homeSlots = [0];
@@ -469,7 +491,8 @@ export class Game {
     if (this.soloWorldId === null) return;
     this.soloWorldId = null;
     this.saveSolo = undefined;
-    this.saveIssue = '';
+    this.cloud = undefined;
+    this.localIssue = '';
     this.npcs = [];
     this.squirrelTalk = null;
     this.farmSelection = null;
@@ -478,8 +501,31 @@ export class Game {
   }
 
   save(): boolean {
-    if (!this.owner && this.saveSolo) this.saveIssue = this.saveSolo(this.state, this.worldTitle, this.library);
+    if (this.cloud) this.cloud.save(this.state, this.worldTitle);
+    else if (!this.owner && this.saveSolo) this.localIssue = this.saveSolo(this.state, this.worldTitle, this.library);
     return !this.saveIssue;
+  }
+
+  copyToAccount(): boolean {
+    if (!this.soloId || this.cloud || !this.accountScope || !this.save()) return false;
+    this.soloWorldId = newWorldId();
+    this.cloud = new CloudSlot(this.accountScope, this.soloWorldId);
+    this.saveSolo = undefined;
+    return this.save();
+  }
+
+  keepLocalCopy(): boolean {
+    if (!this.cloud || this.cloud.busy) return false;
+    const id = newWorldId();
+    const slot = readSolo(id, 'create');
+    const title = `${Array.from(this.worldTitle).slice(0, 26).join('')} (사본)`;
+    if (!slot || slot.save(this.state, title, this.library)) return false;
+    this.soloWorldId = id;
+    this.worldTitle = title;
+    this.saveSolo = slot.save;
+    this.cloud = undefined;
+    this.localIssue = '';
+    return true;
   }
 
   renameSolo(name: string): string {

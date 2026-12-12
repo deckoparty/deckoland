@@ -3,9 +3,10 @@
 import { INVITE_PATTERN } from '../shared/content';
 import { allowedVillageOrigin, IOS_ORIGIN } from '../shared/mobile';
 import { accountRoutes, accountSession, WorldAccount } from './account';
+import { DeckoIdentity } from './identity';
 import { roomCode, VillageSpace } from './village';
 
-export { VillageSpace, WorldAccount };
+export { DeckoIdentity, VillageSpace, WorldAccount };
 
 type WorkerEnv = Env & import('./account').AccountEnv & { IOS_SIMULATOR?: string };
 
@@ -15,7 +16,8 @@ const isUpgrade = (request: Request) =>
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === '/api/account' || url.pathname.startsWith('/auth/')) return accountRoutes(request, env, url);
+    if (url.pathname === '/api/account' || url.pathname === '/api/account/solo' || url.pathname.startsWith('/auth/'))
+      return accountRoutes(request, env, url);
     if (url.pathname !== '/village') {
       if (request.headers.has('upgrade')) return new Response('Not found', { status: 404 });
       return env.ASSETS.fetch(request);

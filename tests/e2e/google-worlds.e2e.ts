@@ -31,7 +31,7 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     }
     const first = await a.newPage();
     await first.goto('/');
-    await first.getByRole('button', { name: '월드 목록', exact: true }).tap();
+    await first.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).tap();
     await expect(first.locator('#account-sign-out')).toBeVisible();
     for (const title of ['솔바람 마을', '별빛 마을']) {
       await first.locator('#arrival-new').tap();
@@ -45,7 +45,7 @@ test('an account lists several worlds in a clean second browser', async ({ brows
     await first.screenshot({ path: info.outputPath('account-worlds-phone.png'), animations: 'disabled' });
     const second = await b.newPage();
     await second.goto('/');
-    await second.getByRole('button', { name: '월드 목록', exact: true }).click();
+    await second.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
     await expect(second.locator('#worlds-account .world-row')).toHaveCount(2);
     await second.reload();
     await second.getByRole('button', { name: '시작하기', exact: true }).click();
@@ -79,7 +79,7 @@ test('returns to the proven guest after Google sign-in before connecting the acc
       route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: '월드 목록', exact: true }).click();
+    await page.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
     await page.locator('#arrival-new').click();
     await page.locator('#world-name').fill('이전 마을');
     await page.locator('#arrival-name').fill('이전 주민');
@@ -163,7 +163,7 @@ test('a Google session cannot claim a legacy resident without the old passkey', 
       route.fulfill({ json: { available: false, signedIn: false, worlds: [] } }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: '월드 목록', exact: true }).click();
+    await page.getByRole('button', { name: '월드 목록 · 로그인', exact: true }).click();
     await page.locator('#arrival-new').click();
     await page.locator('#world-name').fill('복구 마을');
     await page.locator('#arrival-name').fill('복구 주민');

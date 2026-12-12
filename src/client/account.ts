@@ -1,4 +1,6 @@
 import type { AccountState } from '../shared/account';
+import type { PasskeyMode } from '../shared/protocol';
+import { passkeyProof } from './passkeys';
 
 export const offlineAccount: AccountState = { available: false, signedIn: false, worlds: [] };
 
@@ -10,6 +12,18 @@ export async function readAccount(): Promise<AccountState> {
   } catch {
     return offlineAccount;
   }
+}
+
+export async function deckoSignIn(mode: PasskeyMode) {
+  const options = await fetch(`/auth/decko/${mode}`, { method: 'POST' });
+  if (!options.ok) throw new Error('challenge');
+  const proof = await passkeyProof(mode, await options.json());
+  const result = await fetch('/auth/decko/finish', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(proof),
+  });
+  if (!result.ok) throw new Error('proof');
 }
 
 export function googleSignIn(room = '', link = false): void {

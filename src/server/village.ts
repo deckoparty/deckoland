@@ -89,6 +89,7 @@ interface Attachment {
   hash?: string;
   player?: User['player'];
   origin?: string;
+  // Keep the original attachment and wire names across hibernation and client updates.
   google?: AccountSession;
   passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
@@ -282,7 +283,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
           (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
         );
     if (accountOnly && (!google || (!profile && joining?.resume === true))) {
-      this.send(ws, { type: 'error', message: '이 마을에 연결한 Google 계정으로 다시 로그인해 주세요.' });
+      this.send(ws, { type: 'error', message: '이 마을에 연결한 계정으로 다시 로그인해 주세요.' });
       ws.close(1008, 'account required');
       return;
     }
@@ -554,7 +555,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       (user.profile.account && user.profile.account !== id) ||
       space.profiles.some((resident) => resident !== user.profile && resident.account === id)
     ) {
-      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 Google 계정에 연결할 수 없어요.' });
+      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 계정에 연결할 수 없어요.' });
       return;
     }
     user.profile.account = id;

@@ -1,23 +1,19 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
-import type { AccountState, AccountWorld } from '../shared/account';
+import type { AccountState, AccountWorld, SoloWorld } from '../shared/account';
 import { ROOM_PATTERN } from '../shared/content';
+import { type CloudSave, soloRequest } from '../shared/solo-cloud';
+import { cookie, digest, privateResponse, random, readJson, SESSION_SECONDS, setCookie, sha } from './auth-http';
+import { deckoContext, deckoSession, passkeyRoute } from './identity';
 
 const LOGIN_SECONDS = 600;
-const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const issuer = 'deckoland';
 const google = 'https://accounts.google.com';
 const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 const encoder = new TextEncoder();
-const random = () => crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
 export const accountPattern = /^[a-f0-9]{64}$/;
 
-async function sha(value: string): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
-}
-
-export interface AccountEnv {
-  ACCOUNTS: DurableObjectNamespace<WorldAccount>;
+export interface AccountEnv extends Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   ACCOUNT_SESSION_KEY?: string;
@@ -26,9 +22,53 @@ export interface AccountEnv {
 export interface AccountSession {
   id: string;
   exp: number;
+  decko?: boolean;
 }
 
 export class WorldAccount extends DurableObject {
+  private get solo() {
+    const sql = this.ctx.storage.sql;
+    sql.exec(
+      'CREATE TABLE IF NOT EXISTS solo (id TEXT PRIMARY KEY, title TEXT, revision INTEGER, data TEXT, updated INTEGER)',
+    );
+    return sql;
+  }
+
+  soloList(): SoloWorld[] {
+    return this.solo
+      .exec<{ id: string; title: string; revision: number }>(
+        'SELECT id, title, revision FROM solo ORDER BY updated DESC, id',
+      )
+      .toArray();
+  }
+
+  readSolo(id: string): CloudSave | null {
+    const [row] = this.solo
+      .exec<{ title: string; revision: number; data: string }>(
+        'SELECT title, revision, data FROM solo WHERE id = ?',
+        id,
+      )
+      .toArray();
+    return row ? { ...row, id, data: JSON.parse(row.data) } : null;
+  }
+
+  saveSolo({ id, title, revision, data }: CloudSave): number | 'full' | 'conflict' {
+    // One synchronous turn on this account. A missing save is never an update.
+    const sql = this.solo;
+    const [prior] = sql
+      .exec<{ title: string; revision: number; data: string }>(
+        'SELECT title, revision, data FROM solo WHERE id = ?',
+        id,
+      )
+      .toArray();
+    const json = JSON.stringify(data);
+    if (prior?.data === json && prior.title === title) return prior.revision;
+    if ((prior?.revision ?? 0) !== revision) return 'conflict';
+    if (!prior && this.soloList().length >= 32) return 'full';
+    sql.exec('INSERT OR REPLACE INTO solo VALUES (?, ?, ?, ?, ?)', id, title, revision + 1, json, Date.now());
+    return revision + 1;
+  }
+
   remember(world: AccountWorld): void {
     this.ctx.storage.sql.exec(
       'CREATE TABLE IF NOT EXISTS worlds (id TEXT PRIMARY KEY, data TEXT NOT NULL, seen INTEGER NOT NULL)',
@@ -61,25 +101,6 @@ function configured(env: AccountEnv) {
   return client && secret && key && key.length >= 32 ? { client, secret, key: encoder.encode(key) } : null;
 }
 
-function cookieName(url: URL, type: 'oauth' | 'session'): string {
-  return `${url.protocol === 'https:' ? '__Host-' : ''}deckoland-${type}`;
-}
-
-function cookie(request: Request, name: string): string {
-  return (
-    request.headers
-      .get('Cookie')
-      ?.split(';')
-      .find((part) => part.trimStart().startsWith(`${name}=`))
-      ?.trimStart()
-      .slice(name.length + 1) ?? ''
-  );
-}
-
-function setCookie(url: URL, type: 'oauth' | 'session', value: string, seconds: number): string {
-  return `${cookieName(url, type)}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
-}
-
 function redirect(url: URL, path: string, cookies: string[]): Response {
   const headers = new Headers({
     Location: new URL(path, url).href,
@@ -103,9 +124,10 @@ const verify = async (token: string, key: Uint8Array, audience: string) =>
   (await jwtVerify(token, key, { issuer, audience, algorithms: ['HS256'], requiredClaims: ['exp'] })).payload;
 
 export async function accountSession(request: Request, env: AccountEnv): Promise<AccountSession | null> {
+  const token = cookie(request, 'session');
+  if (token.split('.').length === 2) return deckoSession(request, env);
   const config = configured(env);
   if (!config) return null;
-  const token = cookie(request, cookieName(new URL(request.url), 'session'));
   if (!token) return null;
   try {
     const { sub, exp } = await verify(token, config.key, 'session');
@@ -118,22 +140,45 @@ export async function accountSession(request: Request, env: AccountEnv): Promise
 
 export async function accountRoutes(request: Request, env: AccountEnv, url: URL): Promise<Response> {
   const config = configured(env);
+  if (url.pathname.startsWith('/auth/decko/')) return passkeyRoute(request, env, url);
+  if (url.pathname === '/api/account/solo') {
+    if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return privateResponse(403);
+    const session = await accountSession(request, env);
+    if (!session || request.headers.get('x-deckoland-scope') !== (await digest(`land/${session.id}`)))
+      return privateResponse(401);
+    const body = soloRequest.safeParse(await readJson(request, 512 * 1024));
+    if (!body.success) return privateResponse(400);
+    const account = accountFor(env, session.id);
+    if (body.data.op === 'read') {
+      const save = await account.readSolo(body.data.id);
+      return save ? privateResponse(200, save) : privateResponse(404);
+    }
+    const revision = await account.saveSolo(body.data);
+    if (revision === 'conflict') return privateResponse(409);
+    if (revision === 'full') return privateResponse(422);
+    return privateResponse(200, { revision });
+  }
   if (url.pathname === '/api/account' && request.method === 'GET') {
     const session = await accountSession(request, env);
     return Response.json(
       {
         available: !!config,
         signedIn: !!session,
+        ...(deckoContext(url) && { decko: true }),
+        ...(session && {
+          scope: await digest(`land/${session.id}`),
+          provider: session.decko ? 'decko' : 'google',
+          solo: await accountFor(env, session.id).soloList(),
+        }),
         worlds: session ? await accountFor(env, session.id).list() : [],
       } satisfies AccountState,
       { headers: { 'Cache-Control': 'no-store' } },
     );
   }
-  if (url.pathname === '/auth/logout' && request.method === 'POST' && request.headers.get('origin') === url.origin)
-    return new Response(null, {
-      status: 204,
-      headers: { 'Cache-Control': 'no-store', 'Set-Cookie': setCookie(url, 'session', '', 0) },
-    });
+  if (url.pathname === '/auth/logout' && request.method === 'POST' && request.headers.get('origin') === url.origin) {
+    await deckoSession(request, env, true);
+    return privateResponse(204, undefined, [setCookie(url, 'session', '', 0)]);
+  }
   if (!config) return redirect(url, '/?login=unavailable', []);
   const redirectUri = new URL('/auth/google/callback', url).href;
   if (url.pathname === '/auth/google' && request.method === 'GET') {
@@ -165,11 +210,7 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
     return new Response('Not found', { status: 404 });
   const cookies = [setCookie(url, 'oauth', '', 0)];
   try {
-    const { state, nonce, verifier, room, intent } = await verify(
-      cookie(request, cookieName(url, 'oauth')),
-      config.key,
-      'oauth',
-    );
+    const { state, nonce, verifier, room, intent } = await verify(cookie(request, 'oauth'), config.key, 'oauth');
     const code = url.searchParams.get('code');
     if (
       !code ||
@@ -202,9 +243,7 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
     });
     if (!payload.sub || payload.nonce !== nonce || (payload.azp && payload.azp !== config.client))
       return redirect(url, '/?login=failed', cookies);
-    const sub = Array.from(await sha(`deckoland/google/${payload.sub}`), (byte) =>
-      byte.toString(16).padStart(2, '0'),
-    ).join('');
+    const sub = await digest(`deckoland/google/${payload.sub}`);
     cookies.push(
       setCookie(url, 'session', await sign(config.key, 'session', SESSION_SECONDS, { sub }), SESSION_SECONDS),
     );
