@@ -1,3 +1,6 @@
+export const EMAIL_CODE_SECONDS = 600;
+export const EMAIL_RESEND_SECONDS = 30;
+
 export interface AccountWorld {
   id: string;
   title: string;

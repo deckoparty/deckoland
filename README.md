@@ -21,12 +21,12 @@ Wrangler의 `Ready`가 뜨면 [localhost:8787](http://localhost:8787/)을 엽니
 | --- | --- |
 | 실제 첫 방문 | 새 브라우저 컨텍스트에서 `/` → 시작하기 → 덱코 → 섬과 집. 로그인·저장·초대가 없으면 웹에서도 **혼자 마을**입니다. |
 | 같은 동선과 상태 비교 | 개발 서버를 닫고 `bunx playwright install chromium`(최초 1회) → `bun run observe`. [관찰 기록 읽기](docs/BASELINE.md#같은-장면-다시-보기) |
-| 다른 기기에서 이어하기 | 웹의 **월드 목록 · 로그인** → **계정 만들기**로 패스키를 저장합니다. 기존 마을은 로그인 후 원래 기기에서 열고 **메뉴 → 내 덱코**에서 계정에 복사하거나 연결합니다. [Decko 계정과 저장 범위](docs/MULTIPLAYER.md#decko-계정으로-이어하기) |
+| 다른 기기에서 이어하기 | 웹 **월드 목록 · 로그인**에서 이메일을 입력하고 **인증번호 받기**를 누릅니다. 처음 인증하면 Decko Party 계정이 만들어집니다. 기존 마을은 원래 기기에서 열고 **메뉴 → 내 덱코**에서 계정에 복사하거나 연결합니다. [인증 메일·저장 범위](docs/MULTIPLAYER.md#decko-party-계정으로-이어하기) |
 | 월드 선택 및 공유 | 타이틀의 **월드 목록 · 로그인** 또는 `/?intro` → 공유 마을 만들기. 별도 브라우저 컨텍스트에서 초대 링크를 엽니다. 같은 저장을 쓰는 탭 두 개는 독립 주민이 아닙니다. |
 | 상태를 보며 플레이 | `/?test&title`은 타이틀, `/?test&intro`는 목록에서 시작합니다. 콘솔에서 `window.deckoTest.get()`의 `map`, `netStatus`, `p`, `route` 등을 봅니다. **`/?test` 단독은 구형 혼자 저장을 엽니다.** 새 섬의 기준이 아닙니다. |
 | 작은 앱 창 | `/?app`은 집에서 시작하는 화면의 웹 미리보기입니다. Tauri·바탕 화면 산책·서명된 업데이트는 검증하지 않습니다. |
 
-브라우저의 사이트 데이터와 로컬 Worker 저장은 별개입니다. 첫 방문을 반복하려면 새 임시 브라우저 프로필을 사용합니다. 기존 저장을 지우면 기기에만 있는 혼자 마을과 복귀 토큰을 잃습니다. 서버도 분리하려면 예를 들어 `DECKO_DO_LOCAL_DIR="$(mktemp -d)" DECKO_INSPECTOR_PORT=9235 bun run dev --port 8788`로 실행합니다. 패스키는 IP 대신 `localhost`를 사용합니다. 서버 옵션은 [scripts/dev.ts](scripts/dev.ts)에 있습니다.
+브라우저의 사이트 데이터와 로컬 Worker 저장은 별개입니다. 첫 방문을 반복하려면 새 임시 브라우저 프로필을 사용합니다. 기존 저장을 지우면 기기에만 있는 혼자 마을과 복귀 토큰을 잃습니다. 서버도 분리하려면 예를 들어 `DECKO_DO_LOCAL_DIR="$(mktemp -d)" DECKO_INSPECTOR_PORT=9235 bun run dev --port 8788`로 실행합니다. Decko Party 계정과 마을 패스키는 IP 대신 `localhost`를 사용합니다. 로컬 Wrangler는 실제 메일을 보내지 않습니다. 터미널의 `Text:` 경로에서 인증번호를 확인합니다. 서버 옵션은 [scripts/dev.ts](scripts/dev.ts)에 있습니다.
 
 ## 변경별 검증
 
@@ -36,7 +36,7 @@ Wrangler의 `Ready`가 뜨면 [localhost:8787](http://localhost:8787/)을 엽니
 | 코드·게임 데이터 | `bun run check`(버전 일치·Biome·타입)와 `bun test`(단위 + 실제 로컬 Wrangler·SQLite 통합). 빠른 단위 검사만 필요할 때는 `bun run test:unit`. |
 | 화면·입력·공유 공간 | `bun run test:e2e` 전체. 입력·HUD는 브라우저에서 걷기 → 메뉴 열고 닫기 → 한글 채팅 → 월드 포커스 복귀도 확인합니다. |
 | 빌드·공통 클라이언트 | `bun run build`로 `dist/`와 `덱코랜드 - 플레이.html`을 모두 확인하고 단일 파일 실행을 포함한 브라우저 검사를 합니다. |
-| 계정 복귀 | [Decko 계정 검사](tests/e2e/decko-account.e2e.ts)는 일반 E2E에서 가상 패스키와 독립 브라우저 두 개로 복귀·저장 충돌·로그아웃을 확인합니다. `bun run test:e2e:account`는 일반 실행에서 건너뛰는 Google 계정 테스트를 별도로 실행합니다. 로컬 Worker와 일회성 테스트 세션을 쓰며 실제 Google 로그인 검증은 아닙니다. |
+| 계정 복귀 | [Decko Party 계정 검사](tests/e2e/decko-account.e2e.ts)는 로컬 발송함과 독립 브라우저 두 개로 이메일 가입·복귀, 저장 충돌·로그아웃을 확인합니다. 별도의 마을 패스키 복구에는 가상 인증기를 씁니다. `bun run test:e2e:account`는 일반 실행에서 건너뛰는 Google 계정 테스트를 별도로 실행합니다. 로컬 Worker와 일회성 테스트 세션을 쓰며 실제 Google 로그인 검증은 아닙니다. |
 
 브라우저 검사는 [Playwright 설정](playwright.config.ts)에서 음소거합니다. 수동 자동화도 시작 전부터 음소거하고 저장 설정을 바꾸지 않습니다. 결과에는 환경·실행 경로와 미검증 범위를 남깁니다. 한글 문자열 입력과 실제 IME 조합, 터치 에뮬레이션과 실기기, 가상 입력과 물리 패드 검증을 구분합니다.
 

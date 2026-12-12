@@ -14,7 +14,7 @@ import {
   setCookie,
   sha,
 } from './auth-http';
-import { deckoContext, deckoSession, passkeyRoute } from './identity';
+import { deckoContext, deckoSession, emailRoute } from './email-login';
 
 const LOGIN_SECONDS = 600;
 const issuer = 'deckoland';
@@ -150,7 +150,8 @@ export async function accountSession(request: Request, env: AccountEnv): Promise
 
 export async function accountRoutes(request: Request, env: AccountEnv, url: URL): Promise<Response> {
   const config = configured(env);
-  if (url.pathname.startsWith('/auth/decko/')) return passkeyRoute(request, env, url);
+  if (url.pathname.startsWith('/auth/email/')) return emailRoute(request, env, url);
+  if (url.pathname.startsWith('/auth/decko/')) return privateResponse(404);
   if (url.pathname === '/api/account/solo') {
     if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return privateResponse(403);
     const session = await accountSession(request, env);
