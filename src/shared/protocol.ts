@@ -55,6 +55,7 @@ export const importVillageSchema = z.object({
   color: z.string().optional(),
   homeStyle: z.enum(HOME_STYLES).optional(),
   account: z.boolean(),
+  scope: z.string().optional(),
   map: mapRecipeSchema.nullable(),
   carry: carrySchema,
 });

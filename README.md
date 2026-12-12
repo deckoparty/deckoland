@@ -21,11 +21,12 @@ Wrangler의 `Ready`가 뜨면 [localhost:8787](http://localhost:8787/)을 엽니
 | --- | --- |
 | 실제 첫 방문 | 새 브라우저 컨텍스트에서 `/` → 시작하기 → 덱코 → 섬과 집. 로그인·저장·초대가 없으면 웹에서도 **혼자 마을**입니다. |
 | 같은 동선과 상태 비교 | 개발 서버를 닫고 `bunx playwright install chromium`(최초 1회) → `bun run observe`. [관찰 기록 읽기](docs/BASELINE.md#같은-장면-다시-보기) |
-| 월드 선택 및 공유 | 타이틀의 **월드 목록** 또는 `/?intro` → 내 마을 만들기. 별도 브라우저 컨텍스트에서 초대 링크를 엽니다. 같은 저장을 쓰는 탭 두 개는 독립 주민이 아닙니다. |
+| 다른 기기에서 이어하기 | 웹의 **월드 목록 · 로그인** → **계정 만들기**로 패스키를 저장합니다. 기존 마을은 로그인 후 원래 기기에서 열고 **메뉴 → 내 덱코**에서 계정에 복사하거나 연결합니다. [Decko 계정과 저장 범위](docs/MULTIPLAYER.md#decko-계정으로-이어하기) |
+| 월드 선택 및 공유 | 타이틀의 **월드 목록 · 로그인** 또는 `/?intro` → 공유 마을 만들기. 별도 브라우저 컨텍스트에서 초대 링크를 엽니다. 같은 저장을 쓰는 탭 두 개는 독립 주민이 아닙니다. |
 | 상태를 보며 플레이 | `/?test&title`은 타이틀, `/?test&intro`는 목록에서 시작합니다. 콘솔에서 `window.deckoTest.get()`의 `map`, `netStatus`, `p`, `route` 등을 봅니다. **`/?test` 단독은 구형 혼자 저장을 엽니다.** 새 섬의 기준이 아닙니다. |
 | 작은 앱 창 | `/?app`은 집에서 시작하는 화면의 웹 미리보기입니다. Tauri·바탕 화면 산책·서명된 업데이트는 검증하지 않습니다. |
 
-브라우저의 사이트 데이터와 로컬 Worker 저장은 별개입니다. 첫 방문을 반복하려면 새 임시 브라우저 프로필을 사용합니다. 기존 저장을 지우면 혼자 마을과 복귀 토큰을 잃습니다. 서버도 분리하려면 예를 들어 `DECKO_DO_LOCAL_DIR="$(mktemp -d)" DECKO_INSPECTOR_PORT=9235 bun run dev --port 8788`로 실행합니다. 패스키는 IP 대신 `localhost`를 사용합니다. 서버 옵션은 [scripts/dev.ts](scripts/dev.ts)에 있습니다.
+브라우저의 사이트 데이터와 로컬 Worker 저장은 별개입니다. 첫 방문을 반복하려면 새 임시 브라우저 프로필을 사용합니다. 기존 저장을 지우면 기기에만 있는 혼자 마을과 복귀 토큰을 잃습니다. 서버도 분리하려면 예를 들어 `DECKO_DO_LOCAL_DIR="$(mktemp -d)" DECKO_INSPECTOR_PORT=9235 bun run dev --port 8788`로 실행합니다. 패스키는 IP 대신 `localhost`를 사용합니다. 서버 옵션은 [scripts/dev.ts](scripts/dev.ts)에 있습니다.
 
 ## 변경별 검증
 
@@ -35,7 +36,7 @@ Wrangler의 `Ready`가 뜨면 [localhost:8787](http://localhost:8787/)을 엽니
 | 코드·게임 데이터 | `bun run check`(버전 일치·Biome·타입)와 `bun test`(단위 + 실제 로컬 Wrangler·SQLite 통합). 빠른 단위 검사만 필요할 때는 `bun run test:unit`. |
 | 화면·입력·공유 공간 | `bun run test:e2e` 전체. 입력·HUD는 브라우저에서 걷기 → 메뉴 열고 닫기 → 한글 채팅 → 월드 포커스 복귀도 확인합니다. |
 | 빌드·공통 클라이언트 | `bun run build`로 `dist/`와 `덱코랜드 - 플레이.html`을 모두 확인하고 단일 파일 실행을 포함한 브라우저 검사를 합니다. |
-| 계정 복귀 | `bun run test:e2e:account`는 일반 실행에서 건너뛰는 Google 계정 테스트를 별도로 실행합니다. 로컬 Worker와 일회성 테스트 세션을 쓰며 실제 Google 로그인 검증은 아닙니다. |
+| 계정 복귀 | [Decko 계정 검사](tests/e2e/decko-account.e2e.ts)는 일반 E2E에서 가상 패스키와 독립 브라우저 두 개로 복귀·저장 충돌·로그아웃을 확인합니다. `bun run test:e2e:account`는 일반 실행에서 건너뛰는 Google 계정 테스트를 별도로 실행합니다. 로컬 Worker와 일회성 테스트 세션을 쓰며 실제 Google 로그인 검증은 아닙니다. |
 
 브라우저 검사는 [Playwright 설정](playwright.config.ts)에서 음소거합니다. 수동 자동화도 시작 전부터 음소거하고 저장 설정을 바꾸지 않습니다. 결과에는 환경·실행 경로와 미검증 범위를 남깁니다. 한글 문자열 입력과 실제 IME 조합, 터치 에뮬레이션과 실기기, 가상 입력과 물리 패드 검증을 구분합니다.
 
@@ -53,7 +54,7 @@ PR·병합 큐·`main`은 같은 필수 `check`를 사용합니다. 정적 검�
 | --- | --- |
 | 진입과 저장 선택 | [main.ts](src/client/main.ts)가 Phaser와 DOM을 연결합니다. [arrival.ts](src/client/ui/arrival.ts)의 `firstStop`이 계정·저장에 따라 진입을 정하고 [world-library.ts](src/client/world-library.ts)가 목록과 복귀 정보를 관리합니다. |
 | 플레이 한 프레임 | [input.ts](src/client/ui/input.ts)와 [hud.ts](src/client/ui/hud.ts)에서 입력 → [Game](src/client/app.ts)의 상태와 행동 → [VillageScene](src/client/render/scene.ts)의 이동·카메라·그리기와 HUD 갱신. CSS 규칙은 [영역별 파일](src/client/styles/)에 두고 [styles.css](src/client/styles.css)에는 캐스케이드 순서에 맞춰 `@import`만 추가합니다. |
-| 같은 행동의 두 경로 | 혼자는 `Game`이 로컬에 저장합니다. 공유는 [net.ts](src/client/net.ts) → [protocol.ts](src/shared/protocol.ts) → [Worker](src/server/index.ts) → 방별 [VillageSpace](src/server/village.ts) → [rules.ts](src/server/rules.ts)와 [SQLite 저장](src/server/storage.ts)으로 이어집니다. 계정 목록은 별도 [WorldAccount](src/server/account.ts)가 맡습니다. |
+| 같은 행동의 두 경로 | 혼자는 `Game`이 기기 또는 [계정 저장](src/client/cloud-slot.ts)을 사용합니다. 공유는 [net.ts](src/client/net.ts) → [protocol.ts](src/shared/protocol.ts) → [Worker](src/server/index.ts) → 방별 [VillageSpace](src/server/village.ts) → [rules.ts](src/server/rules.ts)와 [SQLite 저장](src/server/storage.ts)으로 이어집니다. [DeckoIdentity](src/server/identity.ts)는 인증만, [WorldAccount](src/server/account.ts)는 계정별 마을 목록과 비공개 혼자 마을 저장을 맡습니다. |
 | 공통 규칙과 테스트 | [src/shared/](src/shared/)는 양쪽의 지형·콘텐츠·규칙과 Zod 스키마입니다. [단위](tests/unit/)는 계산과 호환성, [통합](tests/integration/village.test.ts)은 방 분리·동시 행동·재시작, [브라우저](tests/e2e/)는 실제 입력·그림과 복귀를 다룹니다. |
 
 ### 맵 편집

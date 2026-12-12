@@ -7,8 +7,9 @@ import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
 import { TERRAIN_PRESETS } from '../../shared/terrain-presets';
-import { googleSignIn, offlineAccount, readAccount } from '../account';
+import { deckoSignIn, googleSignIn, readAccount } from '../account';
 import type { Game } from '../app';
+import { ACCOUNT_CHANGED, loadCloud } from '../cloud-slot';
 import { APP_MODE } from '../desktop';
 import { isIosApp } from '../mobile';
 import { connect, type NetHooks, type VillageConversion } from '../net';
@@ -72,7 +73,7 @@ export function arrival(
   let arriveByBoat = false;
   let task: Task | null = null;
   let retryFocus: HTMLElement | null = null;
-  let account: AccountState = offlineAccount;
+  let account: AccountState = game.account;
   let accountRequest = 0;
   let arrivingInvite: string | undefined;
   let pendingAccount: Promise<void> | null = null;
@@ -192,6 +193,25 @@ export function arrival(
     else enterNow();
   }
 
+  async function resumeCloud(id: string) {
+    if (busy || !account.scope) return;
+    const scope = account.scope;
+    setBusy(true, '마을을 불러오는 중…');
+    try {
+      const initial = await loadCloud(scope, id);
+      if (!game.openSolo(id, initial.title, undefined, undefined, { scope, initial })) throw new Error('read');
+      finish();
+    } catch (error) {
+      setBusy(
+        false,
+        error instanceof Error && error.message === ACCOUNT_CHANGED
+          ? ACCOUNT_CHANGED
+          : '계정에서 마을을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
+      );
+      status.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   function drawLibrary(): void {
     const libraryEntries = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
     // The app keeps one village of your own: once there is one, there is nothing more to create.
@@ -234,33 +254,55 @@ export function arrival(
   }
 
   function drawAccount(): void {
-    el('world-account').hidden = !account.available;
-    buttonEl('arrival-resume').textContent = account.available ? '예전에 등록한 패스키로 복구' : '패스키로 이어하기';
-    buttonEl('account-sign-in').hidden = account.signedIn;
-    buttonEl('account-sign-out').hidden = !account.signedIn;
-    el('account-help').textContent = !account.signedIn
-      ? '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
-      : !account.worlds.length
-        ? '새 마을을 만들거나, 기존 마을의 ‘내 덱코’에서 Google 계정을 연결해 보세요.'
-        : '';
-    // A converted village has a local recovery token even when it belongs to this Google account.
+    const supported = account.decko && canUsePasskeys();
+    const signed = account.signedIn;
+    el('world-account').hidden = !account.available && !account.decko && !signed;
+    buttonEl('arrival-resume').textContent = account.available
+      ? '예전에 등록한 패스키로 복구'
+      : account.decko
+        ? '마을 패스키로 이어하기'
+        : '패스키로 이어하기';
+    el('world-account-title').textContent = signed ? game.accountLabel : account.decko ? 'Decko 계정' : 'Google 계정';
+    buttonEl('account-sign-in').hidden = signed || !account.available;
+    buttonEl('decko-login').hidden = buttonEl('decko-register').hidden = signed || !supported;
+    buttonEl('account-sign-out').hidden = !signed;
+    buttonEl('account-solo').hidden = !signed || !account.scope || APP_MODE;
+    el('account-help').textContent = !signed
+      ? supported
+        ? '다른 기기에서 이어 하려면 패스키가 필요해요. 패스키를 잃으면 계정을 복구할 수 없어요.'
+        : account.available
+          ? '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
+          : '패스키를 지원하는 브라우저에서 열어 주세요.'
+      : game.library.entries().some((entry) => entry.mode === 'solo') && !account.solo?.length
+        ? '이 기기의 혼자 마을을 열고 ‘내 덱코’에서 계정에 복사하세요.'
+        : !account.worlds.length && !account.solo?.length
+          ? '새 마을을 만들거나 기존 마을의 ‘내 덱코’에서 계정에 연결하세요.'
+          : '';
+    // A converted village has a local recovery token even when it belongs to this account.
     const worlds = account.worlds.filter(({ id }) => {
       const local = game.library.shared(id);
       return !local?.convertedFrom || !local.token;
     });
     const list = el('worlds-account');
-    list.hidden = !worlds.length;
+    const solo = account.solo ?? [];
+    list.hidden = !worlds.length && !solo.length;
     list.replaceChildren();
-    for (const entry of worlds) {
+    el('worlds-solo-title').textContent = signed ? '이 기기에 저장된 혼자 마을' : '저장된 혼자 마을';
+    for (const entry of [...solo, ...worlds]) {
       const li = document.createElement('li');
       const button = document.createElement('button');
       button.className = 'world-row';
       const label = document.createElement('strong');
       label.textContent = entry.title;
       const role = document.createElement('span');
-      role.textContent = entry.founder ? '내가 만든 마을' : '참가한 마을';
+      if ('revision' in entry) {
+        role.textContent = '혼자 마을';
+        button.onclick = () => resumeCloud(entry.id);
+      } else {
+        role.textContent = entry.founder ? '내가 만든 마을' : '참가한 마을';
+        button.onclick = () => join(entry.id, { name: entry.name }, undefined, true, true);
+      }
       button.append(label, role);
-      button.onclick = () => join(entry.id, { name: entry.name }, undefined, true, true);
       li.append(button);
       list.append(li);
     }
@@ -270,9 +312,7 @@ export function arrival(
     const current = ++accountRequest;
     const latest = await readAccount();
     if (current !== accountRequest) return;
-    account = latest;
-    game.accountAvailable = account.available;
-    game.accountSignedIn = account.signedIn;
+    account = game.account = latest;
     if (!busy && !library.hidden) drawAccount();
   }
 
@@ -291,17 +331,46 @@ export function arrival(
     return true;
   }
 
+  async function authenticate(mode: 'register' | 'sign-in') {
+    if (busy || !account.decko || account.signedIn || !canUsePasskeys()) return;
+    setBusy(true);
+    const help = el('account-help');
+    help.textContent = '기기에서 패스키를 확인해 주세요.';
+    try {
+      await deckoSignIn(mode);
+      await refreshAccount();
+      if (!account.signedIn) throw new Error('session');
+      setBusy(false);
+      drawAccount();
+      (
+        el('worlds-account').querySelector('button') ??
+        library.querySelector<HTMLButtonElement>('#worlds-solo button') ??
+        buttonEl(APP_MODE ? 'account-sign-out' : 'account-solo')
+      ).focus();
+    } catch {
+      setBusy(false);
+      help.textContent =
+        mode === 'register'
+          ? '계정을 만들지 못했어요. 패스키 저장을 다시 시도해 주세요.'
+          : '로그인하지 못했어요. 계정을 만들 때 저장한 패스키를 선택해 주세요.';
+      help.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  buttonEl('decko-login').onclick = () => authenticate('sign-in');
+  buttonEl('decko-register').onclick = () => authenticate('register');
+  buttonEl('account-solo').onclick = () => configure({ mode: 'solo' });
   buttonEl('account-sign-in').onclick = () => googleSignIn(inviteCode(code.value));
   buttonEl('account-sign-out').onclick = async () => {
     if (__IOS_SOLO__ || busy) return;
     setBusy(true);
     try {
-      const response = await fetch('/auth/logout', { method: 'POST' });
+      const response = await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error('logout');
       await refreshAccount();
       setBusy(false);
       drawAccount();
-      buttonEl('account-sign-in').focus();
+      buttonEl(account.decko ? 'decko-login' : 'account-sign-in').focus();
     } catch {
       setBusy(false, '로그아웃하지 못했어요. 다시 시도해 주세요.');
     }
@@ -324,6 +393,8 @@ export function arrival(
     library.hidden = false;
     buttonEl('arrival-resume').hidden = !canUsePasskeys();
     drawLibrary();
+    // Don't leave stale account rows actionable while rechecking the session.
+    el('world-account').hidden = true;
     setBusy(false);
     if (!ticket.open) ticket.showModal();
     void loadAccount();
@@ -346,9 +417,18 @@ export function arrival(
     screen.classList.remove('setup-mode', 'leaving');
   }
 
-  type FirstStop = { accountWorld: AccountWorld } | { localWorld: SavedWorld } | { library: true } | { newSolo: true };
+  type FirstStop =
+    | { soloAccount: string }
+    | { accountWorld: AccountWorld }
+    | { localWorld: SavedWorld }
+    | { library: true }
+    | { newSolo: true };
 
   function firstStop(): FirstStop {
+    if (account.signedIn && account.solo?.length) {
+      if (account.solo.length === 1 && !account.worlds.length) return { soloAccount: account.solo[0]!.id };
+      return { library: true };
+    }
     const cloud = account.signedIn && account.worlds.find((world) => world.founder);
     if (cloud) return { accountWorld: cloud };
     const worlds = game.library.entries().filter((entry) => !__IOS_SOLO__ || entry.mode === 'solo');
@@ -381,6 +461,7 @@ export function arrival(
     const screen = el('title');
     screen.hidden = false;
     mountTitleArt(painter, game.season);
+    if (__BUILD_TARGET__ === 'web') buttonEl('title-worlds').textContent = '월드 목록 · 로그인';
     buttonEl('title-start').focus({ preventScroll: true });
     let started = false;
     const go = async (): Promise<void> => {
@@ -422,7 +503,10 @@ export function arrival(
   }
 
   function enterOwnVillage(next: FirstStop): void {
-    if ('accountWorld' in next) {
+    if ('soloAccount' in next) {
+      showLibrary();
+      void resumeCloud(next.soloAccount);
+    } else if ('accountWorld' in next) {
       const world = next.accountWorld;
       showLibrary();
       join(world.id, { name: world.name }, undefined, true, true);
@@ -713,13 +797,14 @@ export function arrival(
     const identity = { name: player, kind, color: dye.value };
     const homeStyle =
       readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value) ?? DEFAULT_HOME_STYLE;
-    game.library.rememberIdentity(identity);
+    if (!account.signedIn) game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
       const opened = game.openSolo(
         newWorldId(),
         worldName,
         { ...identity, accessory: accessory(), homeStyle },
         selectedRecipe(),
+        account.scope ? { scope: account.scope } : 'resume',
       );
       if (!opened) return reportReadFailure(true);
       finish();
@@ -751,7 +836,11 @@ export function arrival(
     if (!busy && !library.hidden && ticket.open) configure({ mode: 'shared' });
   };
   buttonEl('arrival-back').onclick = () =>
-    showLibrary(task?.mode === 'join' ? code : buttonEl(task?.mode === 'solo' ? 'arrival-solo' : 'arrival-new'));
+    showLibrary(
+      task?.mode === 'join'
+        ? code
+        : buttonEl(task?.mode === 'solo' ? (account.scope ? 'account-solo' : 'arrival-solo') : 'arrival-new'),
+    );
 
   return {
     show: showLibrary,
@@ -767,7 +856,7 @@ export function arrival(
     /** Turns the solo village that is open now into a shared one with the same island, so friends can be invited. */
     convert() {
       const sourceId = game.soloId;
-      if (__IOS_SOLO__ || !sourceId || game.owner) return;
+      if (__IOS_SOLO__ || !sourceId || game.owner || game.cloud) return;
       game.sync();
       if (!game.save()) return void game.notice('원래 마을을 저장하지 못했어요. 공유로 바꾸지 않았어요.');
       const s = game.state;

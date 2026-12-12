@@ -339,19 +339,26 @@
           <h1 id="arrival-title" tabindex="-1">내 월드</h1>
           <p id="arrival-step" class="arrival-step" hidden></p>
           <div id="arrival-library" class="world-library">
+            <section id="world-account" hidden aria-labelledby="world-account-title">
+              <div class="account-heading">
+                <h2 id="world-account-title">Decko 계정</h2>
+                <button type="button" class="textbtn" id="account-sign-out" hidden>로그아웃</button>
+              </div>
+              <ul id="worlds-account" class="world-list" hidden></ul>
+              <p id="account-help" class="form-status" role="status"></p>
+              <div class="account-actions">
+                <button type="button" class="hudbtn" id="decko-login" hidden>패스키로 로그인</button>
+                <button type="button" class="textbtn" id="decko-register" hidden>계정 만들기</button>
+                <button type="button" class="hudbtn" id="account-sign-in" hidden>Google로 로그인</button>
+                <button type="button" class="hudbtn" id="account-solo" hidden>혼자 마을 만들기</button>
+              </div>
+            </section>
             <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
               <h2 id="worlds-solo-title">저장된 혼자 마을</h2>
               <ul id="worlds-solo" class="world-list" hidden></ul>
               <button type="button" class="hudbtn green" id="arrival-solo">혼자 마을 만들기</button>
             </section>
             <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
-              <section id="world-account" hidden aria-labelledby="world-account-title">
-                <h2 id="world-account-title">Google에 저장된 마을</h2>
-                <ul id="worlds-account" class="world-list" hidden></ul>
-                <p id="account-help" class="form-status"></p>
-                <button type="button" class="hudbtn" id="account-sign-in">Google로 로그인</button>
-                <button type="button" class="textbtn" id="account-sign-out" hidden>로그아웃</button>
-              </section>
               <h2 id="worlds-shared-title">이 기기에 저장된 공유 마을</h2>
               <ul id="worlds-shared" class="world-list" hidden></ul>
               <button type="button" class="hudbtn green" id="arrival-new">공유 마을 만들기</button>
@@ -603,6 +610,7 @@
             <section id="profilePasskey" aria-labelledby="passkeyTitle" hidden>
               <h3 id="passkeyTitle">다른 기기에서 이어하기</h3>
               <p id="passkeyHelp"></p>
+              <button class="hudbtn" id="profileSync" type="button" hidden>계정에 복사</button>
               <button class="hudbtn" id="profileGoogle" type="button" hidden>Google 계정에 연결</button>
               <p id="profileGoogleStatus" class="form-status" role="status"></p>
               <div class="passkey-actions">
@@ -672,6 +680,7 @@
         <div id="saveProblem" hidden>
           <span id="saveDetails" role="alert"></span>
           <button type="button" class="textbtn" id="retrySave">다시 저장</button>
+          <button type="button" class="textbtn" id="keepCopy" hidden>이 기기에 사본 저장</button>
         </div>
       </dialog>
     </main>
