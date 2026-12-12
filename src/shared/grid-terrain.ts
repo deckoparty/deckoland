@@ -65,6 +65,25 @@ function curvedRing(chain: Edge[], arc?: ShapeOptions['arc']): Point[] {
 }
 
 const stride = (COLS + WEST_COLS + 2) * 4;
+// Broad phase for repeated foot probes during pathfinding. Index the
+// whole segment (including long straight spans on older islands), not
+// just its vertices. The actual hit still uses the terrain's point test.
+export function nearContours(lines: readonly (readonly Point[])[], padding: number) {
+  const cells = new Set<number>();
+  const bucket = (v: number) => Math.floor(v / CELL_H);
+  for (const line of lines) {
+    for (let i = 0; i < line.length; i++) {
+      const a = line[i]!;
+      const b = line[(i + 1) % line.length]!;
+      for (let row = bucket(Math.min(a.y, b.y) - padding); row <= bucket(Math.max(a.y, b.y) + padding); row++) {
+        for (let col = bucket(Math.min(a.x, b.x) - padding); col <= bucket(Math.max(a.x, b.x) + padding); col++)
+          cells.add(row * stride + col);
+      }
+    }
+  }
+  return (x: number, y: number) => cells.has(bucket(y) * stride + bucket(x));
+}
+
 // Grid vertices trace the land/water border; the same rounded contour is
 // rasterized by Phaser and bucketed for point tests in client and Worker.
 export function gridShape(sample: (x: number, y: number) => boolean, options: ShapeOptions = {}): GridShape {

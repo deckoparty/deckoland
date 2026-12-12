@@ -1,5 +1,5 @@
 import { CELL_H, CELL_W, cellAt, cellCenter } from './grid';
-import { type GridArc, type GridShape, type GridTerrain, gridShape } from './grid-terrain';
+import { type GridArc, type GridShape, type GridTerrain, gridShape, nearContours } from './grid-terrain';
 import { HARBOR } from './island';
 import { inRect } from './map';
 import type { MapRecipe } from './map-recipe';
@@ -20,6 +20,7 @@ export interface TerrainElevation {
   readonly blueprint: TerrainBlueprint;
   readonly bridge: GridShape;
   readonly cliffs?: readonly GridArc[];
+  readonly nearCliff?: (x: number, y: number) => boolean;
   readonly shelves: Readonly<Record<1 | 2, GridShape>>;
   /** Same cell ID coordinates used by the garden, points may lie across a rounded cap. */
   cellAt: typeof cellAt;
@@ -110,7 +111,22 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
   const pond = water !== undefined ? cellCenter(water) : villageMap.places.pond!;
   return {
     grid,
-    elevation: { blueprint, bridge, cliffs, shelves, cellAt, cellCenter, heightAt, starterReserved },
+    elevation: {
+      blueprint,
+      bridge,
+      cliffs,
+      shelves,
+      cellAt,
+      cellCenter,
+      heightAt,
+      starterReserved,
+      nearCliff:
+        cliffs &&
+        nearContours(
+          cliffs.map((arc) => arc.points),
+          28,
+        ),
+    },
     roots,
     shrubs,
     places: villageMap.places,

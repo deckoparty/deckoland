@@ -23,6 +23,28 @@ describe('footpoint contact', () => {
     expect(Math.hypot(glancing.x + 2, glancing.y)).toBeLessThanOrEqual(Math.hypot(7, 6));
   });
 
+  test('a shallow stick angle slides both ways, even after settling flush against a wall', () => {
+    const wall = (x: number) => x <= 0;
+    for (const dy of [-0.4, -0.2, 0.2, 0.4]) {
+      const p = moveAgainstObstacles({ x: 0, y: 5 }, 2, dy, wall);
+      expect(p.x).toBeLessThanOrEqual(0);
+      expect((p.y - 5) / dy).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  test('a near-centre hit rounds a root but an exact head-on hit stays centred', () => {
+    for (const y of [-1, 0, 1]) {
+      let p = { x: -25, y };
+      const clear = (x: number, y: number) => Math.hypot(x, y) >= 18;
+      for (let i = 0; i < 32; i++) {
+        p = moveAgainstObstacles(p, 3, 0, clear);
+        expect(clear(p.x, p.y)).toBe(true);
+      }
+      if (y) expect(p.y * y).toBeGreaterThan(17);
+      else expect(p.y).toBe(0);
+    }
+  });
+
   test('walks around a curved root even with cardinal input', () => {
     const clear = (x: number, y: number) => Math.hypot(x, y) >= 18;
     let position = { x: -33, y: 12 };
