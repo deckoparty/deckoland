@@ -123,9 +123,9 @@ export function connect(
   }
   const saved = game.library.shared(room);
 
-  const ws = new WebSocket(
-    `${networkOrigin().replace(/^http/, 'ws')}/village?room=${encodeURIComponent(room.toLowerCase())}`,
-  );
+  const query = new URLSearchParams({ room: room.toLowerCase() });
+  if (arriveByBoat && !resuming && title === undefined) query.set('arrival', 'harbor');
+  const ws = new WebSocket(`${networkOrigin().replace(/^http/, 'ws')}/village?${query}`);
   game.socket = ws;
   game.resetElevationConnection();
 
@@ -276,6 +276,7 @@ export function connect(
       if (!resuming) game.queued = 0;
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
       game.palette(m.self as SelfState);
+      // Older islands have no authoritative welcome position.
       if (arriveByBoat && !position && !resuming && !game.indoors) {
         game.p = game.layout.walking.arrival(HARBOR, (x, y) => game.isClear(x, y));
       }

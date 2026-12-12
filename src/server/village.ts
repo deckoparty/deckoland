@@ -27,6 +27,7 @@ import { cellAt } from '../shared/grid';
 import { viewGrowth } from '../shared/growth';
 import { DEFAULT_HOME_STYLE, readHomeStyle } from '../shared/house-style';
 import { INCOME_MINUTE_MS } from '../shared/income';
+import { HARBOR } from '../shared/island';
 import { legacyLayout, loadLayout } from '../shared/layout';
 import { mailOpen, mailSend } from '../shared/mail';
 import { CURRENT_ISLAND_VERSION, hasIslandFinish, newMapRecipe, upgradeMap } from '../shared/map-recipe';
@@ -80,6 +81,7 @@ import { VillageStore } from './storage';
 interface Attachment {
   room: string;
   joinBy?: number;
+  arriveByBoat?: boolean;
   tokens: number;
   updated: number;
   lastChat: number;
@@ -223,6 +225,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       origin: origin === IOS_ORIGIN ? undefined : url.origin,
       google,
       joinBy: now() + PENDING_JOIN_MS,
+      arriveByBoat: url.searchParams.get('arrival') === 'harbor',
       tokens: TOKEN_BUCKET,
       updated: now(),
       lastChat: 0,
@@ -364,6 +367,8 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       space.map = upgradeMap(space.map);
       for (const resident of space.profiles) resident.pocket = keepExistingTools(resident.pocket);
     }
+    const byBoat = attachment.arriveByBoat && space.profiles.length > 0;
+    delete attachment.arriveByBoat;
     if (first) space.profiles.push(profile);
     const expired = profile.busyUntil > 0;
     const changed = first || expired || upgrading;
@@ -389,7 +394,16 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const user: Connected = { ws, profile, player: attachment.player, attachment };
     const joinedLayout = this.layoutFor(space);
     const { walking } = joinedLayout;
-    setDoor(user, walking);
+    // Accept a travel mode, never client coordinates. Both welcome and presence
+    // must use the same point before the first movement is validated.
+    if (byBoat) {
+      const slots = space.profiles.map((p) => p.slot);
+      const landing = walking.arrival(
+        HARBOR,
+        (x, y) => walking.clear(x, y, slots) && !joinedLayout.garden.blockedByObject(space.ground, x, y),
+      );
+      Object.assign(user.player, landing);
+    } else setDoor(user, walking);
     ws.serializeAttachment(attachment);
 
     this.send(ws, {

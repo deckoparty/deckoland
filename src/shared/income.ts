@@ -1,4 +1,4 @@
-// Coins arrive slowly and steadily: one every minute spent at home. Skill-tree upgrades will raise the rate later.
+// One coin per full minute at home, regardless of level or legacy career.
 export const INCOME_MINUTE_MS = 60_000;
 export const BASE_INCOME = 1;
 

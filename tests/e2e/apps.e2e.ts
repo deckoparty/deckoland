@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openLegacyAppHome } from './app-window';
 
 test('the app window replaces the slot bar with four shortcuts; the manual holds build mode, the dex and the camera', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
-  await page.waitForTimeout(2000);
+  await openLegacyAppHome(page);
   await page.locator('#app-village').click();
   await expect(page.locator('#toolBar')).toBeHidden();
   await expect(page.locator('#appDock button')).toHaveCount(4);
@@ -33,10 +31,7 @@ test('the app window replaces the slot bar with four shortcuts; the manual holds
 
 test('the manual holds the dex: badges for every species, caught ones lit', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
-  await page.waitForTimeout(2000);
+  await openLegacyAppHome(page);
   await page.locator('#app-village').click();
   await page.locator('#dockApps').click();
   await page.locator('#tileDex').click();

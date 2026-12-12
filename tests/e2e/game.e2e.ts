@@ -104,7 +104,7 @@ async function createSolo(page: Page, title: string, name: string): Promise<void
   await expect(page.locator('#arrival')).toBeHidden();
 }
 
-test('solo home: enter with real input, earn by the minute, train and leave @smoke', async ({ page }, testInfo) => {
+test('solo home: enter with real input, earn by the minute and leave @smoke', async ({ page }, testInfo) => {
   await page.clock.install();
   await boot(page, '/?test');
   // Record the renderer used for the visual evidence.
@@ -551,7 +551,7 @@ test('shape changes preserve the dye, and dragging a Decko squishes its body wit
   await clearDay(page);
   await openMenuItem(page, '#myDecko');
   await page.locator('#deckoStyleTab').click();
-  await page.locator('#avatarColor summary').click();
+  await expect(page.locator('#avatarColor-custom')).toBeVisible();
   await page.locator('#avatarColor-custom').fill('#a64caf');
   await page.selectOption('#kind', 'green');
   await expect(page.locator('#avatarColor-custom')).toHaveValue('#a64caf');
@@ -684,7 +684,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
   }
 });
 
-test('one owned village leaves invited villages available', async ({ browser, baseURL }) => {
+test('boat travel lands new and returning residents at the harbor', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const owner = await browser.newContext({ baseURL });
   const visitor = await browser.newContext({ baseURL });
@@ -734,8 +734,8 @@ test('one owned village leaves invited villages available', async ({ browser, ba
     await other.keyboard.press('e');
     await other.fill('#harborCode', room);
     await other.locator('#harborInvite button').click();
-    await expect(other.locator('#arrival')).toBeHidden({ timeout: 12_000 });
-    expect(await other.evaluate(() => window.deckoTest.get().activeRoom)).toBe(room);
+    await expect(other.getByRole('button', { name: '주민으로 참가' })).toBeVisible();
+    expect(await enterShared(other, '달', 'red')).toBe(room);
     expect(await other.evaluate(() => window.deckoTest.get().p)).toEqual({ ...HARBOR });
   } finally {
     await owner.close();

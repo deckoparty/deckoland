@@ -22,7 +22,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `bun scripts/dev.ts --port ${PORT}`,
+    command: `bun scripts/dev.ts --port ${PORT}${process.env.DECKO_TEST_ACCOUNT_KEY ? ' --account-fixture' : ''}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 90_000,

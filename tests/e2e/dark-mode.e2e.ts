@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { openLegacyAppHome } from './app-window';
 
 test('the app window settings tab switches night mode and remembers it', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await expect(page.locator('#appSettings')).toBeHidden();
-  await page.evaluate(() => window.deckoTest.act('home'));
+  await openLegacyAppHome(page);
   await expect(page.locator('#appSettingsButton')).toBeVisible();
   await page.click('#appSettingsButton');
   await expect(page.locator('#appSettingsPanel')).toBeVisible();
@@ -24,9 +22,7 @@ test('the app window settings tab switches night mode and remembers it', async (
 
 test('the growth map separates directional focus from confirming a skill', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
+  await openLegacyAppHome(page);
   await expect(page.locator('#skillButton')).toBeVisible();
   const skill = (await page.locator('#skillButton').boundingBox())!;
   const gear = (await page.locator('#appSettingsButton').boundingBox())!;
@@ -68,9 +64,7 @@ test('Windows update actions remain available beside the offline changelog', asy
       },
     });
   });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
+  await openLegacyAppHome(page);
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByRole('tab', { name: '업데이트 내역' }).click();
   await expect(page.locator('#updateTools')).toBeVisible();
@@ -94,9 +88,7 @@ test('the growth map fits phone portrait and landscape and its game glyphs respo
   });
   try {
     const page = await phone.newPage();
-    await page.goto('/?test&app');
-    await page.waitForFunction(() => window.deckoTest);
-    await page.evaluate(() => window.deckoTest.act('home'));
+    await openLegacyAppHome(page);
     await page.getByRole('button', { name: '성장 지도' }).tap();
     const map = page.getByRole('dialog', { name: '성장 지도' });
     const measure = (wide: number, tall: number) =>

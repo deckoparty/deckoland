@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openLegacyAppHome } from './app-window';
 
 async function chair(page: Page) {
   await page.waitForFunction(() => window.deckoTest?.houseDecko()?.x && window.deckoTest?.houseDecko()?.y);
@@ -7,10 +8,7 @@ async function chair(page: Page) {
 
 async function openSoloHouse(page: Page) {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => !!window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
-  await expect(page.getByRole('button', { name: '산책가기' })).toBeVisible();
+  await openLegacyAppHome(page);
 }
 
 test('the chair Decko reacts to a pat and only casts a shadow when lifted', async ({ page }, info) => {
@@ -81,15 +79,13 @@ test('shared residents can rename themselves in the house and receive the server
 
 test('the village menu title renames the village in place', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 640 });
-  await page.goto('/?test&app');
-  await page.waitForFunction(() => window.deckoTest);
-  await page.evaluate(() => window.deckoTest.act('home'));
-  await page.waitForTimeout(2000);
+  await openLegacyAppHome(page);
   await page.locator('#app-village').click();
   await page.locator('#menuToggle').click();
   await page.locator('#currentWorld').click();
-  await page.keyboard.press('Control+A');
-  await page.keyboard.type('포근한 마을');
-  await page.keyboard.press('Enter');
+  const field = page.getByRole('textbox', { name: '마을 이름', exact: true });
+  await expect(field).toBeFocused();
+  await field.fill('포근한 마을');
+  await field.press('Enter');
   await expect(page.locator('#currentWorld')).toHaveText('포근한 마을');
 });
