@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { EMAIL_CODE_SECONDS } from '../shared/account';
 import { GAME_ORIGIN } from '../shared/mobile';
+import type { AccountEnv } from './account';
 import { cookie, digest, privateResponse, random, readJson, SESSION_SECONDS, setCookie } from './auth-http';
 import { type IdentityClient, identity } from './identity';
+import { loginMessage, sendResend } from './login-mail';
 
 // Decko Party subjects are independent of products. A new client must explicitly
 // register its own audience and trusted origins, never reuse the game's cookies.
@@ -35,7 +37,7 @@ function loginCode() {
   return String(value % 1000000).padStart(6, '0');
 }
 
-export async function emailRoute(request: Request, env: Env, url: URL) {
+export async function emailRoute(request: Request, env: AccountEnv, url: URL) {
   const client = deckoContext(url);
   if (!client || request.method !== 'POST' || request.headers.get('origin') !== url.origin) return privateResponse(403);
   if (url.pathname === '/auth/email/request') {
@@ -51,17 +53,20 @@ export async function emailRoute(request: Request, env: Env, url: URL) {
     if (retryAfter) return privateResponse(429, { retryAfter });
     const token = random();
     const code = loginCode();
-    try {
-      await env.DECKO_MAIL.send({
-        from: { name: 'Decko Party', email: 'login@decko.party' },
-        to: email,
-        subject: 'Decko Party 인증번호',
-        text: `${email}로 요청한 Decko Party 인증번호입니다.\n\n${code}\n\n10분 안에 요청한 화면에 입력해 주세요.\n인증번호는 누구에게도 알려 주지 마세요. 직접 요청하지 않았다면 이 메일을 무시해 주세요.\n\n@${url.hostname} #${code}`,
-      });
-    } catch (error) {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'E_RECIPIENT_PLAN_RESTRICTED')
-        return privateResponse(422);
-      return privateResponse(503);
+    const mail = loginMessage(email, code, url.hostname);
+    if (url.hostname === 'localhost') {
+      // Local Wrangler captures the email. It never uses a real Resend key.
+      try {
+        await env.DECKO_MAIL.send(mail);
+      } catch {
+        return privateResponse(503);
+      }
+    } else {
+      if (!env.RESEND_API_KEY) return privateResponse(503);
+      const result = (await identity(env, 'resend').reserveMail()) ?? (await sendResend(env.RESEND_API_KEY, mail));
+      if (result === 'daily' || result === 'monthly') return privateResponse(429, { quota: result });
+      if (result === 'throttled') return privateResponse(429, { retryAfter: 30 });
+      if (result !== 'sent') return privateResponse(503);
     }
     // A failed delivery must not invalidate a previous code or create an account.
     await shard.begin(address, await digest(token), await digest(`${token}:${code}`), client);

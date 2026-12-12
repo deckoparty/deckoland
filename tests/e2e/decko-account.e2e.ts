@@ -140,6 +140,16 @@ test('a phone can correct an address, retry a failed send, and enter the receive
   const field = page.getByRole('textbox', { name: '이메일', exact: true });
   await expect(page.getByText(/패스키|비밀번호/).filter({ visible: true })).toHaveCount(0);
   await field.fill(email);
+  for (const [quota, hint] of [
+    ['daily', '오전 9시'],
+    ['monthly', '다음 달'],
+  ] as const) {
+    await page.route('**/auth/email/request', (route) => route.fulfill({ status: 429, json: { quota } }), { times: 1 });
+    await field.press('Enter');
+    await expect(page.locator('#email-status')).toContainText(hint);
+    await expect(field).toHaveValue(email);
+    await expect(page.locator('#login-code')).toBeHidden();
+  }
   await page.route('**/auth/email/request', (route) => route.fulfill({ status: 503 }), { times: 1 });
   await field.press('Enter');
   await expect(page.locator('#email-status')).toContainText('보낼 수 없어요');

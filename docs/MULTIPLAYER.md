@@ -67,7 +67,9 @@ v4부터 공유 마을에서 [목적지를 정해 걸을 때](../src/client/rend
 
 지금 허용하는 서비스는 `deckoland`(`https://land.decko.party`, 개발은 `localhost`)다. 덱코 앱을 연결할 때도 같은 계정 저장소와 ID를 쓰되, 앱의 출처와 세션 발급 경로를 별도로 등록해야 한다. 상위 도메인 쿠키를 공유하거나 다른 서비스에 덱코랜드 저장 권한을 주지 않는다. 네이티브 번들과 단일 HTML은 이 웹 로그인에 접속하지 않는다.
 
-운영 발송은 [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/configuration/domains/)의 `decko.party` 발신 도메인과 [DECKO_MAIL 바인딩](../wrangler.jsonc)을 쓴다. DNS가 `ready`여도 `cf email-sending limits get`의 `recipient_mode`가 `verified_only`면 Cloudflare에 사전 등록된 수신 주소만 가능하다. [일반 수신자 발송 요건](https://developers.cloudflare.com/email-service/platform/pricing/)과 일일 한도를 별도로 확인한다. 로컬 검사는 원격 바인딩 없이 [Wrangler의 모의 발송함](../tests/email-outbox.ts)을 사용한다.
+운영에서는 [Resend](https://resend.com/domains)에서 발신 인증한 `decko.party`의 `login@decko.party`가 인증번호를 보낸다. 수신 주소와 본문은 Resend에 전달되며, 수신 라우팅은 기존 Cloudflare 설정을 따른다. GitHub `production` 환경의 `RESEND_API_KEY`는 이 도메인에만 허용한 **Sending access** 키다. 키 교체 시 새 키를 등록하고 다음 [웹 배포](../.github/workflows/ci.yml)에서 발송을 확인한 뒤 이전 키를 폐기한다. 키가 없으면 배포를 중단한다. `localhost`는 키가 있어도 외부로 보내지 않고 [Wrangler의 모의 발송함](../tests/email-outbox.ts)만 쓴다.
+
+[무료 한도](https://resend.com/docs/knowledge-base/account-quotas-and-limits)는 팀 전체의 발신과 수신을 합쳐 하루 100통, 월 3,000통이다. 덱코랜드도 [발송 전](../src/server/login-mail.ts) 전체 주소에 걸쳐 UTC 날짜·월별로 같은 수의 요청만 허용한다. 타임아웃으로 실제 발송 여부를 모르는 경우도 포함한다. 팀의 다른 사용량 때문에 먼저 소진될 수 있으므로 [사용량](https://resend.com/settings/usage)도 확인한다. 한도 초과 시 다음 초기화까지 새 발송을 막고, 다른 사업자로 재전송하지 않는다. 이미 발급한 인증번호와 로그인 세션은 유지한다.
 
 [WorldAccount](../src/server/account.ts)는 공유 마을 목록과 혼자 마을을 별도 테이블에 둔다. `POST /api/account/solo`는 같은 출처와 세션을 검사하고 목록에서 받은 계정 구분값까지 대조한다. 혼자 마을은 계정당 32개, 요청당 512 KiB까지다. 새 저장은 버전 0으로 시작하고 수정은 서버 버전이 맞아야 한다. 같은 요청의 재시도는 중복 저장하지 않는다. 공유 주민의 실제 권한과 보상은 계속 방 서버에서 확인한다. [격리·충돌 검사](../tests/integration/village.test.ts) · [브라우저 복귀 검사](../tests/e2e/decko-account.e2e.ts)
 

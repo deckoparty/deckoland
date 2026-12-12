@@ -24,6 +24,7 @@ const encoder = new TextEncoder();
 export const accountPattern = /^[a-f0-9]{64}$/;
 
 export interface AccountEnv extends Env {
+  RESEND_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   ACCOUNT_SESSION_KEY?: string;
