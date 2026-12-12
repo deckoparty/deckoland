@@ -1,39 +1,45 @@
 # 덱코랜드
 
-Phaser 4.2 + Cloudflare Workers(Durable Objects, SQLite) 기반의 공유 스페이스 게임. 방마다 Durable Object 하나가 마을 상태를 정산하고, 클라이언트는 위치·채팅·행동을 주고받습니다.
+내 덱코가 살 집을 정하고, 밖으로 나와 섬을 걸으며 마을을 가꾸는 2D 생활 게임입니다. 혼자 사는 섬에는 네 친구가, 공유 마을에는 초대로 입주한 동료들이 삽니다. 자리를 비운 사이에도 집과 함께 가꾼 땅은 남습니다.
 
-## 설계와 개발 지침
+- [게임 설계](docs/GAME-DESIGN.md) · [조작과 화면](docs/GAME-UX.md) · [공유 마을과 복귀](docs/MULTIPLAYER.md)
+- [인수 시점의 기준선](docs/BASELINE.md): 구현과 제안의 구분, 주요 변경 이력, 같은 장면을 다시 보는 조건
+- [개발 지침](AGENTS.md) · [데스크톱](docs/DESKTOP.md) · [iOS](docs/IOS-RELEASE.md)
 
-- [게임 설계](docs/GAME-DESIGN.md): 집중·산책·텃밭·꾸미기의 균형
-- [조작·HUD 기준](docs/GAME-UX.md): 입력, 카메라, 화면 검수
-- [멀티플레이 설계](docs/MULTIPLAYER.md): 방, 동기화, 오프라인 정산과 복귀
-- [개발 지침](AGENTS.md): 변경 규칙과 검증 방법
+## 실행과 관찰
 
-## 요구 사항
+저장소 루트에서 `.bun-version`의 Bun과 `.nvmrc`의 Node를 사용합니다. 예를 들어 nvm은 `nvm install && nvm use`로 맞춥니다. 로컬 셸이 자동으로 전환되지는 않습니다. `bun -v`, `node -v`를 각각 확인하세요. Wrangler·Playwright·Capacitor CLI는 Node에서 실행합니다(`bunx`, `bun --bun` 아님). [의존성 선택 이력](docs/DEPENDENCIES.md)
 
-- Bun 1.4.5 (패키지, 빌드, 테스트 러너). CI는 `.bun-version`에 고정된 버전을 씁니다.
-- Node 26.15.0 LTS (Lithium). 웹·iOS·데스크톱 CI와 로컬 개발이 모두 `.nvmrc`를 읽습니다. nvm을 쓴다면 `nvm install && nvm use`로 맞춥니다. Wrangler, Playwright와 Capacitor CLI는 Node에서 실행합니다.
-- TypeScript 7 (Go 네이티브 `tsc`) — 타입 검사(`--noEmit`)에만 씁니다. 번들링은 Bun(클라이언트), Wrangler(워커), Playwright(테스트)가 각자 합니다.
-- [Tiled](https://www.mapeditor.org/) — 마을 지도 편집용(없어도 실행 가능)
-
-버전 호환성과 유지 이유는 [의존성 점검](docs/DEPENDENCIES.md)에 정리했습니다.
-
-## 명령
-
-```bash
-bun install                 # 의존성 설치 (bun.lock)
-bun run check               # Biome 린트·포맷 + 클라이언트/서버 tsc
-bun test                    # 단위 테스트 + 로컬 Wrangler 대상 Durable Object 통합 테스트
-bun run test:unit           # 단위 테스트만
-bunx playwright install chromium   # 브라우저 테스트 최초 1회
-bun run test:e2e:smoke      # CI와 같은 핵심 브라우저 테스트
-bun run test:e2e            # 전체 브라우저 회귀 테스트 (입력·렌더링·공유 공간·오프라인 파일)
-bun run build               # dist/ (Worker 정적 에셋) + 덱코랜드 - 플레이.html (오프라인 단일 파일)
-bun run dev                 # 로컬 Wrangler dev + 클라이언트 자동 리빌드, 기본 http://127.0.0.1:8787 (`--port`로 변경)
-bunx wrangler deploy        # land.decko.party 운영 배포 (권한과 계정 확인 후)
+```sh
+bun install --frozen-lockfile
+bun run dev
 ```
 
-`bun run dev` 옵션: `--port`, `--host`, 환경변수 `DECKO_DO_LOCAL_DIR`(저장 경로, 기본 `.wrangler/village-dev`), `DECKO_INSPECTOR_PORT`, `DECKO_WRANGLER_CONFIG_DIR`. 브라우저 테스트는 별도 서버를 띄우며, 기본 포트 `8799`가 이미 사용 중이면 `DECKO_E2E_PORT=8809 bun run test:e2e`처럼 포트를 지정합니다.
+Wrangler의 `Ready`가 뜨면 [localhost:8787](http://localhost:8787/)을 엽니다. 운영 계정이나 OAuth 키는 필요 없습니다. 클라이언트·공통 코드·맵은 변경 시 다시 빌드됩니다. 터미널에서 `[dev] client rebuilt`를 확인한 뒤 브라우저를 새로고침합니다. 첫 빌드가 실패하면 서버를 시작하지 않습니다. 실행 중 빌드가 실패하면 이전 화면이 남을 수 있습니다.
+
+| 보고 싶은 것 | 로컬 진입점 |
+| --- | --- |
+| 실제 첫 방문 | 새 브라우저 컨텍스트에서 `/` → 시작하기 → 덱코 → 섬과 집. 로그인·저장·초대가 없으면 웹에서도 **혼자 마을**입니다. |
+| 같은 동선과 상태 비교 | 개발 서버를 닫고 `bunx playwright install chromium`(최초 1회) → `bun run observe`. [관찰 기록 읽기](docs/BASELINE.md#같은-장면-다시-보기) |
+| 월드 선택 및 공유 | 타이틀의 **월드 목록** 또는 `/?intro` → 내 마을 만들기. 별도 브라우저 컨텍스트에서 초대 링크를 엽니다. 같은 저장을 쓰는 탭 두 개는 독립 주민이 아닙니다. |
+| 상태를 보며 플레이 | `/?test&title`은 타이틀, `/?test&intro`는 목록에서 시작합니다. 콘솔에서 `window.deckoTest.get()`의 `map`, `netStatus`, `p`, `route` 등을 봅니다. **`/?test` 단독은 구형 혼자 저장을 엽니다.** 새 섬의 기준이 아닙니다. |
+| 작은 앱 창 | `/?app`은 집에서 시작하는 화면의 웹 미리보기입니다. Tauri·바탕 화면 산책·서명된 업데이트는 검증하지 않습니다. |
+
+브라우저의 사이트 데이터와 로컬 Worker 저장은 별개입니다. 첫 방문을 반복하려면 새 임시 브라우저 프로필을 사용합니다. 기존 저장을 지우면 혼자 마을과 복귀 토큰을 잃습니다. 서버도 분리하려면 예를 들어 `DECKO_DO_LOCAL_DIR="$(mktemp -d)" DECKO_INSPECTOR_PORT=9235 bun run dev --port 8788`로 실행합니다. 패스키는 IP 대신 `localhost`를 사용합니다. 서버 옵션은 [scripts/dev.ts](scripts/dev.ts)에 있습니다.
+
+## 변경별 검증
+
+| 범위 | 확인할 것 |
+| --- | --- |
+| 문서 | 바뀐 링크·경로·명령과 실제 동작 |
+| 코드·게임 데이터 | `bun run check`(버전 일치·Biome·타입)와 `bun test`(단위 + 실제 로컬 Wrangler·SQLite 통합). 빠른 단위 검사만 필요할 때는 `bun run test:unit`. |
+| 화면·입력·공유 공간 | `bun run test:e2e` 전체. 입력·HUD는 브라우저에서 걷기 → 메뉴 열고 닫기 → 한글 채팅 → 월드 포커스 복귀도 확인합니다. |
+| 빌드·공통 클라이언트 | `bun run build`로 `dist/`와 `덱코랜드 - 플레이.html`을 모두 확인하고 단일 파일 실행을 포함한 브라우저 검사를 합니다. |
+| 계정 복귀 | `bun run test:e2e:account`는 일반 실행에서 건너뛰는 Google 계정 테스트를 별도로 실행합니다. 로컬 Worker와 일회성 테스트 세션을 쓰며 실제 Google 로그인 검증은 아닙니다. |
+
+브라우저 검사는 [Playwright 설정](playwright.config.ts)에서 음소거합니다. 수동 자동화도 시작 전부터 음소거하고 저장 설정을 바꾸지 않습니다. 결과에는 환경·실행 경로와 미검증 범위를 남깁니다. 한글 문자열 입력과 실제 IME 조합, 터치 에뮬레이션과 실기기, 가상 입력과 물리 패드 검증을 구분합니다.
+
+`dev`, 빌드와 E2E는 같은 체크아웃의 `dist/` 등을 다시 씁니다. 포트만 바꿔 동시에 돌리면 다른 번들을 관찰할 수 있습니다. 기본 통합 테스트는 `8896`, E2E는 `8799`, 각 inspector는 해당 포트 + 1000입니다. 충돌 시 `DECKO_TEST_PORT=8897 bun test`, `DECKO_E2E_PORT=8809 bun run test:e2e`처럼 지정합니다. 특정 시나리오는 예를 들어 `bun run test:e2e tests/e2e/title.e2e.ts`로 실행합니다. 실패 시 `test-results/`의 스크린샷·trace를 다음 실행 전에 확인합니다.
 
 ## CI 검증 범위
 
@@ -43,52 +49,47 @@ PR·병합 큐·`main`은 같은 필수 `check`를 사용합니다. 정적 검�
 
 ## 구조
 
-```
-src/client/   브라우저 게임 (Phaser 장면, DOM HUD, 2D 오버레이, 날씨, 네트워크)
-src/server/   Worker 진입점, VillageSpace Durable Object, 규칙, SQLite 저장·마이그레이션
-src/shared/   클라이언트·서버가 같이 쓰는 프로토콜(zod), 콘텐츠 수치, 맵 스키마
-maps/village.json   Tiled 지도: 이미지 레이어 + 오브젝트 레이어(물, 충돌, 깊이, 기존 집터, 방, 텃밭, 장소)
-scripts/      build.ts (두 빌드 타깃), dev.ts
-tests/unit/   규칙·프로토콜·맵·날씨·길찾기 (legacy-reference.ts는 프로토타입 좌표 기반 고정 오라클)
-tests/integration/  실제 wrangler dev 프로세스를 띄워 DO를 검증 (재시작, 토큰 복귀, 경쟁 조건 포함)
-tests/e2e/    Playwright 브라우저 테스트
-```
+| 관심사 | 실행 경로 |
+| --- | --- |
+| 진입과 저장 선택 | [main.ts](src/client/main.ts)가 Phaser와 DOM을 연결합니다. [arrival.ts](src/client/ui/arrival.ts)의 `firstStop`이 계정·저장에 따라 진입을 정하고 [world-library.ts](src/client/world-library.ts)가 목록과 복귀 정보를 관리합니다. |
+| 플레이 한 프레임 | [input.ts](src/client/ui/input.ts)와 [hud.ts](src/client/ui/hud.ts)에서 입력 → [Game](src/client/app.ts)의 상태와 행동 → [VillageScene](src/client/render/scene.ts)의 이동·카메라·그리기와 HUD 갱신. CSS 규칙은 [영역별 파일](src/client/styles/)에 두고 [styles.css](src/client/styles.css)에는 캐스케이드 순서에 맞춰 `@import`만 추가합니다. |
+| 같은 행동의 두 경로 | 혼자는 `Game`이 로컬에 저장합니다. 공유는 [net.ts](src/client/net.ts) → [protocol.ts](src/shared/protocol.ts) → [Worker](src/server/index.ts) → 방별 [VillageSpace](src/server/village.ts) → [rules.ts](src/server/rules.ts)와 [SQLite 저장](src/server/storage.ts)으로 이어집니다. 계정 목록은 별도 [WorldAccount](src/server/account.ts)가 맡습니다. |
+| 공통 규칙과 테스트 | [src/shared/](src/shared/)는 양쪽의 지형·콘텐츠·규칙과 Zod 스키마입니다. [단위](tests/unit/)는 계산과 호환성, [통합](tests/integration/village.test.ts)은 방 분리·동시 행동·재시작, [브라우저](tests/e2e/)는 실제 입력·그림과 복귀를 다룹니다. |
 
 ### 맵 편집
 
 `maps/village.json`을 Tiled에서 열어 편집합니다. 게임이 읽는 레이어와 오브젝트 이름은 `src/shared/map.ts`의 스키마가 정의하고, `tests/unit/map.test.ts`가 검증합니다. 이미지 레이어의 `image` 경로는 Tiled 미리보기용이고, 실제 에셋은 `src/client/render/atlas.ts`가 번들에 포함합니다.
 
-`src/shared/island.ts`는 기본 지형, 공통 집 크기, 서쪽 해안의 추가 집터 두 곳을 정의합니다. 새 월드는 `src/shared/terrain.ts`에서 해안선·강·연못·숲을, `src/shared/gardening.ts`에서 야생 과일나무와 잡초를 생성합니다. 집터, 상점, 다리와 저장 그리드 좌표는 옮기지 않습니다. 월드·길찾기·지도·서버 규칙은 `src/shared/layout.ts`가 조립한 같은 지형을 사용합니다. 저장된 시드로 지형을 재현해야 하므로 기존 생성 규칙을 바꿀 때는 새 버전을 추가합니다. 서쪽 모래톱은 기존 월드에도 열립니다. 새 서쪽 편집 칸은 `6000`번대 ID를 쓰며, 기존 편집 좌표와 생성 식생은 유지합니다. `tests/unit/layout.test.ts`가 시드별 결과와 주요 장소의 경로를 검증합니다.
-`src/client/render/landscape.ts`는 반복 잔디 타일 위에 강·다리·건물·수풀을 개별 배치합니다. `maps/village.json`의 이미지 레이어는 Tiled 편집 참고용이며 브라우저에서 두 배경을 합성하지 않습니다. 발밑 충돌은 `src/shared/walkable.ts`와 `src/shared/scenery.ts`가 관리합니다. `src/shared/gardening.ts`의 그리드는 저장 형식의 일부이며, 묘목·과일나무와 야외 가구를 개별 오브젝트로 놓습니다. `src/client/render/coast.ts`의 파도와 해변 장식은 화면에만 그리며 물·충돌 판정을 바꾸지 않습니다.
+[map-recipe.ts](src/shared/map-recipe.ts)의 버전·시드·선택한 지형 계열을 [layout.ts](src/shared/layout.ts)가 지형·보행·경작 판정으로 조립합니다. 새 섬은 v4입니다. [네 가지 고정 섬](src/shared/terrain-presets.ts)과 임의 생성이 있고, [terrain-v4.ts](src/shared/terrain-v4.ts)가 수변과 높이를 만듭니다.
+
+[grid.ts](src/shared/grid.ts)의 칸 번호는 저장 주소입니다. 북쪽과 서쪽은 기존 번호를 밀지 않고 별도 범위로 확장했습니다. 인접 칸을 계산할 때는 번호에 1을 더하는 대신 좌표와 `cellAt`을 씁니다. 기존 생성 규칙을 바꾸려면 새 버전을 추가하고 이전 시드와 집터·상점·다리·배치 좌표를 재현합니다. 원본·v1에 v2 외양을 입히는 경로도 기존 보행과 정원을 유지합니다.
+
+[호환성 검사](tests/unit/layout.test.ts) · [v4 검사](tests/unit/terrain-v4.test.ts) · [과거 격자 작업 기록](docs/A-GRID-PREVIEW.md)
 
 ### 렌더러
 
 월드는 `Phaser.CANVAS`로 그립니다. Chromium에서 WebGL 텍스처 일부가 삼각형으로 잘리는 현상을 확인해 Canvas로 전환했습니다. 게임용 아바타는 원본 초상에서 좌우 두 사선 자세와 발 디딤 프레임을 만들고, 확대·축소용 샘플링과 HiDPI 버퍼를 사용합니다. `bun run test:e2e`가 DPR 2의 입력과 WebGL이 꺼진 브라우저를 검증합니다.
 
-### 두 빌드 타깃
+| 바꿀 대상 | 원본과 파생 화면 |
+| --- | --- |
+| 덱코와 집 안 | [atlas.ts](src/client/render/atlas.ts)가 [WebP 원본](src/client/assets/) 중 `decko.webp`, `friends.webp`의 초상·발·눈 위치와 `home-cutaway.webp`의 책상 영역을 정의합니다. [actor-art.ts](src/client/render/actor-art.ts)에서 월드 캐릭터, [title-art.ts](src/client/ui/title-art.ts)에서 타이틀 그림을 만듭니다. |
+| 집과 섬 | [landscape.ts](src/client/render/landscape.ts)와 [render/](src/client/render/)의 `a-*.ts`가 지형과 소품을 그립니다. [지도 윤곽](src/client/ui/overview-terrain.ts)은 지형 데이터로 따로 그립니다. `river-village.webp`와 `orchard-west.webp`는 Tiled 편집 참고용으로 월드 배경에 합성하지 않습니다. |
+| 시간과 소리 | [조명 팔레트](src/client/render/lighting.ts)와 [날씨 캔버스](src/client/render/weather.ts)는 [섬 시계](src/shared/seasons.ts)와 구분합니다. 효과음은 [Web Audio](src/client/audio.ts)로 합성합니다. |
 
-같은 소스에서 두 결과물이 나옵니다. `dist/`는 해시된 파일과 이미지를 그대로 두는 Worker용 번들이고, `덱코랜드 - 플레이.html`은 스크립트·스타일·이미지를 모두 인라인한 오프라인 혼자 플레이용 단일 파일입니다. `__BUILD_TARGET__` 상수로 오프라인 빌드에서는 공간 접속을 시도하지 않습니다.
+### 빌드 타깃
+
+[scripts/build.ts](scripts/build.ts)의 기본 결과는 Worker용 정적 에셋 `dist/`와 스크립트·스타일·이미지를 인라인한 오프라인 혼자 플레이용 `덱코랜드 - 플레이.html`입니다. `bun scripts/build.ts --solo`는 단일 파일만 갱신합니다. iOS는 내부용과 외부 혼자 전용이 다릅니다. [데스크톱 번들](scripts/build-desktop.ts)은 혼자용 클라이언트를 씁니다. 웹에서 작은 앱 창을 켠 것과 배포본의 네트워크 권한은 다릅니다.
 
 ## 라이선스
 
-번들에 포함되는 서드파티 라이선스 전문은 `licenses/`에 있고, 오프라인 단일 파일 상단에도 고지 문구가 들어갑니다.
+Phaser 등 서드파티의 MIT 고지는 [licenses/](licenses/)와 각 배포본에 유지합니다. 단일 파일 상단 고지는 [assembleSingleFile](scripts/build.ts)에서 넣습니다. 이 고지는 덱코랜드 코드나 그림의 사용 허가가 아닙니다. 에셋을 추가하거나 재사용할 때는 출처와 사용 조건을 별도로 확인합니다.
 
 ## 플레이
 
-- WASD·방향키·땅 탭, 터치 스틱. E 또는 상황 버튼으로 행동합니다.
-- 표준 매핑 패드: 왼쪽 스틱/방향 버튼 이동, A 행동, B 닫기/정지, X 인사, Y 꾸미기.
-- 시작 화면에서 내 공유 마을을 하나 만들거나 초대 링크로 다른 마을에 참가합니다. 이 제한은 브라우저에 저장된 목록을 기준으로 하며, 기기 간 계정 제한은 아닙니다. 기존에 만든 마을은 그대로 열 수 있고 오프라인 파일은 혼자 마을을 만듭니다. `M → 월드 나가기`로 목록에 돌아갑니다.
-- 공유 월드는 최대 6명입니다. 새 주민이 들어올 때마다 집이 한 채 생깁니다. `M → 주민`에서 접속 여부와 관계없이 구성원을 보고, 빈자리가 있으면 초대 링크를 복사합니다.
-- 오른쪽 위 `채팅` 버튼이나 `/` 키로 바로 메시지를 씁니다. `Enter`로 보내고 `Esc`로 닫으면 다시 움직일 수 있습니다.
-- 하단 도구바: `1` 맨손, `2` 괭이, `3` 흙길, `7` 낚싯대. `Q` 가방에서 묘목·벤치·돗자리(`4`·`5`·`6`)와 화단·나무 울타리·정원등을 꺼냅니다. 땅을 눌러 쓰거나 `E`를 누릅니다. 야외 장식은 같은 도구로 거둡니다.
-- 미니맵이나 `N`으로 전체 지도를 엽니다. 지도에서 목적지를 고르면 걸어갑니다. 낚싯대로 가까운 물을 누른 뒤 입질할 때 `E`나 클릭으로 낚습니다.
-- 서쪽 해안의 배를 누르거나 선착장까지 걸어가 `E`를 누르면 최근 방문한 마을이나 초대 링크로 다른 마을에 갈 수 있습니다.
-- 왼쪽 위 날씨를 누르면 가상 마을의 7일 예보를 봅니다. 자동 날씨는 기기의 날짜를 따라 매일 바뀌며, 시간대에 따라 마을 빛깔도 달라집니다.
-- 같은 방의 땅·나무·가구와 집 장식은 서버를 다시 띄워도 남습니다. 혼자 할 때의 변경은 그 브라우저에 따로 남습니다.
-- 집중하면 내 화면은 집 단면으로 줌인되고, 다른 사람은 집 외관과 팻말만 봅니다(내부 좌표는 공유되지 않음).
-- 시연 시간: 집중 최대 60초(5초당 +2코인), 작물 14초.
-- `메뉴 → 내 덱코`에서 이름을 바꿉니다. 멀티플레이 월드는 로그인 없이 시작할 수 있고, 기기를 바꾸려면 여기서 패스키를 등록한 뒤 새 기기에서 같은 초대 링크를 열어 `패스키로 이어하기`를 누릅니다. 별도 인증 서비스는 필요하지 않습니다. [멀티플레이 설계](docs/MULTIPLAYER.md)에 복귀·복구 범위가 있습니다.
-
+- WASD·방향키·땅 클릭/탭·터치 스틱으로 걷고, `E` 또는 상황 버튼으로 행동합니다. `N`으로 지도를 열어 목적지를 고르면 걸어갑니다.
+- 새 섬에서는 상점에서 도구를 사고 `Q`로 보관함을 엽니다. 첫 줄에 놓은 물건을 숫자 `1`–`5`로 꺼냅니다. 작은 앱 창에서는 도구함·보관함을 씁니다.
+- 집 앞에서 들어가면 내 화면에만 단면이 보입니다. `/`로 채팅, `Enter`로 보내기, `Esc`로 닫기, `M`으로 메뉴를 엽니다. 공유 마을에서는 **마을 공유**로 초대하고 **주민**에서 접속하지 않은 이웃도 볼 수 있습니다.
+- [활동·수입·섬 달력](docs/GAME-DESIGN.md) · [패드와 입력](docs/GAME-UX.md) · [계정·패스키 복귀](docs/MULTIPLAYER.md)
 
 ## 데스크톱 버전과 자동 업데이트
 
@@ -109,11 +110,21 @@ tests/e2e/    Playwright 브라우저 테스트
 
 ### PR 작성자가 볼 곳
 
+최신 `main`에서 작업 브랜치를 만듭니다. 열린 PR 위에 쌓지 않습니다. 내용과 무관한 일괄 이동·이름 변경·서식 정리는 기능 PR과 분리해 먼저 병합합니다. 새 브라우저 회귀 검사는 `tests/e2e/<기능>.e2e.ts`에 둡니다.
+
+작업 시작과 푸시 직후 다음 명령으로 담당 PR을 확인합니다.
+
+```sh
+gh pr list --author @me --state open --base main --json number,headRefName,mergeable,labels
+```
+
+`UNKNOWN`은 계산 중입니다. `CONFLICTING` 또는 `충돌` 라벨이 있는 담당 PR은 해당 브랜치에서 최신 `main`을 병합해 확인하고 양쪽 동작을 보존해 해결·재검증합니다. 같은 계정이라도 다른 세션의 PR은 수정하지 않습니다. 푸시 전에는 `git fetch origin main && git merge origin/main` 후 최종 상태를 검증합니다. 작업 브랜치를 푸시하고 `gh pr create --base main --fill`로 초안이 아닌 PR을 엽니다.
+
 - 내 PR의 검사 상태는 `gh pr checks <번호> --required --watch`로 봅니다. 실패한 잡을 먼저 확인하고, 실패 원인을 고친 새 커밋을 올립니다. 검사 자체가 실패한 것이 아니라 러너·네트워크 문제였다면 해당 CI를 다시 실행할 수 있습니다.
 - 검사가 통과했는데 병합되지 않으면 `automerge` 실행 요약에서 충돌·보류·포크 승인 여부를 확인합니다. 보류를 해제했지만 새 커밋이 없다면 해당 PR의 CI를 다시 실행합니다. 우회 병합이나 직접 `main` 푸시는 하지 않습니다.
 - 병합 뒤에는 `main` CI의 `deploy` 잡과 공개 [배포 SHA](https://land.decko.party/build-sha.json)를 봅니다. 여러 PR이 연달아 병합됐다면 각 PR이 따로 배포되는 대신 그 변경들을 포함하는 최신 `main`이 배포될 수 있습니다.
 
-## UI 참고
+## 초기 UI 참고 기록
 
 [동숲](https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Animal-Crossing-New-Horizons-1438623.html#Overview)의 접힌 메뉴와 세계에 드러나는 시간, [스타듀 밸리](https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/)의 분리된 시간·재화·도구, [팔리아](https://palia.com/news/patch-180)의 상황별 말풍선을 참고했습니다. HUD는 날씨 레이어 밖에 두고 채팅은 접히며, 플레이어의 변경은 먼저 세계에서 보입니다.
 

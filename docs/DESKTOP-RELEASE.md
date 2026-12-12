@@ -2,7 +2,7 @@
 
 공식 데스크톱 채널은 macOS Universal DMG와 Windows x64 NSIS입니다. iOS의 App Store/TestFlight와 웹 배포는 별도입니다.
 
-1. `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, iOS의 `MARKETING_VERSION`을 함께 올립니다. 현재 시작점은 `1.0.1`이고 배포할 태그는 `v1.0.1`입니다. `bun scripts/release-version.ts v1.0.1`으로 소스와 태그를 확인합니다. 스테이징은 현재 main의 정확한 커밋을 가리키는 기존 태그만 허용합니다.
+1. `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, iOS의 `MARKETING_VERSION`을 함께 올립니다. [버전 검사](../scripts/release-version.ts)를 `bun scripts/release-version.ts`로 실행해 현재 소스 버전을 확인합니다. 준비한 태그가 환경 변수 `TAG`에 있다면 `bun scripts/release-version.ts "$TAG"`로 태그가 해당 버전의 `vX.Y.Z`인지 확인합니다. 스테이징은 현재 main의 정확한 커밋을 가리키는 기존 태그만 허용합니다.
 2. 저장소 운영자가 릴리즈 담당자만 `v*` 태그를 생성할 수 있고 발행 후 변경·삭제할 수 없도록 저장소 규칙을 설정합니다. `desktop-release` 환경은 배포 브랜치 `main`만 허용합니다. 태그 실행에는 서명 자격 증명이 없으며, 태그와 CI가 검증되면 보호된 main의 릴리즈 작업을 호출합니다. 기존 main 전용 환경에 태그를 추가하지 않습니다. 승인 리뷰를 설정해 아래 자격 증명을 저장합니다. PR에는 이 환경이나 쓰기 토큰을 전달하지 않습니다. 로컬 키를 저장소나 채팅, 워크플로 로그에 넣지 않습니다. 기존 발행 키가 있는지 먼저 확인하고, 없으면 별도 보호 보관소에서 키를 발급하고 백업합니다.
    - 공통: 변수 `DECKOLAND_UPDATER_PUBLIC_KEY`(Tauri .pub 파일 전체 한 줄), 시크릿 `TAURI_SIGNING_PRIVATE_KEY`(Tauri 개인 키 파일 내용), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. 같은 키쌍을 Mac과 Windows에 사용합니다. 별도 변수 `DESKTOP_AUTO_PUBLISH_ENABLED=true`를 승인하기 전까지는 모든 서명·검증이 성공해도 초안만 남습니다. 공개된 설치본은 이 공개키를 내장하므로 키를 잃거나 교체하면 새 설치본을 수동 설치해야 합니다.
    - Mac: 변수 `MAC_DESKTOP_RELEASE_ENABLED=true`, 시크릿 `MAC_DEVELOPER_ID_P12`, `MAC_DEVELOPER_ID_PASSWORD`, `MAC_DEVELOPER_ID_IDENTITY`, `MAC_NOTARY_KEY_ID`, `MAC_NOTARY_ISSUER_ID`, `MAC_NOTARY_KEY_P8_BASE64`.

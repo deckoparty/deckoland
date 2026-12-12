@@ -77,7 +77,7 @@ export function arrival(
   let arrivingInvite: string | undefined;
   let pendingAccount: Promise<void> | null = null;
   let linkRoom: string | undefined;
-  // First-time setup is one small screen: your Decko's name and colour.
+  // First-time solo setup splits the Decko and village choices into two steps.
   let firstRun = false;
   let terrainsDrawn = false;
   const houseChoices = el('starter-house-choices');
