@@ -76,6 +76,62 @@ test('mobile profile and its navigation stay inside the drawer at 320px', async 
   await expect(page.locator('[data-panel="menu"]')).toBeVisible();
 });
 
+test('a full tool tray opens sideways and leaves the action usable @smoke', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?test&intro');
+  await page.waitForFunction(() => document.getElementById('loading')!.hidden);
+  await page.evaluate(() => {
+    const id = '875a'.repeat(8);
+    localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { id, title: '솔바람섬', mode: 'solo' } }));
+    localStorage.setItem(
+      `deckoland-solo-${id}`,
+      JSON.stringify({
+        name: '여울',
+        map: { version: 4, seed: 'e9553817880e93a3b5c1113df5d3a0f5', family: 'inlet' },
+        pocket: { seeds: 12, saplings: 2, benches: 2, mats: 1, rods: 1, hoes: 1, pathKits: 1, fences: 4 },
+      }),
+    );
+    localStorage.setItem(`slots:${id}:0`, JSON.stringify({ items: ['hoe', 'rod', 'path', 'fence', 'tree'] }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '솔바람섬' }).click();
+  const tray = page.locator('#toolTray');
+  const toggle = page.locator('#trayToggle');
+  const go = page.locator('#go');
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(tray).toBeHidden();
+    const anchor = await target(toggle);
+    const action = await target(go);
+    await toggle.click();
+    await expect(tray.locator('button:visible')).toHaveCount(6);
+    let left = 0;
+    for (const button of await tray.locator('button:visible').all()) {
+      const box = await target(button);
+      expect(box.hit).toBe(true);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(left);
+      expect(box.y + box.height / 2).toBe(anchor.y + anchor.height / 2);
+      left = box.x + box.width;
+    }
+    expect(left).toBeLessThanOrEqual(anchor.x);
+    expect(await target(toggle)).toEqual(anchor);
+    expect(await target(go)).toEqual(action);
+    expect(action.hit).toBe(true);
+    expect(action.y + action.height).toBeLessThan((await tray.boundingBox())!.y);
+    await page.screenshot({ path: info.outputPath(`tools-${width}.png`) });
+    await go.click();
+    await expect(page.locator('#focusRoom')).toBeVisible();
+    await page.locator('#focus').click();
+    await expect(tray).toBeHidden();
+  }
+});
+
 test('the narrow forecast button never sits underneath the wallet', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await startVillage(page);
@@ -110,8 +166,18 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
     expect(button.height).toBeGreaterThanOrEqual(44);
   }
   await expect(page.locator('#quickSlots button:visible')).toHaveCount(0);
+  const toggle = page.locator('#trayToggle');
+  const anchor = await target(toggle);
+  await expect(page.locator('#islandBagButton')).toBeHidden();
+  await toggle.click();
   const bag = await target(page.locator('#islandBagButton'));
+  expect(bag.x + bag.width).toBeLessThanOrEqual(anchor.x);
+  expect(bag.y + bag.height / 2).toBe(anchor.y + anchor.height / 2);
   expect(bag.y).toBeGreaterThan(action.y + action.height);
+  expect(await target(toggle)).toEqual(anchor);
+  expect(await target(page.locator('#go'))).toEqual(action);
+  await toggle.click();
+  await expect(page.locator('#toolTray')).toBeHidden();
   expect(await page.evaluate(() => document.elementFromPoint(80, 530)?.tagName)).toBe('CANVAS');
   await expect(page.locator('.world-shortcuts kbd')).toHaveCount(0);
   expect(menu.hit).toBe(true);
@@ -179,6 +245,8 @@ for (const [width, height] of [
     expect(await forecast.getAttribute('title')).toBeNull();
     expect((await target(forecast)).height).toBeGreaterThanOrEqual(44);
     expect((await target(forecast)).y).toBeGreaterThanOrEqual(width === 390 ? 47 : 0);
+    await expect(page.locator('#mapButton svg')).toBeVisible({ visible: width !== 1280 });
+    await expect(page.locator('#miniMap')).toBeVisible({ visible: width === 1280 });
     if (width === 844) {
       const preview = await target(page.locator('#mapButton'));
       expect(preview.y).toEqual((await target(page.locator('#menuToggle'))).y);

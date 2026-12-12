@@ -1,9 +1,6 @@
 /* Small-screen hit areas and compact dock stacking. */
 @media (max-width: 490px), (pointer: coarse) {
-  #drawer .panel-head #menuBack {
-    min-inline-size: 44px;
-  }
-  #drawer [data-panel="menu"] #currentWorld {
+  #drawer #currentWorld {
     min-block-size: 44px;
     overflow-wrap: anywhere;
   }

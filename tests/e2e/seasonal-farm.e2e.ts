@@ -168,6 +168,7 @@ test('phone bag keeps the first five slots across pages and taps a real sprinkle
       { timeout: 35_000 },
     );
 
+    await page.locator('#trayToggle').tap();
     await page.locator('#islandBagButton').tap();
     const quick = page.locator('#bagSlots [data-bag-cell="2"]');
     await expect(quick).toHaveAccessibleName('가방 3: 물뿌리개');

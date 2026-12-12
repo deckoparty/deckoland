@@ -37,7 +37,8 @@ for (const hasTouch of [false, true]) {
       await expect(fullness).toBeVisible();
       await press(page.locator('#dockBag'));
       await expect(page.locator('#appGrowth')).toBeHidden();
-      await expect(page.locator('.inventory-quick-label')).toBeHidden();
+      await expect(page.locator('#bagSlots')).not.toContainText('빠른 슬롯');
+      await expect(page.locator('#fishingJournal')).toBeHidden();
       const stash = (item: string) =>
         page.locator(`#bagSlots [data-bag-cell]:has([data-item${item.endsWith(':') ? '^' : ''}="${item}"])`);
       // Seeds only work next to a tilled bed.

@@ -57,7 +57,7 @@ test('the ferry waits for the village and restores the same ticket after a faile
 
 test('the bag shows its actual item art and roof changes update the house preview', async ({ page }, info) => {
   await page.goto('/?test');
-  await expect(page.locator('#loading')).toBeHidden();
+  await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   await page.keyboard.press('q');
   const item = page.locator('button[data-tool=lantern] canvas');
   const signature = async (selector: string) =>
@@ -76,7 +76,7 @@ test('the bag shows its actual item art and roof changes update the house previe
   await page.locator('#myDecko').click();
   await page.locator('#deckoStyleTab').click();
   const before = await signature('#housePreview');
-  await page.locator('#roof').selectOption('coral');
+  await page.getByRole('button', { name: '벽돌색' }).click();
   expect(await signature('#housePreview')).not.toEqual(before);
   await page.screenshot({ path: info.outputPath('wardrobe.png'), animations: 'disabled' });
 });

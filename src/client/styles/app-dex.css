@@ -1,7 +1,4 @@
 /* Dex: badges instead of a text list. */
-html.app #fishingJournal {
-  display: none;
-}
 .dex-badges {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -22,6 +19,4 @@ html.app #fishingJournal {
 }
 [data-panel="dex"] {
   padding: 0 18px 8px;
-  max-height: 60vh;
-  overflow-y: auto;
 }

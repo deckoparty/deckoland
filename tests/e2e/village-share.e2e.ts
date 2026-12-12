@@ -42,7 +42,7 @@ test('phone menu offers native village sharing and a manual copy fallback @smoke
     await expect(share.getByRole('textbox', { name: '초대 링크' })).toHaveValue(native!);
     await expect(share.getByRole('textbox', { name: '초대 링크' })).toBeFocused();
     await expect(share.getByRole('status')).toContainText('직접 복사해 주세요.');
-    await share.getByRole('button', { name: '← 메뉴' }).tap();
+    await share.getByRole('button', { name: '메뉴로 돌아가기' }).tap();
     await expect(page.getByRole('button', { name: '마을 공유', exact: true })).toBeVisible();
   } finally {
     await phone.close();

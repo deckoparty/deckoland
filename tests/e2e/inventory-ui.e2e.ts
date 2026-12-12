@@ -42,14 +42,19 @@ for (const mobile of [false, true]) {
       await expect(page.locator('#arrival')).toBeHidden();
       const slot = page.locator('#quickSlots [data-quick-slot="1"]');
       if (mobile) {
+        const toggle = page.locator('#trayToggle');
+        const before = await toggle.boundingBox();
+        await expect(page.locator('#toolTray')).toBeHidden();
+        await toggle.tap();
         await expect(slot).toBeHidden();
         await expect(page.locator('#quickSlots button:visible')).toHaveCount(2);
         const rod = page.locator('#quickSlots [data-quick-slot="0"]');
-        const before = await page.locator('#islandBagButton').boundingBox();
         await rod.tap();
         await expect(rod).toHaveAttribute('aria-pressed', 'true');
         await expect(rod).toHaveCSS('background-color', 'rgb(224, 235, 210)');
-        expect(await page.locator('#islandBagButton').boundingBox()).toEqual(before);
+        await expect(page.locator('#islandBagButton')).toBeHidden();
+        expect(await toggle.boundingBox()).toEqual(before);
+        await toggle.tap();
         await rod.tap();
         await expect(rod).toHaveAttribute('aria-pressed', 'false');
       } else {
@@ -62,11 +67,23 @@ for (const mobile of [false, true]) {
       await page.screenshot({ path: info.outputPath('hotbar.png') });
 
       const bag = page.locator('#islandBagButton');
+      if (mobile) await page.locator('#trayToggle').tap();
       await (mobile ? bag.tap() : bag.press('Enter'));
       const slots = page.locator('#bagSlots');
       await expect(slots.locator('button')).toHaveCount(20);
       await expect(slots.locator('[data-quick-row]')).toHaveCount(5);
-      await expect(slots.locator('.inventory-quick-label')).toHaveText('빠른 슬롯');
+      await expect(slots).not.toContainText('빠른 슬롯');
+      await expect(slots).toHaveAccessibleName(/첫 줄은 빠른 슬롯/);
+      await expect(page.locator('[data-panel="bag"] details')).toHaveCount(0);
+      const journal = page.getByRole('button', { name: '낚시 수첩' });
+      await (mobile ? journal.tap() : journal.press('Enter'));
+      await expect(slots).toBeHidden();
+      await expect(page.locator('#emptyPond')).toBeVisible();
+      await expect(page.locator('#fishingJournalCount')).toHaveText('0 / 17종');
+      const back = page.getByRole('button', { name: '보관함으로 돌아가기' });
+      await (mobile ? back.tap() : back.press('Enter'));
+      await expect(journal).toBeFocused();
+      await expect(slots).toBeVisible();
       await expect(slots.locator('[data-bag-cell="0"]')).toHaveAccessibleName('가방 1: 낚싯대');
       expect(
         await slots.locator('button').evaluateAll((items) =>

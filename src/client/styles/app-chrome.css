@@ -88,6 +88,10 @@ html.dark select {
 
 /* Village menu: the title is a button that renames the village. */
 .world-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -102,46 +106,25 @@ html.dark select {
   cursor: default;
   opacity: 1;
 }
-.world-name:enabled::after {
-  content: " ✎";
-  color: var(--ink-soft);
-  font-size: 0.7em;
+.world-name .edit-name {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.world-name:disabled .edit-name {
+  display: none;
 }
 .world-title-edit {
   width: 100%;
   font: inherit;
   font-weight: 800;
 }
-/* The settings title shares the navigation row. Only the choices scroll. */
 #drawer:has(.settings-panel:not([hidden])) {
   width: min(560px, var(--safe-width));
-  --card-gutter: clamp(12px, 3vw, 20px);
-}
-#drawer .panel:has(.settings-panel:not([hidden])) {
-  padding: var(--card-gutter);
-}
-#drawer .panel:has(.settings-panel:not([hidden])) .panel-head {
-  position: absolute;
-  inset: var(--card-gutter) var(--card-gutter) auto;
-  pointer-events: none;
-}
-.panel-head button {
-  pointer-events: auto;
-}
-#drawer .settings-panel h2 {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  margin-bottom: 10px;
-  padding: 0;
-  font-size: 20px;
 }
 .settings-body {
   container-type: inline-size;
-  max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - var(--card-gutter) * 2 - 60px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 5px;
+  padding: 4px;
 }
 #skySettings,
 .settings-body {

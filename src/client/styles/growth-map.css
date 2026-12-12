@@ -29,6 +29,10 @@
   background: #141d19ad;
 }
 .skill-map-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--skill-paper);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,20 +43,6 @@
   font-size: clamp(1.35rem, 3.5vw, 1.85rem);
   line-height: 1.14;
   letter-spacing: -0.035em;
-}
-#skillClose {
-  min-width: 44px;
-  min-height: 44px;
-  margin: 0;
-  color: var(--skill-ink);
-  background: #ece0bc;
-}
-#skillClose:hover {
-  background: #e7d5a7;
-}
-#skillClose:focus-visible {
-  outline: 2px solid var(--skill-ink);
-  outline-offset: 2px;
 }
 .skill-map-art {
   height: clamp(176px, 43vw, 318px);

@@ -91,6 +91,7 @@ test('buy and place an outdoor item, reload, then pick it up on a phone-sized sc
         .toBeLessThan(1);
       await page.touchscreen.tap(last.x, last.y);
     };
+    await page.locator('#trayToggle').tap();
     await page.locator('#islandBagButton').tap();
     await expect(page.locator('#bagSlots [data-bag-cell]')).toHaveCount(20);
     const basket = page.getByRole('button', { name: /^가방 \d+: 피크닉 바구니$/ });
@@ -108,12 +109,14 @@ test('buy and place an outdoor item, reload, then pick it up on a phone-sized sc
     await reopen();
     await expect.poll(state).toMatchObject({ id: 'picnic-basket', rotation: 2, ownerId: '0' });
     await walk(stand);
+    await page.locator('#trayToggle').tap();
     await page.locator('#islandBagButton').tap();
     await page.getByRole('button', { name: '놓아 둔 물건 거두기' }).tap();
     await pick();
     await expect(page.locator('#outdoorHint')).toHaveText('가방에 다시 넣을 수 있어요.');
     await page.locator('#outdoorConfirm').tap();
     await expect.poll(state).toBeUndefined();
+    await page.locator('#trayToggle').tap();
     await page.locator('#islandBagButton').tap();
     await expect(basket).toBeVisible();
     await basket.click({ modifiers: ['Shift'] });
