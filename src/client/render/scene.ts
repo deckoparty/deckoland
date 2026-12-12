@@ -419,8 +419,24 @@ export class VillageScene extends Phaser.Scene {
     this.bindHouseDrag();
     this.game.canvas.tabIndex = 0;
     this.game.canvas.setAttribute('aria-label', '덱코랜드. 방향키로 걸어요. E 키로 행동하고 / 키로 채팅을 열어요.');
+    // Phaser dispatches a touch on press, before we know whether it is a tap or a stick drag.
+    const canvas = this.game.canvas;
+    const touch = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || event.button || this.grab || this.houseDrag) return;
+      const bounds = canvas.getBoundingClientRect();
+      const point = {
+        x: this.cam.x + (event.clientX - bounds.left) / this.zoom,
+        y: this.cam.y + (event.clientY - bounds.top) / this.zoom,
+      };
+      this.client.input.worldTouch(event, canvas, () => {
+        canvas.focus({ preventScroll: true });
+        this.tap(point);
+      });
+    };
+    canvas.addEventListener('pointerdown', touch);
+    this.events.once('shutdown', () => canvas.removeEventListener('pointerdown', touch));
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.grab || this.app.friendChat) return;
+      if (pointer.wasTouch || this.grab || this.app.friendChat) return;
       if ((pointer.event && (pointer.event as MouseEvent).button > 0) || pointer.rightButtonDown()) return;
       this.game.canvas.focus({ preventScroll: true });
       this.tap({

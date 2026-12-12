@@ -33,17 +33,9 @@ html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
   align-items: center;
   gap: 8px;
 }
-/* The small settings dropdown drops below the gear (the coins now share its row). */
-#appSettingsPanel:not(.app-settings-overlay) {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 190px;
-}
-/* Keep the wallet and progress meter clear of the two house controls. */
-html.app .in-focus .world-shortcuts {
-  margin-right: 104px;
-  max-width: calc(100% - 104px);
+/* The house controls own the right corner. The wallet stays with the stats on the left. */
+html.app .in-focus .world-summary {
+  justify-content: flex-start;
 }
 html.app :is(.coin-chip, #home-income) {
   min-width: 0;

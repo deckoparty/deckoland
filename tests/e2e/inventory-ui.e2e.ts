@@ -41,8 +41,21 @@ for (const mobile of [false, true]) {
       await page.getByRole('button', { name: '소나무섬', exact: true }).press('Enter');
       await expect(page.locator('#arrival')).toBeHidden();
       const slot = page.locator('#quickSlots [data-quick-slot="1"]');
-      await (mobile ? slot.tap() : slot.press('Enter'));
-      await expect(slot).toHaveAttribute('aria-pressed', 'true');
+      if (mobile) {
+        await expect(slot).toBeHidden();
+        await expect(page.locator('#quickSlots button:visible')).toHaveCount(2);
+        const rod = page.locator('#quickSlots [data-quick-slot="0"]');
+        const before = await page.locator('#islandBagButton').boundingBox();
+        await rod.tap();
+        await expect(rod).toHaveAttribute('aria-pressed', 'true');
+        await expect(rod).toHaveCSS('background-color', 'rgb(224, 235, 210)');
+        expect(await page.locator('#islandBagButton').boundingBox()).toEqual(before);
+        await rod.tap();
+        await expect(rod).toHaveAttribute('aria-pressed', 'false');
+      } else {
+        await slot.press('Enter');
+        await expect(slot).toHaveAttribute('aria-pressed', 'true');
+      }
       await expect(page.locator('#drawer')).toBeHidden();
       await expect(page.locator('#quickSlots button')).toHaveCount(5);
       await expect(page.locator('#toolBar #islandBagButton')).toHaveCount(0);

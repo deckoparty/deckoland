@@ -6,7 +6,7 @@ const petColor = (page: Page) => page.evaluate(() => window.deckoTest.avatar()?.
 async function setWeather(page: Page, weather: string): Promise<void> {
   await page.click('#menuToggle');
   await page.click('#settings');
-  await page.selectOption('#set-weather', weather);
+  await page.locator(`#set-weather [value="${weather}"]`).click();
   await page.click('#closeModal');
 }
 
@@ -127,6 +127,7 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
   try {
     const page = await phone.newPage();
     await openShopWithFunds(page, 'ab'.repeat(16), true);
+    await page.locator('#shopItems [value="chameleon"]').tap();
     await page.getByRole('button', { name: '아기 카멜레온 40코인에 사기' }).tap();
     await expect(page.locator('#shopCoins')).toHaveText('24');
     await page.locator('#closeModal').tap();
@@ -136,6 +137,19 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
       .evaluateAll((items) => items.map((node) => node.getAttribute('aria-label')));
     expect(before).toHaveLength(5);
     expect(before.every((text) => text && !/비어 있음|카멜레온/.test(text))).toBe(true);
+    const tray = page.locator('#trayToggle');
+    const bagBox = await page.locator('#islandBagButton').boundingBox();
+    await expect(quick(page, 0)).toBeHidden();
+    await tray.tap();
+    await expect(page.locator('#quickSlots button:visible')).toHaveCount(5);
+    await expect(page.locator('#toolTray')).toBeInViewport({ ratio: 1 });
+    await quick(page, 0).tap();
+    await expect(tray).toHaveAccessibleName('도구함 (괭이)');
+    await expect(quick(page, 0)).toBeHidden();
+    expect(await page.locator('#islandBagButton').boundingBox()).toEqual(bagBox);
+    await tray.tap();
+    await quick(page, 0).tap();
+    await expect(tray).toHaveAccessibleName('도구함');
     await page.locator('#islandBagButton').tap();
     await expect(page.locator('#bagPetAction')).toBeHidden();
     const bagPet = page.getByRole('button', { name: /가방 \d+: 아기 카멜레온/ });
@@ -161,6 +175,7 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
 
 test('the legacy bag keeps its layout and can put away a pet bought in the normal shop', async ({ page }) => {
   await openShopWithFunds(page, 'ac'.repeat(16), false);
+  await page.locator('#shopItems [value="chameleon"]').click();
   await page.getByRole('button', { name: '아기 카멜레온 40코인에 사기' }).click();
   await expect(page.locator('#shopCoins')).toHaveText('24');
   await page.locator('#closeModal').click();

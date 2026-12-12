@@ -38,6 +38,13 @@ export const MIGRATIONS: readonly Migration[] = [
       'CREATE INDEX IF NOT EXISTS village_letters_author ON village_letters (author, sequence DESC)',
     ],
   },
+  {
+    tag: '0003_village_gifts',
+    statements: [
+      // Retain delivery keys after the 100-letter inbox rolls over. Never retain the body here.
+      'CREATE TABLE IF NOT EXISTS village_gifts (author TEXT NOT NULL, request_id TEXT NOT NULL, recipient TEXT NOT NULL, gift TEXT NOT NULL, PRIMARY KEY (author, request_id))',
+    ],
+  },
 ];
 
 export function migrate(sql: VillageSql): void {
@@ -116,7 +123,15 @@ const spaceSchema = z.object({
   plots: z.array(z.number()),
   ground: groundSchema.optional(),
   profiles: z.array(profileSchema),
-  messages: z.array(z.object({ type: z.literal('chat'), id: z.string(), name: z.string(), text: z.string() })),
+  messages: z.array(
+    z.object({
+      type: z.literal('chat'),
+      id: z.string(),
+      name: z.string(),
+      text: z.string(),
+      sentAt: z.number().optional(),
+    }),
+  ),
 });
 
 /** Keeps a stored space usable after the map changes its plot count. */

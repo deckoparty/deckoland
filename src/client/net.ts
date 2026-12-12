@@ -274,6 +274,7 @@ export function connect(
       if (typeof m.session === 'string') game.passkeySession = m.session;
       const peers = (m.peers as Presence[] | undefined) ?? [];
       game.peers = new Map(peers.filter((a) => a.id !== game.owner).map((a) => [a.id, a as Peer]));
+      game.spoke = undefined;
       game.roomMessages = (m.messages as ChatEntry[] | undefined) ?? [];
       if (!resuming) game.queued = 0;
       if (Number.isFinite(m.serverNow)) game.clockSkew = (m.serverNow as number) - Date.now();
@@ -324,15 +325,15 @@ export function connect(
         peer.drawX = old.drawX ?? old.x;
         peer.drawY = old.drawY ?? old.y;
       }
-      peer.spoke = old?.spoke;
+      if (!peer.busy && !peer.climb) peer.spoke = old?.spoke;
       game.peers.set(peer.id, peer);
     } else if (type === 'leave') game.peers.delete(m.id as string);
     else if (type === 'chat') {
       const entry = m as unknown as ChatEntry;
       game.roomMessages.push(entry);
       game.roomMessages = game.roomMessages.slice(-30);
-      const peer = game.peers.get(entry.id);
-      if (peer) peer.spoke = { text: entry.text, until: game.t + 4 };
+      const speaker = entry.id === game.owner ? game : game.peers.get(entry.id);
+      if (speaker) speaker.spoke = { text: entry.text, until: game.t + 5 };
       if (game.friendChat && !game.indoors) hooks.drawLog();
       else if (entry.id !== game.owner) game.queued++;
     } else if (type === 'error') {
@@ -414,6 +415,7 @@ export async function leaveWorld(game: Game): Promise<boolean> {
   game.clockSkew = 0;
   game.peers.clear();
   game.roomMessages = [];
+  game.spoke = undefined;
   game.unreadLetters = 0;
   game.queued = 0;
   game.actionPending.clear();

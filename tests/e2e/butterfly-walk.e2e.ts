@@ -49,7 +49,8 @@ test('a walk can be interrupted, resumed across visits and finished by walking h
   await go('farm');
   await expect(note).toContainText('유채나비', { timeout: 12_000 });
   const toast = await note.boundingBox();
-  expect(toast!.y + toast!.height).toBeLessThan((await page.locator('#mapButton').boundingBox())!.y);
+  const preview = (await page.locator('#mapButton').boundingBox())!;
+  expect(toast!.y).toBeGreaterThan(preview.y + preview.height);
   await visit('구름섬');
   await map(0);
   await visit('나비섬');

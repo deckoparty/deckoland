@@ -49,8 +49,10 @@ test('shop for a seasonal seed, water it, let rain help, and harvest from the sa
   await walk(shop);
   await page.keyboard.press('e');
   await expect(page.locator('#shopItems')).toBeVisible();
-  await expect(page.getByRole('button', { name: '수박 씨앗 8코인에 사기' })).toHaveCount(0);
+  await expect(page.locator('#shopItems')).not.toContainText('수박 씨앗');
+  await page.getByRole('button', { name: '순무 씨앗 3코인', exact: true }).click();
   await page.getByRole('button', { name: '순무 씨앗 3코인에 사기' }).click();
+  await page.getByRole('button', { name: '물뿌리개 4코인', exact: true }).click();
   await page.getByRole('button', { name: '물뿌리개 4코인에 사기' }).click();
   await page.locator('#closeModal').click();
   const stand = { x: crop.x + 44, y: crop.y + 35 };

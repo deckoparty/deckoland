@@ -36,8 +36,8 @@ async function openSavedIsland(page: Page, extra: Record<string, unknown> = {}) 
 async function settings(page: Page, choices: { weather?: string; season?: string }) {
   await page.locator('#menuToggle').press('Enter');
   await page.locator('#settings').press('Enter');
-  if (choices.weather) await page.locator('#set-weather').selectOption(choices.weather);
-  if (choices.season) await page.locator('#set-season').selectOption(choices.season);
+  if (choices.weather) await page.locator(`#set-weather [value="${choices.weather}"]`).click();
+  if (choices.season) await page.locator(`#set-season [value="${choices.season}"]`).click();
   await page.locator('#closeModal').press('Enter');
   await expect(page.locator('#drawer')).toBeHidden();
 }
@@ -125,14 +125,15 @@ test('a phone-sized touch walk makes the same small winter trail without coverin
     await openSavedIsland(page);
     const cdp = await context.newCDPSession(page);
     const pad = page.locator('#joystick');
-    await expect(pad).toBeVisible();
-    const box = (await pad.boundingBox())!;
-    const x = box.x + box.width * 0.81;
-    const y = box.y + box.height * 0.5;
+    await expect(pad).toBeHidden();
+    const x = 110;
+    const y = 636;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 30, y }] });
+    await expect(pad).toBeInViewport();
     await expect.poll(() => page.evaluate(() => window.deckoTest.get().snowPrints)).toBeGreaterThanOrEqual(3);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(pad).toBeInViewport();
+    await expect(pad).toBeHidden();
     await expect(page.locator('#seasonLabel')).toBeInViewport();
     await page.screenshot({ path: info.outputPath('phone-winter.png'), animations: 'disabled' });
   } finally {

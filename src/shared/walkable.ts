@@ -40,12 +40,14 @@ export type Walkable = ReturnType<typeof createWalkable>;
 export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs, grid, elevation }: Terrain) {
   const riverBounds = (y: number) => riverEdges(river, y);
 
+  const onBridge = (x: number, y: number) =>
+    elevation ? !!elevation.bridge?.contains(x, y) : inRect(BRIDGE_LANDING, x, y);
+
   function waterAt(x: number, y: number): 'sea' | 'pond' | 'river' | null {
     if (grid) {
       if (!grid.land.contains(x, y)) return 'sea';
       if (grid.pond.contains(x, y)) return 'pond';
-      if (grid.river.contains(x, y) && !(elevation ? elevation.bridge.contains(x, y) : inRect(BRIDGE_LANDING, x, y)))
-        return 'river';
+      if (grid.river.contains(x, y) && !onBridge(x, y)) return 'river';
       return null;
     }
     if (!onIsland(x, y, shore)) return 'sea';
@@ -82,7 +84,7 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
   function footing(x: number, y: number, slots: readonly number[] = allSlots): boolean {
     if (!clear(x, y, slots)) return false;
     // The middle of the bridge can be far from either riverbank.
-    if (!nearWater || (!nearWater(x, y) && !inRect(BRIDGE_LANDING, x, y))) return true;
+    if (!nearWater || (!nearWater(x, y) && !onBridge(x, y))) return true;
     if (
       !isWater(x - 28, y) &&
       !isWater(x + 28, y) &&
@@ -118,6 +120,7 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
 
   return {
     riverBounds,
+    onBridge,
     isWater,
     waterAt,
     clear,

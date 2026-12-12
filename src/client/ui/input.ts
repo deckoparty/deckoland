@@ -46,7 +46,7 @@ export class Input {
   touchJump = false;
   padJump = false;
   gamePadPrev: boolean[] = [];
-  private padPointer: number | null = null;
+  private stick?: { id: number; capture: HTMLElement; x: number; y: number; tap?: () => void };
   private readonly pad = el('joystick');
   private readonly nub = el('joystickNub');
 
@@ -70,21 +70,22 @@ export class Input {
   }
 
   get held(): boolean {
-    return this.keys.size > 0 || this.padPointer !== null || !!this.gamePad || this.gamePadPrev.some(Boolean);
+    return this.keys.size > 0 || !!this.stick || !!this.gamePad || this.gamePadPrev.some(Boolean);
   }
 
   clear(): void {
     this.keys.clear();
     this.touchJump = this.padJump = false;
-    this.movePad = this.gamePad = null;
-    if (this.padPointer !== null) this.pad.releasePointerCapture(this.padPointer);
-    this.padPointer = null;
-    this.nub.style.transform = '';
+    this.gamePad = null;
+    this.releaseStick();
   }
 
   private bindKeyboard(): void {
     const game = this.game;
+    const stage = el('stage');
+    stage.addEventListener('pointerdown', () => stage.removeAttribute('data-tab-focus'), true);
     window.addEventListener('keydown', (e) => {
+      stage.toggleAttribute('data-tab-focus', e.key === 'Tab');
       if (game.arriving || e.defaultPrevented || el<HTMLDialogElement>('skillPanel').open) return;
       if (e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey) game.recordActivity();
       const composing = e.isComposing || game.composing || e.keyCode === 229;
@@ -170,37 +171,69 @@ export class Input {
     window.addEventListener('blur', () => this.clear());
   }
 
-  private bindJoystick(): void {
+  private releaseStick(): void {
+    const stick = this.stick;
+    this.stick = undefined;
+    this.movePad = null;
+    this.nub.style.transform = '';
+    delete this.pad.dataset.floating;
+    if (stick?.capture.hasPointerCapture(stick.id)) stick.capture.releasePointerCapture(stick.id);
+  }
+
+  /** Wait for a drag before committing to either manual movement or the original world tap. */
+  worldTouch(e: PointerEvent, canvas: HTMLCanvasElement, tap: () => void): void {
     const game = this.game;
-    const pad = this.pad;
+    if (this.stick || game.indoors || game.arriving || game.modal || game.friendChat || game.climb || game.hut) return;
+    e.preventDefault();
+    const bounds = canvas.getBoundingClientRect();
+    if (e.clientX > bounds.left + bounds.width / 2 || e.clientY < bounds.top + bounds.height * 0.38) {
+      tap();
+      return;
+    }
+    canvas.setPointerCapture(e.pointerId);
+    this.stick = { id: e.pointerId, capture: canvas, x: e.clientX, y: e.clientY, tap };
+    this.pad.style.setProperty('--pad-x', `${e.clientX - bounds.left}px`);
+    this.pad.style.setProperty('--pad-y', `${e.clientY - bounds.top}px`);
+  }
+
+  private bindJoystick(): void {
+    const stage = el('stage');
     const move = (e: PointerEvent) => {
-      if (this.padPointer !== e.pointerId) return;
-      const r = pad.getBoundingClientRect();
-      const x = e.clientX - r.left - r.width / 2;
-      const y = e.clientY - r.top - r.height / 2;
-      const len = Math.max(1, Math.hypot(x, y));
-      const d = Math.min(24, len);
-      this.movePad =
-        len < 4 ? { x: 0, y: 0 } : { x: (x / len) * Math.min(1, len / 27), y: (y / len) * Math.min(1, len / 27) };
-      this.nub.style.transform = `translate(${(x / len) * d}px,${(y / len) * d}px)`;
+      const stick = this.stick;
+      if (!stick || stick.id !== e.pointerId) return;
+      const x = e.clientX - stick.x;
+      const y = e.clientY - stick.y;
+      const len = Math.hypot(x, y);
+      if (stick.tap) {
+        if (len < 8) return;
+        stick.tap = undefined;
+        this.pad.dataset.floating = '';
+        this.game.stopRoute();
+      }
+      const d = Math.min(1, 24 / Math.max(1, len));
+      const speed = len < 4 ? 0 : 1 / Math.max(27, len);
+      this.movePad = { x: x * speed, y: y * speed };
+      this.nub.style.transform = `translate(${x * d}px,${y * d}px)`;
     };
     const release = (e: PointerEvent) => {
-      if (e.pointerId !== this.padPointer) return;
-      this.padPointer = null;
-      this.movePad = null;
-      this.nub.style.transform = '';
+      const stick = this.stick;
+      if (!stick || e.pointerId !== stick.id) return;
+      this.releaseStick();
+      if (e.type === 'pointerup' && Math.hypot(e.clientX - stick.x, e.clientY - stick.y) < 8) stick.tap?.();
     };
-    pad.onpointerdown = (e) => {
-      if (game.indoors || game.modal || game.friendChat || e.button !== 0) return;
-      this.padPointer = e.pointerId;
-      pad.setPointerCapture(e.pointerId);
-      game.route = [];
-      game.target = null;
+    // The hut and climbing game have their own playfields and a fixed control area.
+    this.pad.onpointerdown = (e) => {
+      if (this.stick || e.button !== 0 || !(this.game.hut || this.game.climb)) return;
+      const r = this.pad.getBoundingClientRect();
+      this.stick = { id: e.pointerId, capture: this.pad, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      this.pad.setPointerCapture(e.pointerId);
       move(e);
       e.preventDefault();
     };
-    pad.onpointermove = move;
-    pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = release;
+    stage.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+      stage.addEventListener(type, release);
+    window.addEventListener('resize', () => this.releaseStick());
   }
 
   /** The stage ignores right-click, middle-click, wheel zoom and drags outside text fields and scrollable panels. */

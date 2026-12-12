@@ -30,6 +30,12 @@
   --selection-mark: #4f7052;
   --safe-width: calc(100% - var(--edge-left) - var(--edge-right));
 }
+@media (max-width: 360px) {
+  :root {
+    --edge-left: max(10px, calc(var(--safe-left) + 6px));
+    --edge-right: max(10px, calc(var(--safe-right) + 6px));
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -95,16 +101,14 @@ button:disabled {
   width: 100%;
   height: 100%;
 }
-#field canvas:focus-visible {
-  outline: 2px solid var(--paper);
-  outline-offset: -4px;
+/* The world itself fills the viewport. Indicate keyboard entry on the HUD,
+   not with a frame around the entire scene every time a panel closes. */
+#field canvas:focus {
+  outline: none;
 }
-#field:has(canvas:focus-visible)::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 2px solid var(--forest);
-  pointer-events: none;
+#stage[data-tab-focus]:has(#field canvas:focus-visible) .app-growth {
+  outline: 2px solid var(--selection-mark);
+  outline-offset: 4px;
 }
 /* Keep signs, fireflies and gain labels legible above the night wash. */
 #props {

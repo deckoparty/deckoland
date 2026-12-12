@@ -880,7 +880,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       if (!text || player.autoWorking || time - attachment.lastChat < CHAT_COOLDOWN_MS) return;
       attachment.lastChat = time;
       ws.serializeAttachment(attachment);
-      const entry: ChatEntry = { type: 'chat', id: player.id, name: user.profile.name, text };
+      const entry: ChatEntry = { type: 'chat', id: player.id, name: user.profile.name, text, sentAt: time };
       space.messages = [...space.messages.slice(-(MAX_HISTORY - 1)), entry];
       this.store.write(space);
       this.share(entry);
@@ -888,13 +888,28 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     }
     const mail = mailOpen.or(mailSend).safeParse(input);
     if (mail.success) {
-      const { reply, recipient } = this.post.handle(mail.data, user, space, time);
-      this.send(ws, reply);
+      // Commit the letter, transfer key and both inventories together before notifying either player.
+      const { reply, recipient, transferred } = this.ctx.storage.transactionSync(() => {
+        const delivery = this.post.handle(mail.data, user, space, time);
+        if (delivery.transferred) this.store.write(space);
+        return delivery;
+      });
       if (recipient) {
-        const target = this.joined().find((socket) => attachmentOf(socket)?.hash === recipient);
-        if (target)
-          this.send(target, { type: 'mail-unread', count: this.post.unread(recipient) } satisfies ServerMessage);
+        for (const member of this.allUsers(space)) {
+          const hash = member.profile.hash;
+          if (transferred && (hash === recipient || hash === user.profile.hash)) {
+            this.send(member.ws, {
+              type: 'state',
+              self: selfState(member.profile, time, member.player),
+              world: worldState(space, time),
+            } satisfies ServerMessage);
+          }
+          if (hash === recipient) {
+            this.send(member.ws, { type: 'mail-unread', count: this.post.unread(recipient) } satisfies ServerMessage);
+          }
+        }
       }
+      this.send(ws, reply);
       return;
     }
     const action = actionSchema.safeParse(input);

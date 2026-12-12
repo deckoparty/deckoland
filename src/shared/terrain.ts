@@ -80,7 +80,7 @@ export function withAIslandFinish(old: Terrain): Terrain {
 
 /** V1 varies the island around a reserved village core. Keep this recipe stable for saved cell IDs. */
 export function createTerrain(recipe: MapRecipe): Terrain {
-  if (recipe.version === 4 || recipe.version === 5) return createElevatedTerrain(recipe);
+  if (recipe.version === 4 || recipe.version === 5 || recipe.version === 6) return createElevatedTerrain(recipe);
   if (recipe.version === 3) return createVariedIsland(recipe.seed);
   const rng = seededRandom(recipe.seed, 'terrain-v1');
   const between = (min: number, max: number) => Math.round(min + rng() * (max - min));

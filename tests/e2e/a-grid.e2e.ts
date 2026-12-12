@@ -24,19 +24,19 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   expect(await page.evaluate(() => window.deckoTest.get().map)).toEqual(preset.recipe);
   await page.click('#menuToggle');
   await page.click('#settings');
-  await page.selectOption('#set-weather', 'clear');
-  await page.selectOption('#set-time', 'day');
+  await page.locator('#set-weather [value="clear"]').click();
+  await page.locator('#set-time [value="day"]').click();
   await page.click('#closeModal');
 
   const nearScale = await page.evaluate(() => window.deckoTest.get().scale);
   await page.click('#menuToggle');
   await page.click('#settings');
-  await page.selectOption('#cameraRange', 'wide');
+  await page.locator('#cameraRange [value="wide"]').click();
   await page.click('#closeModal');
   expect(await page.evaluate(() => window.deckoTest.get().scale)).toBeLessThan(nearScale * 0.85);
   await page.click('#menuToggle');
   await page.click('#settings');
-  await page.selectOption('#cameraRange', 'near');
+  await page.locator('#cameraRange [value="near"]').click();
   await page.click('#closeModal');
 
   await expect(page.locator('#quickSlots [data-empty]')).toHaveCount(5);
@@ -110,10 +110,12 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   );
   await page.keyboard.press('e');
   await expect(page.locator('#shopItems')).toBeVisible();
-  await page.locator('[data-buy="path-kit"]').click();
-  await page.locator('[data-buy="rod"]').click();
+  await page.locator('#shopItems [value="path-kit"]').click();
+  await page.locator('#shopBuy').click();
+  await page.locator('#shopItems [value="rod"]').click();
+  await page.locator('#shopBuy').click();
   await expect(page.locator('#shopCoins')).toHaveText('0');
-  await expect(page.locator('[data-buy="rod"]')).toBeDisabled();
+  await expect(page.locator('#shopBuy')).toBeDisabled();
   await page.click('#closeModal');
   await navigate('home');
   await page.locator('#islandBagButton').click();

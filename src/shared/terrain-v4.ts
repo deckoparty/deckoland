@@ -8,7 +8,7 @@ import type { Terrain } from './terrain';
 import { createTerrainBlueprint, type HeightTier, type TerrainBlueprint } from './terrain-blueprint';
 import { BRIDGE_LANDING, villageMap } from './village';
 
-type ElevatedIsland = Extract<MapRecipe, { version: 4 | 5 }>;
+type ElevatedIsland = Extract<MapRecipe, { version: 4 | 5 | 6 }>;
 const CARDINAL = [
   [-CELL_W, 0],
   [0, -CELL_H],
@@ -18,8 +18,9 @@ const CARDINAL = [
 
 export interface TerrainElevation {
   readonly blueprint: TerrainBlueprint;
-  readonly bridge: GridShape;
+  readonly bridge?: GridShape;
   readonly cliffs?: readonly GridArc[];
+  readonly seaCliffs: readonly (GridArc & { drop: 1 | 2 })[];
   readonly nearCliff?: (x: number, y: number) => boolean;
   readonly shelves: Readonly<Record<1 | 2, GridShape>>;
   /** Same cell ID coordinates used by the garden, points may lie across a rounded cap. */
@@ -66,8 +67,21 @@ function groundCover(blueprint: TerrainBlueprint) {
   for (const id of blueprint.cellIds) {
     if (blueprint.tileAt(id)?.surface !== 'ground' || sand.has(id)) continue;
     const { x, y } = cellCenter(id);
-    if (x >= left - CELL_W && x <= left + w + CELL_W && y >= top - CELL_H && y <= top + h + CELL_H) continue;
-    if (CARDINAL.some(([dx, dy]) => sand.has(cellAt({ x: x + dx, y: y + dy })))) continue;
+    if (
+      blueprint.hasBridge &&
+      x >= left - CELL_W &&
+      x <= left + w + CELL_W &&
+      y >= top - CELL_H &&
+      y <= top + h + CELL_H
+    )
+      continue;
+    if (
+      CARDINAL.some(([dx, dy]) => {
+        const next = cellAt({ x: x + dx, y: y + dy });
+        return sand.has(next) || next < 0 || blueprint.tileAt(next)?.surface === 'sea';
+      })
+    )
+      continue;
     // Vary the broad patches and their finer edges independently of the layout seed stream.
     const u = x + 54 * Math.sin(y / 105 + phase) + 25 * Math.cos(x / 91 - y / 126);
     const v = y + 22 * Math.sin(x / 64 - phase);
@@ -102,17 +116,19 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
   // Exactly the visible deck, with square entry corners: rounding a separate
   // water cutout here creates spuriously submerged pockets inside the decking.
   const { x, y, w, h } = BRIDGE_LANDING;
-  const bridge: GridShape = {
-    rings: [
-      [
-        { x, y },
-        { x: x + w, y },
-        { x: x + w, y: y + h },
-        { x, y: y + h },
-      ],
-    ],
-    contains: (x, y) => inRect(BRIDGE_LANDING, x, y),
-  };
+  const bridge: GridShape | undefined = blueprint.hasBridge
+    ? {
+        rings: [
+          [
+            { x, y },
+            { x: x + w, y },
+            { x: x + w, y: y + h },
+            { x, y: y + h },
+          ],
+        ],
+        contains: (x, y) => inRect(BRIDGE_LANDING, x, y),
+      }
+    : undefined;
   const starterCells = new Set(Object.values(blueprint.starterRoutes).flat());
   for (const { upper, lower } of blueprint.ramps) {
     starterCells.add(upper);
@@ -120,13 +136,25 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
   }
   // Reserve exact route and ramp cells for paths; existing islands keep their old editing contract.
   const starterReserved = (x: number, y: number) => starterCells.has(cellAt({ x, y }));
-  const smooth = recipe.version === 5;
+  const smooth = recipe.version >= 5;
   const shape = (sample: (x: number, y: number) => boolean) => gridShape(sample, { smooth });
+  const seaCliffs: (GridArc & { drop: 1 | 2 })[] = [];
   const grid: GridTerrain = {
-    land: shape((x, y) => {
-      const here = tile(x, y);
-      return !!here && here.surface !== 'sea';
-    }),
+    land: gridShape(
+      (x, y) => {
+        const here = tile(x, y);
+        return !!here && here.surface !== 'sea';
+      },
+      {
+        smooth,
+        arc(span) {
+          // The submerged grade continues the inland divides past the water.
+          // Use the real shoreline instead to meet the sea at a single level.
+          const inside = blueprint.tileAt(span.inside);
+          if (inside?.surface === 'ground' && inside.tier) seaCliffs.push({ ...span, drop: inside.tier });
+        },
+      },
+    ),
     river: shape((x, y) => {
       const here = tile(x, y);
       return here?.surface === 'river' || (here?.surface === 'bridge' && here.below === 'river');
@@ -146,7 +174,7 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
   const shelves = { 1: shelf(1), 2: shelf(2) };
   const heightAt = (x: number, y: number): HeightTier | null => {
     if (!grid.land.contains(x, y) || grid.pond.contains(x, y)) return null;
-    if (grid.river.contains(x, y)) return bridge.contains(x, y) ? 0 : null;
+    if (grid.river.contains(x, y)) return bridge?.contains(x, y) ? 0 : null;
     if (shelves[2].contains(x, y)) return 2;
     return shelves[1].contains(x, y) ? 1 : 0;
   };
@@ -171,6 +199,7 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
       blueprint,
       bridge,
       cliffs,
+      seaCliffs,
       shelves,
       cellAt,
       cellCenter,

@@ -139,11 +139,12 @@ test('a touch stick glides along the same wall without decorative motion in redu
     const { wall } = await approachHouse(page);
     const cdp = await context.newCDPSession(page);
     const pad = page.locator('#joystick');
+    await expect(pad).toBeHidden();
+    const x = 72;
+    const y = 652;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 25, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
     await expect(pad).toBeVisible();
-    const rect = (await pad.boundingBox())!;
-    const x = rect.x + rect.width / 2 - 25;
-    const y = rect.y + rect.height / 2;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
     expect(await page.evaluate(() => window.deckoTest.avatar()?.contactLean)).toBe(0);
     const start = await page.evaluate(() => window.deckoTest.get().p.y);

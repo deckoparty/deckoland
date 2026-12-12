@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { cellAt } from '../../shared/gardening';
-import { inRect, type Point } from '../../shared/map';
-import { BRIDGE_LANDING } from '../../shared/walkable';
+import type { Point } from '../../shared/map';
 import type { Game } from '../app';
 
 const STRIDE = 14;
@@ -17,7 +16,7 @@ type Step = { carry: number; side: number; riding: boolean };
 
 export function snowyFooting(game: Game, x: number, y: number): boolean {
   const { walking, terrain, garden } = game.layout;
-  if (!game.isClear(x, y) || inRect(BRIDGE_LANDING, x, y)) return false;
+  if (!game.isClear(x, y) || walking.onBridge(x, y)) return false;
   if (terrain.grid?.beach.contains(x, y)) return false;
   // Leave the existing rim of bare wet sand free of snow marks.
   for (const [dx, dy] of [

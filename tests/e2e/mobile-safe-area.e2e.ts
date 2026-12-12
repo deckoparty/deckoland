@@ -103,10 +103,33 @@ test('slow boot, title, animated crossing and mobile controls respect simulated 
         width: view.width,
         height: view.height,
       });
-    for (const selector of ['#forecastButton', '#menuToggle', '#joystick', '#toolBar']) {
+    const touch = await page.context().newCDPSession(page);
+    const x = view.left + 92,
+      y = view.height * 0.59;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expect(page.locator('#joystick')).toBeHidden();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 26, y }] });
+    for (const selector of ['#forecastButton', '#menuToggle', '#joystick', '#mapButton', '#chatToggle']) {
       await inside(page.locator(selector), view);
     }
     await page.screenshot({ path: info.outputPath(`world-${view.name}.png`) });
+    const pad = (await page.locator('#joystick').boundingBox())!;
+    expect(pad.x + pad.width / 2).toBeCloseTo(x, 0);
+    expect(pad.y + pad.height / 2).toBeCloseTo(y, 0);
+    expect(await page.evaluate(() => window.deckoTest.get().route)).toBe(0);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await touch.detach();
+    await expect(page.locator('#joystick')).toBeHidden();
+    const tray = page.locator('#trayToggle');
+    await inside(tray, view);
+    await expect(page.locator('#toolTray button:visible')).toHaveCount(0);
+    await tray.tap();
+    await inside(page.locator('#toolTray'), view);
+    await page.locator('#toolTray [data-tool="hoe"]').tap();
+    await expect(tray).toHaveAccessibleName('도구함 (괭이)');
+    await tray.tap();
+    await page.locator('#toolTray [data-tool="hand"]').tap();
+    await expect(tray).toHaveAccessibleName('도구함');
     await page.locator('#menuToggle').tap();
     await inside(page.locator('#drawer'), view);
     await inside(page.locator('#closeModal'), view);

@@ -144,6 +144,8 @@ export type ActionKey =
 
 export interface SoloMessage {
   who: string;
+  name?: string;
+  sentAt?: number;
   text: string;
 }
 
@@ -278,6 +280,7 @@ export class Game {
   socket: WebSocket | null = null;
   peers = new Map<string, Peer>();
   roomMessages: ChatEntry[] = [];
+  spoke?: Peer['spoke'];
   queued = 0;
   sentAt = 0;
   lastPacket = '';
@@ -405,6 +408,7 @@ export class Game {
     if (typeof mode === 'string' && !slot) return false;
     const data: NonNullable<ReturnType<typeof readSolo>>['data'] =
       typeof mode === 'string' ? slot!.data : (mode.initial?.data ?? {});
+    this.spoke = undefined;
     this.riding = false;
     this.hut = null;
     this.climb = null;
