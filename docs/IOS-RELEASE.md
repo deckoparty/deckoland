@@ -38,11 +38,16 @@ iPhone 번들의 HTTPS·WSS 전송과 브라우저 인증은 Apple WebKit/운영
 
 ### 서명 실패 시 복구
 
-`Choose a certificate to revoke` 또는 `No profiles for 'party.decko.land'`가 나오면 웹 배포를 다시 실행하지 않습니다. iPhone 워크플로의 archive 단계가 Apple 서명에서 중단된 것이며, 같은 설정으로 재시도해도 해결되지 않을 수 있습니다.
+실기기 아카이브는 Apple 개발 인증서를 발급하지 않고 만듭니다. 번들 ID·빌드 번호·기기 플랫폼과 포함한 게임 파일을 확인한 뒤 `xcodebuild -exportArchive`에서만 App Store Connect 인증과 [배포 서명](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/)을 사용합니다. 서명하지 않은 아카이브를 배포하지 않습니다.
 
-1. Apple Developer 팀 관리자와 `party.decko.land`에 쓰는 인증서·프로파일의 소유자와 만료일을 확인합니다. 사용처를 모르는 인증서는 폐기하지 않고, 다른 앱의 프로파일도 재사용하지 않습니다.
-2. 일회용 CI 러너에서 매번 새 인증서를 만들지 않도록 해당 팀의 승인된 배포 인증서와 개인 키, 이 번들 ID의 App Store Connect 프로비저닝 프로파일을 CI에서 재사용하는 방식을 준비합니다. 자격은 `app-store-production` 환경에만 등록하고 PR이나 로그로 옮기지 않습니다.
-3. 설정을 고친 뒤 현재 `main`의 `iPhone app`을 `upload_testflight=true`로 실행합니다. 서명·업로드 성공과 App Store Connect의 내부 테스트 빌드 표시를 모두 확인한 뒤 복구 완료로 기록합니다. 외부 배포는 아래 절차로 따로 진행합니다.
+- 예전 실행에서 `Choose a certificate to revoke`나 개발 프로파일 오류가 나면 기존 인증서를 폐기하지 마세요. 현재 `main`의 [업로드 스크립트](../scripts/ios-testflight.sh)가 아카이브에서 `CODE_SIGNING_ALLOWED=NO`를 쓰는지 확인합니다.
+- 내보내기 실패는 배포 팀·번들 ID·API 키의 클라우드 서명 권한·계약을 확인합니다. 같은 웹 배포를 반복하지 않습니다. 수동 복구 승인 후에만 현재 `main`의 `iPhone app`을 `upload_testflight=true`로 실행합니다. 더 새 커밋 때문에 건너뛴 잡과 실제 `Upload succeeded`를 구분합니다.
+
+### 심사 상태 조회
+
+저장소 Actions 실행 권한이 있는 담당자는 최신 `gh`와 OpenSSL로 `bash scripts/ios-review.sh`를 실행합니다. [iOS review status](../.github/workflows/ios-review.yml)는 보호된 main에서 `party.decko.land`의 버전과 빌드 상태만 GET으로 조회합니다. 공개 로그에는 Apple 응답을 남기지 않고, 실행한 컴퓨터의 일회용 공개 인증서로 암호화한 보고서만 하루 보관합니다. 복호화 키는 명령이 끝날 때 삭제합니다. 다시 보려면 새로 조회합니다.
+
+`appStore`는 정식 심사, `latest`는 최근 업로드, `external`은 외부 배포 가능 빌드별 심사(`review`)와 테스트 상태(`external`)입니다. 내부판 업로드 성공은 외부 베타 승인이 아니며, 외부 베타 승인도 정식 출시 승인이 아닙니다. 조회는 심사 제출, 테스터 배정, 공개 링크를 변경하지 않습니다.
 
 ### External beta builds (manual only)
 

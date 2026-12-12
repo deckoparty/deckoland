@@ -16,15 +16,35 @@ pinned="${DOWNLOAD_SHA:-}"
 git fetch --tags origin refs/heads/main
 [[ "$(git rev-parse FETCH_HEAD)" == "$main_sha" ]] || { echo '::notice::Main changed while reading; retry at next wake.' >&2; exit 0; }
 
-gh api --paginate --slurp "repos/$repo/releases?per_page=100" > "$temp/releases"
-git tag -l 'v*' > "$temp/tags"
+# The list endpoint can lag behind draft creation and publication. Never
+# allocate a second version from an inventory missing our last write.
 reservation="${DOWNLOAD_RESERVED_TAG:-}"
+recovered="${DOWNLOAD_RECOVERED_TAG:-}"
+for delay in 0 2 4 8 16; do
+  if (( delay )); then sleep "$delay"; fi
+  gh api --paginate --slurp "repos/$repo/releases?per_page=100" > "$temp/releases"
+  if jq -e --arg tag "$reservation" --arg id "${DOWNLOAD_RESERVED_ID:-}" --arg recovered "$recovered" '
+    ($tag == "" or any(.[][]; .tag_name == $tag and (.id|tostring) == $id and .draft)) and
+    ($recovered == "" or any(.[][]; .tag_name == $recovered and (.draft|not) and (.prerelease|not)))
+  ' "$temp/releases" >/dev/null; then
+    break
+  fi
+  if (( delay == 16 )); then
+    echo "::error::Release inventory did not confirm the expected draft ($reservation) or publication ($recovered)." >&2
+    exit 1
+  fi
+  echo '::notice::Waiting for GitHub to list the previous release write.' >&2
+done
+git tag -l 'v*' > "$temp/tags"
 if [[ -n "$reservation" ]]; then
   [[ "$reservation" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
   if reservation_sha="$(git rev-parse --verify "refs/tags/$reservation^{commit}" 2>/dev/null)"; then
     [[ "$reservation_sha" == "${DOWNLOAD_SHA:?}" ]] || exit 1
   fi
-  jq -e --arg tag "$reservation" '([.[][] | select(.tag_name==$tag)] | length==1 and .[0].draft) and all(.[][]; all(.assets[]; (.name | ascii_downcase) != "latest.json"))' "$temp/releases" >/dev/null
+  jq -e --arg tag "$reservation" '
+    ([.[][] | select(.tag_name==$tag)] | length==1 and .[0].draft) and
+    all(.[][]; all(.assets[]; (.name | ascii_downcase) != "latest.json"))
+  ' "$temp/releases" >/dev/null || { echo '::error::Conflicting draft or updater feed.' >&2; exit 1; }
   jq --arg tag "$reservation" 'map(map(select(.tag_name != $tag)))' "$temp/releases" > "$temp/other-releases"
   mv "$temp/other-releases" "$temp/releases"
   awk -v tag="$reservation" '$0 != tag' "$temp/tags" > "$temp/other-tags"

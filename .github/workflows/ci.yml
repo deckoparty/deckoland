@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, unlabeled]
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
@@ -114,6 +114,16 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    outputs:
+      # Select delivery once. PRs, merge groups, stale bot dispatches, full browser
+      # runs and ordinary manual checks never receive a production dispatch.
+      deliver: >-
+        ${{ github.repository == 'deckoparty/deckoland' &&
+            github.ref == 'refs/heads/main' && github.ref_protected &&
+            (github.event_name == 'push' ||
+             (github.event_name == 'workflow_dispatch' && !inputs.full_browser &&
+              (inputs.deploy || (github.actor == 'github-actions[bot]' && inputs.expected_sha == github.sha)) &&
+              (!inputs.expected_sha || inputs.expected_sha == github.sha))) }}
     steps:
       - name: Require all test jobs to pass
         env:
@@ -129,15 +139,7 @@ jobs:
 
   deploy:
     needs: check
-    # Automerge's bot dispatch replaces the push event suppressed by GITHUB_TOKEN.
-    # Human dispatches only verify unless deployment was explicitly requested.
-    if: >-
-      github.repository == 'deckoparty/deckoland' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && !inputs.full_browser &&
-        (inputs.deploy || github.actor == 'github-actions[bot]') &&
-        (!inputs.expected_sha || inputs.expected_sha == github.sha)))
+    if: needs.check.outputs.deliver == 'true'
     concurrency:
       group: deckoland-web-production
       queue: max
@@ -205,22 +207,29 @@ jobs:
           exit 1
 
   native-builds:
-    name: Queue native build checks
-    needs: deploy
-    if: needs.deploy.outputs.published == 'true'
+    name: Queue desktop channels
+    needs: check
+    if: needs.check.outputs.deliver == 'true'
     permissions:
       actions: write
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Dispatch native checks for the deployed main revision
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        # Explicit dispatch also works after automerge deployed with GITHUB_TOKEN.
-        run: >-
-          gh workflow run native.yml --ref main
-          -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+      # A workflow_run listener can be beyond GitHub's chaining limit after
+      # PR CI -> automerge -> main CI. Use explicit, independent dispatches.
+      - name: Build macOS Universal and Windows x64 installers
+        run: gh workflow run native.yml --ref main -f checked_sha="$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Reconcile verified GitHub downloads
+        if: >-
+          !cancelled() && vars.DESKTOP_DOWNLOADS_ENABLED == 'true' &&
+          vars.DESKTOP_AUTO_SCHEDULE_ENABLED != 'true'
+        run: gh workflow run desktop-downloads.yml --ref main | tee -a "$GITHUB_STEP_SUMMARY"
+    defaults:
+      run:
+        shell: bash
 
   iphone-testflight:
     name: Queue iPhone TestFlight
@@ -235,6 +244,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh workflow run ios.yml --ref main -f upload_testflight=true
-          -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID"
+        shell: bash
+        run: |
+          gh workflow run ios.yml --ref main -f upload_testflight=true \
+            -f deployed_sha="$GITHUB_SHA" -f deployment_run_id="$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  signed-desktop:
+    name: Queue reviewed desktop version
+    needs: [native-builds, iphone-testflight]
+    if: vars.DESKTOP_AUTO_SCHEDULE_ENABLED == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch signed release scheduler for this CI attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh workflow run desktop-release-schedule.yml --ref main -f tested_sha="$GITHUB_SHA" \
+            -f ci_run_id="$GITHUB_RUN_ID" -f ci_attempt="$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"

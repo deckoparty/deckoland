@@ -14,7 +14,7 @@ tag="v$version"
 policy="$(cd "$(dirname "$0")"; pwd)"
 verify_plan() {
   local proposed result
-  proposed="$(DOWNLOAD_RESERVED_TAG="${1:-}" "$policy/plan-desktop-download.sh")"
+  proposed="$(DOWNLOAD_RESERVED_TAG="${1:-}" DOWNLOAD_RESERVED_ID="$release_id" "$policy/plan-desktop-download.sh")"
   [[ -n "$proposed" ]] || { echo '::error::No verified next protected-main commit to publish.'; return 1; }
   result="$(jq -er --arg sha "$sha" --arg version "$version" --arg source "$source" --arg base "$base"     --arg previous "$base_sha" --arg ci "$ci_run" --arg attempt "$ci_attempt" '
     .sha == $sha and .version == $version and .source == $source and .base == $base
@@ -104,3 +104,5 @@ verify_plan "$tag"
 draft="$(read_draft)"
 verify_assets complete || exit 1
 gh api --method PATCH "repos/$repo/releases/$release_id" -F draft=false -f make_latest=true --silent
+printf 'Published [%s](https://github.com/%s/releases/tag/%s) from `%s`.\n' \
+  "$tag" "$repo" "$tag" "$sha" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
