@@ -81,7 +81,7 @@ export class PropsPainter {
       c.font = `700 ${Math.round(11 + rise * 8)}px system-ui,sans-serif`;
       c.textAlign = 'center';
       c.strokeStyle = '#514935';
-      c.lineWidth = 2.5;
+      c.lineWidth = 1.15;
       c.lineJoin = 'round';
       c.strokeText('z', zx, zy);
       c.fillStyle = '#fff6da';

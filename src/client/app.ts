@@ -1001,7 +1001,16 @@ export class Game {
       return false;
     }
     const movement = this.elevationMovement();
-    this.route = plan(this.p, goal, (x, y) => this.isClear(x, y), movement?.segment);
+    // The nearest grid node to a tap below a cliff may be on top of it.
+    // Move a tap in the margin onto grass on the same side of the cliff.
+    let destination = goal;
+    if (movement && this.isClear(goal.x, goal.y) && !movement.walkable(goal.x, goal.y)) {
+      destination = this.layout.walking.arrival(
+        goal,
+        (x, y) => movement.walkable(x, y) && movement.segment(goal, { x, y }),
+      );
+    }
+    this.route = plan(this.p, destination, movement?.walkable ?? ((x, y) => this.isClear(x, y)), movement?.walkSegment);
     this.target = this.route.length ? { goal, action, started: this.t } : null;
     if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어요.');
     return !!this.route.length;
@@ -1875,7 +1884,7 @@ export class Game {
 
   private spawnNpcs(): void {
     const { walking } = this.layout;
-    const free = (x: number, y: number) => walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]);
+    const free = (x: number, y: number) => walking.footing(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]);
     const world = { clear: free, random: Math.random };
     this.npcs = NPC_DECKOS.filter((spec) => villageMap.homes[spec.slot]).map((spec) =>
       createNpc(spec, walking.arrival(this.homePlace(spec.slot), free), world),
@@ -1885,11 +1894,8 @@ export class Game {
   /** Let the friends stroll around and in and out of their doors. */
   stepNpcs(dt: number): Point[] {
     if (!this.npcs.length) return [];
-    const { walking } = this.layout;
     const world = {
-      clear: (x: number, y: number) =>
-        walking.clear(x, y, [...this.homeSlots, ...NPC_HOME_SLOTS]) &&
-        !this.layout.garden.blockedByObject(this.state.ground, x, y),
+      clear: this.elevationMovement()?.walkable ?? ((x: number, y: number) => this.isClear(x, y)),
       random: Math.random,
     };
     return this.npcs.map((npc) => stepNpc(npc, dt, world));
@@ -1898,7 +1904,7 @@ export class Game {
   /** Whether a tap on the ground is on walkable ground (used when resuming). */
   isClear(x: number, y: number): boolean {
     return (
-      this.layout.walking.clear(x, y, [...this.homeSlots, ...this.npcHomeSlots()]) &&
+      this.layout.walking.footing(x, y, [...this.homeSlots, ...this.npcHomeSlots()]) &&
       !this.layout.garden.blockedByObject(this.state.ground, x, y)
     );
   }

@@ -15,6 +15,7 @@ import type { Terrain } from './terrain';
 export interface ElevationGeometry {
   readonly bridge?: { contains(x: number, y: number): boolean };
   readonly cliffs?: readonly GridArc[];
+  readonly nearCliff?: (x: number, y: number) => boolean;
   readonly blueprint: {
     readonly ramps?: readonly { lower: number; upper: number }[];
     heightAt(id: number): Tier | null;
@@ -36,6 +37,17 @@ const DIRECTIONS = [
 // Tread width across the climb, including the shoulders that guide feet
 // toward the actual crossing. Neither the saved footprint nor the edge grows.
 export const stairWidth = (horizontal: boolean) => (horizontal ? 56 : 74);
+
+// The five overlapping boards extend 25px from the crossing, plus a
+// small seam at either end. Only the inner lane supports both feet.
+export function onStairs(p: Point, low: number, high: number, inset = 0): boolean {
+  const a = cellCenter(low);
+  const b = cellCenter(high);
+  const horizontal = a.y === b.y;
+  const x = Math.abs(p.x - (a.x + b.x) / 2);
+  const y = Math.abs(p.y - (a.y + b.y) / 2);
+  return (horizontal ? x : y) <= 27 && (horizontal ? y : x) <= stairWidth(horizontal) / 2 - inset;
+}
 
 export function elevationOf(terrain: Terrain): ElevationGeometry | undefined {
   return terrain.elevation;
@@ -129,16 +141,15 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     }
     return false;
   }
-  function segment(from: Point, to: Point): boolean {
-    if (!canStand(to)) return false;
+  function segment(from: Point, to: Point, onFoot = false): boolean {
     const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2));
     let previous = from;
     let prior = cellAt(previous);
     let level = elevation.cliffs ? levelAt(previous) : null;
     for (let i = 1; i <= n; i++) {
-      const next = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
+      const next = i === n ? to : { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
       const nextLevel = levelAt(next);
-      if (nextLevel === null) return false;
+      if (nextLevel === null || (onFoot && !room(next, nextLevel))) return false;
       if (elevation.cliffs) {
         if (level !== nextLevel && (level === null || !crossesLink(previous, next))) return false;
         level = nextLevel;
@@ -163,33 +174,61 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     return true;
   }
 
-  // Give a directly steered player room for their feet and the exposed earth
-  // below the grass lip. Probe the real curve, not water, trees or a free link.
-  function bank(p: Point, dx: number, dy: number, lead = 0): number {
-    const level = elevation.heightAt(p.x, p.y);
-    if (level === null) return 0;
-    const reach = (dy < 0 ? 28 : dx ? 23 : 14) + lead;
+  // Probe the real curve, not water, trees or a free link. The exposed
+  // earth extends much farther down the screen than up or to the sides.
+  function bank(p: Point, level: Tier, dx: number, dy: number, lead = 0): number {
+    const reach = (dy < 0 ? (elevation.cliffs ? 26 : 28) : dx ? 23 : 14) + lead;
     let ahead = { x: p.x + dx * reach, y: p.y + dy * reach };
     let tier = elevation.heightAt(ahead.x, ahead.y);
     if (tier === null || tier === level) return 0;
     if (tier < level) {
-      ahead = { x: p.x + dx * 11, y: p.y + dy * 11 };
+      const lip = elevation.cliffs ? (dx ? 20 : 12) + lead : 11;
+      ahead = { x: p.x + dx * lip, y: p.y + dy * lip };
       tier = elevation.heightAt(ahead.x, ahead.y);
       if (tier === null || tier >= level) return 0;
     }
     // At a curved join the probe can already see the next bank while
     // the feet are still a full cell short of its take-off cell.
-    if (elevation.cliffs && cellAt(p) !== cellAt(ahead) && elevation.blueprint.heightAt(cellAt(ahead)) === level)
+    if (
+      lead &&
+      elevation.cliffs &&
+      cellAt(p) !== cellAt(ahead) &&
+      elevation.blueprint.heightAt(cellAt(ahead)) === level
+    )
       return 0;
     if (elevation.cliffs ? crossesLink(p, ahead) : edge(p, ahead)) return 0;
     return tier - level;
   }
 
+  // Test support at the destination, not the signs of the input axes.
+  // Routes and free steering then see the same wall, even on curved joins.
+  function room(p: Point, level: Tier): boolean {
+    if (!elevation.cliffs || elevation.nearCliff?.(p.x, p.y) === false) return true;
+    if (!DIRECTIONS.some(([dx, dy]) => bank(p, level, dx, dy))) return true;
+    // A foot may overhang the neighbouring curve while the boards support
+    // it. The segment test still requires crossing the exact open arc.
+    for (const { lower, upper } of elevation.blueprint.ramps ?? []) if (onStairs(p, lower, upper)) return true;
+    for (const { low, high } of stairs.values()) if (onStairs(p, low, high)) return true;
+    return false;
+  }
+  function walkable(x: number, y: number): boolean {
+    const p = { x, y };
+    const level = levelAt(p);
+    return level !== null && room(p, level);
+  }
+  const walkSegment = (a: Point, b: Point) => segment(a, b, true);
+
   function manualStep(a: Point, b: Point): boolean {
+    if (elevation.cliffs && walkable(a.x, a.y)) return walkSegment(a, b);
+    // Preserve square-edge steering on v4 and allow backing out of a
+    // margin if a stair is removed underfoot.
     if (!segment(a, b)) return false;
-    // Only guard the inward component: allow gliding alongside a bank,
-    // backing out of the margin and leaving stairs in either direction.
-    return !(b.x !== a.x && bank(a, Math.sign(b.x - a.x), 0)) && !(b.y !== a.y && bank(a, 0, Math.sign(b.y - a.y)));
+    const level = elevation.heightAt(a.x, a.y);
+    if (level === null) return false;
+    return (
+      !(b.x !== a.x && bank(a, level, Math.sign(b.x - a.x), 0)) &&
+      !(b.y !== a.y && bank(a, level, 0, Math.sign(b.y - a.y)))
+    );
   }
 
   // The outer boards are wider than the grid. Steer a straight approach
@@ -249,20 +288,29 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     const anchor = cellCenter(fromCell);
     const towardX = Math.sign(to.x - anchor.x);
     const towardY = Math.sign(to.y - anchor.y);
-    const uphill = elevation.blueprint.heightAt(toCell)! > elevation.blueprint.heightAt(fromCell)!;
+    const origin = elevation.blueprint.heightAt(fromCell)!;
+    const tier = elevation.blueprint.heightAt(toCell)!;
     // Take off just before contact. Descents are deliberate and start at the lip.
-    if (uphill) {
-      if (bank(from, towardX, towardY, 4) !== 1) return;
+    if (tier > origin) {
+      if (bank(from, origin, towardX, towardY, 4) !== 1) return;
     } else {
       const distanceToEdge = towardX
         ? CELL_W / 2 - (from.x - anchor.x) * towardX
         : CELL_H / 2 - (from.y - anchor.y) * towardY;
-      if (distanceToEdge > 17) return;
+      if (distanceToEdge > 17 && (!elevation.cliffs || bank(from, origin, towardX, towardY, 1) !== -1)) return;
     }
     // Keep the approach line instead of snapping sideways to a grid centre.
     if (towardX) to.y = from.y;
     else to.x = from.x;
-    if (levelAt(to) !== elevation.blueprint.heightAt(toCell)) return;
+    // A cell centre is only 18px from a straight front edge. On descent
+    // that's still on the painted earth. Finish on grass in the same cell,
+    // checking the entire extended flight below as usual.
+    if (levelAt(to) !== tier) return;
+    while (!room(to, tier)) {
+      to.x += towardX;
+      to.y += towardY;
+      if (cellAt(to) !== toCell || levelAt(to) !== tier) return;
+    }
     const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2));
     for (let i = 1; i < n; i++) {
       const q = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
@@ -273,5 +321,16 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     return to;
   }
 
-  return { lookup, findStair, canPlaceConnector, segment, manualStep, stairGuide, jumpTarget, jumpLanding };
+  return {
+    lookup,
+    findStair,
+    canPlaceConnector,
+    segment,
+    walkable,
+    walkSegment,
+    manualStep,
+    stairGuide,
+    jumpTarget,
+    jumpLanding,
+  };
 }

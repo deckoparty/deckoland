@@ -5,11 +5,6 @@ import type { Point } from '../shared/map';
 type IsClear = (x: number, y: number) => boolean;
 type Edge = (from: Point, to: Point) => boolean;
 const SWEEP_STEP = 1.6;
-const CONTACT_RADIUS = 3.5;
-const SAMPLE = Array.from({ length: 16 }, (_, i) => {
-  const angle = (i * Math.PI) / 8;
-  return { x: Math.cos(angle), y: Math.sin(angle) };
-});
 
 export interface Movement {
   x: number;
@@ -26,7 +21,7 @@ function advance(p: Point, x: number, y: number, clear: IsClear): number {
   }
   let lo = 0;
   let hi = 1;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 9; i++) {
     const m = (lo + hi) / 2;
     if (clear(p.x + x * m, p.y + y * m)) lo = m;
     else hi = m;
@@ -36,53 +31,43 @@ function advance(p: Point, x: number, y: number, clear: IsClear): number {
   return lo;
 }
 
-/** Unit vector pointing into a solid edge, estimated from the same geometry as collision. */
-function contactNormal(p: Point, clear: IsClear): Point | null {
-  let x = 0;
-  let y = 0;
-  for (const d of SAMPLE) {
-    if (!clear(p.x + CONTACT_RADIUS * d.x, p.y + CONTACT_RADIUS * d.y)) {
-      x += d.x;
-      y += d.y;
-    }
-  }
-  const length = Math.hypot(x, y);
-  return length < 0.1 ? null : { x: x / length, y: y / length };
-}
-
+// Find the closest clear heading on each side of the intended step. A fixed
+// ring of blocked samples quantizes the normal and can swallow small stick
+// inputs, especially at corners where a second wall biases the estimate.
 function glide(p: Point, x: number, y: number, clear: IsClear): void {
-  const n = contactNormal(p, clear);
-  if (n) {
-    const into = Math.max(0, x * n.x + y * n.y);
-    const sx = x - into * n.x;
-    const sy = y - into * n.y;
-    const tangent = Math.hypot(sx, sy);
-    // A square hit should stop cleanly, not pick a random side at a symmetric edge.
-    if (tangent <= Math.hypot(x, y) * 0.13) return;
-    if (clear(p.x + sx, p.y + sy)) {
-      p.x += sx;
-      p.y += sy;
-      return;
-    }
-    // A sampled normal can read a curved edge as perfectly tangent when the
-    // next footstep is still inside the curve. Allow a short outward slant.
-    const ox = sx * 0.96 - n.x * tangent * 0.24;
-    const oy = sy * 0.96 - n.y * tangent * 0.24;
-    const limit = Math.min(1, tangent / Math.hypot(ox, oy));
-    const vx = ox * limit;
-    const vy = oy * limit;
-    if (vx * x + vy * y > 0 && clear(p.x + vx, p.y + vy)) {
-      p.x += vx;
-      p.y += vy;
-      return;
-    }
+  // Test the actual scaled step: on a round root a longer probe can
+  // appear clear even though the shorter stride still cuts into the root.
+  function step(angle: number) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const speed = Math.min(1, c * 1.4);
+    return { x: p.x + (x * c - y * s) * speed, y: p.y + (y * c + x * s) * speed };
   }
-  // Two nearby surfaces can erase a useful sampled normal. Keep the best clear
-  // input axis in that case, with deterministic order and no lateral drift.
-  const xClear = !!x && clear(p.x + x, p.y);
-  const yClear = !!y && clear(p.x, p.y + y);
-  if (xClear && (!yClear || Math.abs(x) >= Math.abs(y))) p.x += x;
-  else if (yClear) p.y += y;
+  function turn(side: number): number {
+    const free = (angle: number) => {
+      const q = step(angle * side);
+      return clear(q.x, q.y);
+    };
+    for (let i = 1; i <= 6; i++) {
+      let hi = (i * Math.PI) / 12;
+      if (!free(hi)) continue;
+      let lo = ((i - 1) * Math.PI) / 12;
+      for (let j = 0; j < 7; j++) {
+        const mid = (lo + hi) / 2;
+        if (free(mid)) hi = mid;
+        else lo = mid;
+      }
+      return hi;
+    }
+    return Infinity;
+  }
+  const right = turn(1);
+  const left = turn(-1);
+  // No forward exit, or a square hit with no preferred side.
+  if (right === left) return;
+  const q = step(right < left ? right : -left);
+  p.x = q.x;
+  p.y = q.y;
 }
 
 export function moveAgainstObstacles(start: Point, dx: number, dy: number, clear: IsClear, edge?: Edge): Movement {

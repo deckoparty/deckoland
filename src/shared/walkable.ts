@@ -1,5 +1,7 @@
 // Shared geometry: free landscaping is checked against the same scenery and water as walking.
 import { CLIMB_FOOTPRINT } from './climb';
+import { onStairs } from './elevation-movement';
+import { nearContours } from './grid-terrain';
 import { HUT_FOOTPRINT } from './hut';
 import { houseFootprint, onIsland } from './island';
 import { inRect } from './map';
@@ -73,6 +75,30 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
     return !blocked && !rooted && !sceneryBlocked(x, y, shrubs);
   }
 
+  // Keep the map's point test for garden cells, fishing and old saves.
+  // On grid islands the two feet and the ends of their shadow need dry
+  // ground too. Sample the actual water mask, including the bridge cutout.
+  const nearWater = grid && nearContours([...grid.land.rings, ...grid.river.rings, ...grid.pond.rings], 28);
+  function footing(x: number, y: number, slots: readonly number[] = allSlots): boolean {
+    if (!clear(x, y, slots)) return false;
+    // The middle of the bridge can be far from either riverbank.
+    if (!nearWater || (!nearWater(x, y) && !inRect(BRIDGE_LANDING, x, y))) return true;
+    if (
+      !isWater(x - 28, y) &&
+      !isWater(x + 28, y) &&
+      !isWater(x - 20, y - 7) &&
+      !isWater(x + 20, y - 7) &&
+      !isWater(x - 20, y + 7) &&
+      !isWater(x + 20, y + 7) &&
+      !isWater(x, y - 9) &&
+      !isWater(x, y + 9)
+    )
+      return true;
+    // Some fixed stairs run down a single 44px-wide bank. The boards
+    // support both feet there, but never open a submerged centre point.
+    return elevation?.blueprint.ramps.some(({ lower, upper }) => onStairs({ x, y }, lower, upper, 20)) ?? false;
+  }
+
   /** A painted door is an interaction anchor, not necessarily a safe place to stand. */
   function arrival(spot: Point, walkable = clear): Point {
     if (walkable(spot.x, spot.y)) return { ...spot };
@@ -95,6 +121,7 @@ export function createWalkable({ shore, gardenShore, river, pond, roots, shrubs,
     isWater,
     waterAt,
     clear,
+    footing,
     arrival,
     elevation,
     // Do not feed new western coastal cells into v1's existing vegetation/gardening recipe.

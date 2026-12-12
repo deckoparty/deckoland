@@ -49,6 +49,35 @@ test('inlet: a curved bank leaves room for take-off and the wide stair guides fe
   }
 });
 
+test('the river supports both feet and a click below a cliff finishes beyond the visible earth', () => {
+  const { elevation, walking, ground } = island(TERRAIN_PRESETS[0].recipe);
+  const move = createElevationMovement(elevation, ground, walking.footing);
+  expect(walking.clear(857, 604)).toBe(true);
+  expect(walking.isWater(859, 604)).toBe(true);
+  expect(move.walkable(840, 604)).toBe(false);
+  expect(move.walkable(829, 604)).toBe(true);
+  expect(move.walkable(920, 554)).toBe(false);
+  expect(move.walkable(920, 541)).toBe(true);
+  expect(move.walkSegment({ x: 790, y: 486 }, { x: 1073, y: 486 })).toBe(true);
+
+  const from = { x: 535, y: 240 };
+  const dirt = { x: 535, y: 188 };
+  expect(move.segment(from, dirt)).toBe(true);
+  expect(move.walkSegment(from, dirt)).toBe(false);
+  expect(move.manualStep({ x: 535, y: 207 }, { x: 535, y: 206 })).toBe(false);
+  const route = plan(from, dirt, move.walkable, move.walkSegment);
+  expect(route.at(-1)!.y).toBeGreaterThan(206);
+  expect(route.every((p, i) => move.walkSegment(route[i - 1] ?? from, p))).toBe(true);
+
+  const lip = { x: 535, y: 165 };
+  const to = move.jumpTarget(lip, 0, 1, 'down')!;
+  const landing = move.jumpLanding(lip, cellAt(lip), to)!;
+  expect(cellAt(landing)).toBe(to);
+  expect(landing.x).toBe(lip.x);
+  expect(landing.y).toBeGreaterThan(206);
+  expect(move.walkable(landing.x, landing.y)).toBe(true);
+});
+
 test('the chart colour samples cover three separate heights on the waterfall island', () => {
   const { elevation } = island(TERRAIN_PRESETS[1].recipe);
   expect([770, 240, -184].map((y) => elevation.heightAt(120, y))).toEqual([0, 1, 2]);
@@ -95,7 +124,7 @@ for (const { recipe } of TERRAIN_PRESETS) {
     // used to leave a one-cell pinch across the last open patch.
     for (const k of [0, 3, 6, 11, 22, 47, 51]) {
       const seed = k ? (k * 104729 + 1).toString(16).padStart(32, '0') : recipe.seed;
-      const { elevation, bp, garden, clear, movement } = island({ ...recipe, seed });
+      const { elevation, bp, garden, clear, movement, walking, ground } = island({ ...recipe, seed });
       expect(bp.version).toBe(5);
       expect(bp.heightAt(bp.anchors.north!)).toBe(2);
       expect(bp.heightAt(bp.anchors.pond!)).toBe(2);
@@ -111,7 +140,9 @@ for (const { recipe } of TERRAIN_PRESETS) {
       for (const route of Object.values(bp.starterRoutes))
         expect(route.every((id, i) => !i || bp.canWalkEdge(route[i - 1]!, id))).toBe(true);
       const { segment } = movement();
+      const { walkSegment } = createElevationMovement(elevation, ground, walking.footing);
       for (const { upper, lower } of bp.ramps) {
+        expect(walkSegment(cellCenter(lower), cellCenter(upper))).toBe(true);
         expect(segment(cellCenter(upper), cellCenter(lower))).toBe(true);
         expect(segment(cellCenter(lower), cellCenter(upper))).toBe(true);
       }

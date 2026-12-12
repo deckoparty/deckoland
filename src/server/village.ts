@@ -743,7 +743,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       const movement = createElevationMovement(
         elevation,
         space.ground,
-        (a, b) => layout.walking.clear(a, b, slots) && !layout.garden.blockedByObject(space.ground, a, b),
+        (a, b) => layout.walking.footing(a, b, slots) && !layout.garden.blockedByObject(space.ground, a, b),
       );
       const landing =
         !isIndoors(user, time) && !player.riding && intent.sequence === sequence + 1

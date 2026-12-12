@@ -1081,7 +1081,7 @@ export class VillageScene extends Phaser.Scene {
       dy = next.y - game.p.y;
       if (
         Math.hypot(dx, dy) < speed * dt + 1.6 &&
-        (elevation?.segment(game.p, next) ?? visibleLine(game.p, next, (a, b) => game.isClear(a, b)))
+        (elevation?.walkSegment(game.p, next) ?? visibleLine(game.p, next, (a, b) => game.isClear(a, b)))
       ) {
         game.p = { x: next.x, y: next.y };
         game.route.shift();
@@ -1117,7 +1117,7 @@ export class VillageScene extends Phaser.Scene {
       along,
       down,
       (a, b) => game.isClear(a, b),
-      next || guide ? elevation?.segment : elevation?.manualStep,
+      next || guide ? elevation?.walkSegment : elevation?.manualStep,
     );
     game.p.x = position.x;
     game.p.y = position.y;
