@@ -23,6 +23,7 @@ import { type ImportVillageMessage, MAX_VILLAGE_IMPORT_BYTES } from '../../src/s
 import { islandDay, islandSeason } from '../../src/shared/seasons';
 import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 import { HOME_SPOTS, villageMap } from '../../src/shared/village';
+import { deliveredCode } from '../email-outbox';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const tmp = await mkdtemp(path.join(tmpdir(), 'decko-wrangler-'));
@@ -858,6 +859,61 @@ async function cookieFor(id: string): Promise<string> {
     .sign(new TextEncoder().encode(sessionKey));
   return `deckoland-session=${jwt}`;
 }
+
+test.skipIf(!!supplied)(
+  'Decko Party creates a session only after same-origin single-use email verification',
+  async () => {
+    await start();
+    const local = origin.replace('127.0.0.1', 'localhost');
+    const post = (action: string, data: unknown, headers: Record<string, string> = {}) =>
+      fetch(`${local}/auth/email/${action}`, {
+        method: 'POST',
+        headers: { Origin: local, 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(data),
+      });
+    const state = (Cookie: string) =>
+      fetch(`${local}/api/account`, { headers: { Cookie } }).then((r) => r.json() as Promise<AccountState>);
+    const cookie = (r: Response, name: string) =>
+      r.headers
+        .getSetCookie()
+        .find((v) => v.startsWith(`deckoland-${name}=`))!
+        .split(';')[0]!;
+    const email = `${randomUUID()}@example.org`;
+    expect((await post('request', { email }, { Origin: 'https://decko.party' })).status).toBe(403);
+    expect((await post('request', { email: 'not an address' })).status).toBe(400);
+    expect((await post('request', { email, extra: 'a'.repeat(2000) })).status).toBe(400);
+    const sent = await post('request', { email: ` ${email.toUpperCase()} ` });
+    expect(sent.status).toBe(204);
+    expect(sent.headers.get('cache-control')).toContain('no-store');
+    expect(sent.headers.get('set-cookie')).toContain('HttpOnly');
+    const challenge = cookie(sent, 'challenge');
+    expect((await state(challenge)).signedIn).toBe(false);
+    const throttle = await post('request', { email });
+    expect(throttle.status).toBe(429);
+    const code = await deliveredCode(email);
+    expect(log.join('')).toContain('login@decko.party');
+    expect((await post('verify', { code })).status).toBe(400);
+    expect((await post('verify', { code }, { Cookie: challenge, Origin: 'https://decko.party' })).status).toBe(403);
+    const verify = () => post('verify', { code }, { Cookie: challenge });
+    const race = await Promise.all([verify(), verify()]);
+    expect(race.map((r) => r.status).sort()).toEqual([204, 401]);
+    const Cookie = cookie(race.find((r) => r.ok)!, 'session');
+    const account = await state(Cookie);
+    expect(account).toMatchObject({ signedIn: true, provider: 'decko', worlds: [], solo: [] });
+    expect(JSON.stringify(account)).not.toContain(email);
+    expect((await verify()).status).toBe(401);
+    await fetch(`${local}/auth/logout`, { method: 'POST', headers: { Origin: local, Cookie } });
+    expect((await state(Cookie)).signedIn).toBe(false);
+
+    const other = `${randomUUID()}@example.org`;
+    const next = cookie(await post('request', { email: other }), 'challenge');
+    const valid = await deliveredCode(other);
+    const wrong = valid === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) expect((await post('verify', { code: wrong }, { Cookie: next })).status).toBe(401);
+    expect((await post('verify', { code: valid }, { Cookie: next })).status).toBe(401);
+  },
+  30000,
+);
 
 test.skipIf(!!supplied)(
   'account solo writes are private, scoped, bounded and revision checked',

@@ -844,8 +844,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     buttonEl('copyProfileInvite').hidden = !online || (!saved && !linkable);
     const sync = buttonEl('profileSync');
     const canCopy = !online && !!scope && !game.cloud;
-    const passkeyLogin = !!decko && supported;
-    const canLogin = !signedIn && (online ? !google && passkeyLogin : google || passkeyLogin);
+    const canLogin = !signedIn && (online ? !google && decko : google || decko);
     sync.hidden = !canCopy && !canLogin;
     sync.textContent = canCopy ? '계정에 복사' : '월드 목록에서 로그인';
     const link = buttonEl('profileGoogle');
@@ -853,7 +852,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     link.textContent = !signedIn
       ? 'Google로 로그인'
       : provider === 'decko'
-        ? 'Decko 계정에 연결'
+        ? 'Decko Party 계정에 연결'
         : 'Google 계정에 연결';
     link.disabled = game.netStatus !== 'online';
     button.hidden = !online || !supported || linkable;
@@ -876,8 +875,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           ? `${game.accountLabel}에 이 주민을 연결하면 다른 기기에서도 이어갈 수 있어요.`
           : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어요.';
     } else if (canLogin) {
-      help.textContent =
-        '로그인한 뒤 이 마을을 다시 열어 계정에 연결하세요. 마을 패스키만 등록해도 초대 링크로 돌아올 수 있어요.';
+      help.textContent = '로그인한 뒤 이 마을을 다시 열어 계정에 연결하세요.';
     } else {
       help.textContent = !supported
         ? '패스키를 지원하는 브라우저에서 보안 연결(HTTPS)로 열어 주세요.'

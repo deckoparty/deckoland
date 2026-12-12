@@ -334,7 +334,7 @@ export class Game {
   passkeySession?: string;
   account = offlineAccount;
   get accountLabel() {
-    return this.account.provider === 'decko' ? `Decko 계정 · ${this.account.scope?.slice(0, 8)}` : 'Google 계정';
+    return this.account.provider === 'decko' ? `Decko Party 계정 · ${this.account.scope?.slice(0, 8)}` : 'Google 계정';
   }
   accountJoined = false;
   accountLinked = false;

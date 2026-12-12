@@ -393,6 +393,22 @@ input[type="checkbox"] {
 .account-heading h2 {
   margin: 0;
 }
+#email-options {
+  justify-content: space-between;
+}
+#email-status {
+  color: #733b2a;
+  margin: 6px 0 0;
+  font-size: 14px;
+  word-break: keep-all;
+}
+#email-hint {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 5px 0 8px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 #account-help:not(:empty) {
   margin: 5px 0 10px;
   line-height: 1.5;

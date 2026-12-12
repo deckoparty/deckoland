@@ -1,5 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import { virtualPasskey } from './passkey';
+import { EMAIL_RESEND_SECONDS } from '../../src/shared/account';
+import { deliveredCode } from '../email-outbox';
+
+async function signIn(page: Page, email = `${randomUUID()}@example.org`, seen = new Set<string>()) {
+  await page.getByRole('textbox', { name: '이메일', exact: true }).fill(email);
+  await page.getByRole('button', { name: '인증번호 받기' }).click();
+  const code = page.getByRole('textbox', { name: '인증번호', exact: true });
+  await expect(code).toBeFocused();
+  await expect(page.locator('#email-resend')).toBeDisabled();
+  await code.fill(await deliveredCode(email, seen));
+  await code.press('Enter');
+  await expect(page.locator('#account-sign-out')).toBeVisible();
+  await expect(page.locator('#login-code')).toHaveValue('');
+}
 
 async function menu(page: Page, name: string) {
   await page.getByRole('button', { name: '메뉴', exact: true }).click();
@@ -11,12 +25,16 @@ async function rename(page: Page, name: string) {
   await page.getByRole('button', { name: '이름 저장' }).click();
 }
 
-test('Decko passkey resumes a private island and the same shared resident without transferring browser saves @smoke', async ({
+test('Decko Party email sign-in resumes a private island and the same shared resident without transferring browser saves @smoke', async ({
   browser,
   page,
   baseURL,
 }, info) => {
-  const first = await virtualPasskey(page);
+  const email = `${randomUUID()}@example.org`;
+  const delivered = new Set<string>();
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', { value: undefined });
+  });
   const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 650 }, hasTouch: true });
   try {
     await page.goto('/?test&intro');
@@ -33,13 +51,8 @@ test('Decko passkey resumes a private island and the same shared resident withou
       );
     });
     await page.reload();
-    const options = page.waitForResponse((r) => r.url().endsWith('/auth/decko/register'));
-    await page.locator('#decko-register').click();
-    await expect(page.locator('#account-sign-out')).toBeVisible({ timeout: 10000 });
-    expect(await (await options).json()).toMatchObject({
-      rp: { id: 'localhost' },
-      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-    });
+    await signIn(page, email, delivered);
+    const readyAt = Date.now() + EMAIL_RESEND_SECONDS * 1000;
     await expect(page.locator('#worlds-account .world-row')).toHaveCount(0);
     await page.locator('#worlds-solo .world-row').click();
     await menu(page, '내 덱코');
@@ -65,14 +78,10 @@ test('Decko passkey resumes a private island and the same shared resident withou
     await expect(page.locator('#worlds-account .world-row')).toHaveCount(2);
 
     const second = await phone.newPage();
-    const restored = await virtualPasskey(second);
-    const { credentials } = await first.cdp.send('WebAuthn.getCredentials', { authenticatorId: first.authenticatorId });
-    await restored.cdp.send('WebAuthn.addCredential', {
-      authenticatorId: restored.authenticatorId,
-      credential: credentials[0]!,
-    });
     await second.goto('/?test&intro');
-    await second.locator('#decko-login').tap();
+    // Use the same resend budget as production. A new browser needs a fresh delivery.
+    await new Promise((resolve) => setTimeout(resolve, Math.max(readyAt - Date.now(), 0)));
+    await signIn(second, email.toUpperCase(), delivered);
     await expect(second.locator('#worlds-account .world-row')).toHaveCount(2, { timeout: 10000 });
     await second.screenshot({ path: info.outputPath('decko-account-phone.png'), animations: 'disabled' });
     await second.locator('#worlds-account').getByText('구름 마을').tap();
@@ -109,12 +118,11 @@ test('Decko passkey resumes a private island and the same shared resident withou
     const session = (await phone.cookies()).find((c) => c.name === 'deckoland-session')!;
     expect(session.httpOnly).toBe(true);
     await second.locator('#account-sign-out').click();
-    await expect(second.locator('#decko-login')).toBeVisible();
-    // Even the previous fixture cookie no longer grants access after logout.
+    await expect(second.locator('#login-email')).toBeVisible();
     await phone.addCookies([session]);
     expect((await (await second.request.get('/api/account')).json()).signedIn).toBe(false);
     await second.reload();
-    await expect(second.locator('#decko-login')).toBeVisible();
+    await expect(second.locator('#login-email')).toBeVisible();
     await expect(second.locator('.world-row')).toHaveCount(0);
     expect(await second.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
   } finally {
@@ -122,13 +130,41 @@ test('Decko passkey resumes a private island and the same shared resident withou
   }
 });
 
+test('a phone can correct an address, retry a failed send, and enter the received code @smoke', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '월드 목록 · 로그인' }).click();
+  const email = `${randomUUID()}@example.org`;
+  const field = page.getByRole('textbox', { name: '이메일', exact: true });
+  await expect(page.getByText(/패스키|비밀번호/).filter({ visible: true })).toHaveCount(0);
+  await field.fill(email);
+  await page.route('**/auth/email/request', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await field.press('Enter');
+  await expect(page.locator('#email-status')).toContainText('보낼 수 없어요');
+  await field.press('Enter');
+  const code = page.locator('#login-code');
+  await expect(code).toBeFocused();
+  await expect(page.locator('#email-submit')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('email-phone.png'), animations: 'disabled' });
+  const sent = await deliveredCode(email);
+  await code.fill(sent === '000000' ? '123456' : '000000');
+  await code.press('Enter');
+  await expect(page.locator('#email-status')).toContainText('맞지 않거나');
+  await page.locator('#email-change').click();
+  await expect(field).toBeFocused();
+  await expect(code).toHaveValue('');
+  await signIn(page);
+  await expect(page.locator('#account-solo')).toBeVisible();
+});
+
 test('a new account island retries a failed save and never falls back to a guest save after logout', async ({
   page,
 }) => {
-  await virtualPasskey(page);
   await page.goto('/');
   await page.getByRole('button', { name: '월드 목록 · 로그인' }).click();
-  await page.locator('#decko-register').click();
+  await signIn(page);
   await page.locator('#account-solo').click();
   await page.locator('#arrival-name').fill('찻잎');
   await page.locator('#world-name').fill('동백섬');
@@ -151,14 +187,13 @@ test('a new account island retries a failed save and never falls back to a guest
   const elsewhere = await page.context().newPage();
   await elsewhere.goto('/?intro');
   await elsewhere.locator('#account-sign-out').click();
-  await expect(elsewhere.locator('#decko-login')).toBeVisible();
+  await expect(elsewhere.locator('#login-email')).toBeVisible();
   await rename(page, '미저장');
   await expect(page.locator('#saveDetails')).toContainText('세션이 끝났어요');
   expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
 });
 
 test('an existing guest links only by explicit confirmation after Decko login', async ({ page }) => {
-  await virtualPasskey(page);
   await page.goto('/?intro');
   await page.locator('#arrival-new').click();
   await page.locator('#world-name').fill('기존 공유섬');
@@ -166,14 +201,13 @@ test('an existing guest links only by explicit confirmation after Decko login', 
   await page.locator('#world-submit').click();
   await menu(page, '내 덱코');
   await page.locator('#profileSync').click();
-  await page.locator('#decko-register').click();
-  await expect(page.locator('#account-sign-out')).toBeVisible();
+  await signIn(page);
   await expect(page.locator('#worlds-account .world-row')).toHaveCount(0);
   await page.locator('#worlds-shared .world-row').click();
   await menu(page, '내 덱코');
   await expect(page.locator('#profileName')).toHaveValue('가지');
   expect((await (await page.request.get('/api/account')).json()).worlds).toHaveLength(0);
-  await page.getByRole('button', { name: 'Decko 계정에 연결' }).click();
+  await page.getByRole('button', { name: 'Decko Party 계정에 연결' }).click();
   await expect(page.locator('#profileGoogleStatus')).toContainText('연결됐어요');
   await page.keyboard.press('Escape');
   await menu(page, '월드 나가기');
