@@ -69,7 +69,7 @@ for (const hasTouch of [false, true]) {
   test.describe(hasTouch ? 'touch cliff traversal' : 'keyboard cliff traversal', () => {
     test.use({ hasTouch, reducedMotion: 'reduce' });
 
-    test('walking hops up once; dropping back down still requires a button', async ({ page }, info) => {
+    test('steering alone hops up and back down, charging once each way', async ({ page }, info) => {
       const id = 'e9553817880e93a3b5c1113df5d3a0f5';
       const map = { version: 4, seed: id, family: 'inlet' } as const;
       // A dry ground-to-shelf boundary north of the inlet village, away from natural ramps.
@@ -112,44 +112,32 @@ for (const hasTouch of [false, true]) {
           { timeout: 25_000 },
         )
         .toBe(true);
-      const jump = page.getByRole('button', { name: '뛰어넘기' });
       expect(cellAt((await state()).p)).toBe(low);
       expect((await state()).hunger).toBe(before.hunger);
       const touch = hasTouch && (await page.context().newCDPSession(page));
-      if (touch) {
-        const pad = (await page.locator('#joystick').boundingBox())!;
-        await touch.send('Input.dispatchTouchEvent', {
-          type: 'touchStart',
-          touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height * 0.15 }],
-        });
-      } else await page.keyboard.down('ArrowUp');
-      try {
-        await page.waitForFunction(() => window.deckoTest.get().p.y < 108);
-      } finally {
-        if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        else await page.keyboard.up('ArrowUp');
-      }
-      expect(cellAt((await state()).p)).toBe(high);
+      const cross = async (key: 'ArrowUp' | 'ArrowDown') => {
+        const up = key === 'ArrowUp';
+        if (touch) {
+          const pad = (await page.locator('#joystick').boundingBox())!;
+          await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height * (up ? 0.15 : 0.85) }],
+          });
+        } else await page.keyboard.down(key);
+        try {
+          await expect.poll(async () => cellAt((await state()).p), { intervals: [50] }).toBe(up ? high : low);
+        } finally {
+          if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          else await page.keyboard.up(key);
+        }
+      };
+      await cross('ArrowUp');
       expect((await state()).hunger).toBe(before.hunger - 4);
-      await expect(jump).toBeHidden();
-      await page.keyboard.down('ArrowDown');
-      try {
-        await expect(jump).toBeVisible();
-        await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
-      } finally {
-        await page.keyboard.up('ArrowDown');
-      }
-      const lip = await state();
-      expect(lip.p.y).toBeLessThan(100);
-      expect(lip.hunger).toBe(before.hunger - 4);
-      await page.screenshot({ path: info.outputPath('terrace-edge.png') });
-      if (hasTouch) await jump.tap();
-      else await page.keyboard.press('Space');
-      await expect.poll(async () => cellAt((await state()).p)).toBe(low);
+      await cross('ArrowDown');
       expect((await state()).hunger).toBe(before.hunger - 8);
       await expect(fullness).toHaveAttribute('aria-valuenow', '72');
       await expect(page.locator('#hungerValue')).toHaveText('72');
-      await expect(jump).toBeHidden();
+      await page.screenshot({ path: info.outputPath('terrace-return.png') });
     });
   });
 }

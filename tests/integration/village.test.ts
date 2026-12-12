@@ -1013,7 +1013,7 @@ test.skipIf(!!supplied)('a solo import is all or nothing and keeps a local recov
   expect(reopened.self.pocket).toEqual(imported.self.pocket);
 });
 
-test('a shared uphill hop keeps its approach line and a retried receipt only costs four', async () => {
+test('shared hops keep their approach line and cost four each way even with a retry', async () => {
   await start();
   const room = randomUUID().replaceAll('-', '');
   const initial = {
@@ -1053,6 +1053,11 @@ test('a shared uphill hop keeps its approach line and a retried receipt only cos
     expect(reply).toMatchObject({ ok: true, x: 491, y: 162, sequence: 1 });
     expect(reply.hunger).toBeCloseTo(66, 1);
   }
+  player.move(491, 164);
+  player.send({ type: 'elevation-jump', from: 307, to: 374, sequence: 2 });
+  const drop = await player.get('elevation-jump-result');
+  expect(drop).toMatchObject({ ok: true, x: 491, y: 204, sequence: 2 });
+  expect(drop.hunger).toBeCloseTo(62, 1);
 });
 
 test('gathering tools and stone stock remain private and persist with the shared rock cooldown', async () => {

@@ -95,7 +95,7 @@ export class VillageScene extends Phaser.Scene {
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
   private idleStall = 0;
-  private attemptedClimb?: number;
+  private attemptedJump?: number;
   private footpath!: Footpath;
   private wallContact = false;
   private wallGap = Infinity;
@@ -1065,12 +1065,12 @@ export class VillageScene extends Phaser.Scene {
     // Never turn a waypoint, released stick or residual velocity into a paid hop.
     const steering = !next && (x !== 0 || y !== 0);
     const guide = steering && elevation?.stairGuide(game.p, x, y);
-    const climb = steering && !guide && game.canJump ? elevation?.jumpTarget(game.p, x, y, 'up') : undefined;
-    if (climb !== this.attemptedClimb) {
+    const jump = steering && !guide && game.canJump ? elevation?.jumpTarget(game.p, x, y) : undefined;
+    if (jump !== this.attemptedJump) {
       // A rejected request (including hunger) must not retry every frame.
-      this.attemptedClimb = climb;
-      if (climb !== undefined) {
-        game.jump(climb, elevation);
+      this.attemptedJump = jump;
+      if (jump !== undefined && elevation) {
+        game.jump(jump, elevation);
         if (game.hopVisual || game.jumpPending) return;
       }
     }

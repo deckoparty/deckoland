@@ -1326,11 +1326,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
-  const elevationJump = buttonEl('elevationJump');
-  elevationJump.onclick = () => {
-    focusCanvas();
-    game.jump();
-  };
 
   // Reuse the same cached drawings as the island map and bag, including the player's chosen roof.
   const actionArt = el('actionArt');
@@ -1350,8 +1345,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     farmIndex: number | undefined,
     nearPlace: string | null,
   ): void {
-    if (!game.screenOf || (buttonEl('go').hidden && elevationJump.hidden))
-      return void actions.removeAttribute('data-floating');
+    if (!game.screenOf || buttonEl('go').hidden) return void actions.removeAttribute('data-floating');
     let target: Point | undefined;
     const cell = landIndex ?? farmIndex;
     if (cell !== undefined && cell >= 0) target = cellCenter(cell);
@@ -1660,8 +1654,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   function refresh(sky: Sky): void {
     start.ready();
     showSaveIssue();
-    const jumpTarget = game.jumpTarget();
-    elevationJump.hidden = jumpTarget === undefined;
     syncChat();
     const near = game.near();
     if (game.friendChat && game.netStatus === 'online' && el('chatStatus').textContent) {
@@ -1805,8 +1797,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('stage').classList.toggle('in-focus', game.indoors);
     if (APP_MODE) {
       if (game.indoors) stage.classList.remove('app-excursion');
-      if (buttonEl('go').hidden) placeActionBubble(jumpTarget, undefined, null);
-      else placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
+      placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
     }
     el('stage').classList.toggle('low-motion', game.state.lowMotion);
     const progress = game.homeIncomeProgress(now);

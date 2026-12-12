@@ -259,17 +259,18 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     }
   }
 
-  function jumpTarget(p: Point, x: number, y: number, direction: 'up' | 'down'): number | undefined {
+  function jumpTarget(p: Point, x: number, y: number): number | undefined {
     const from = cellAt(p);
     const level = elevation.blueprint.heightAt(from);
     const length = Math.hypot(x, y);
     if (from < 0 || level === null || !length) return;
-    const target = direction === 'up' ? level + 1 : level - 1;
     for (const [dx, dy] of DIRECTIONS) {
       // A diagonal may approach either bank; a glancing input should slide.
       if (dx * x + dy * y < length * 0.6) continue;
       const to = cellAt({ x: p.x + dx * CELL_W, y: p.y + dy * CELL_H });
-      if (to >= 0 && elevation.blueprint.heightAt(to) === target && jumpLanding(p, from, to)) return to;
+      if (to < 0) continue;
+      const tier = elevation.blueprint.heightAt(to);
+      if (tier !== null && Math.abs(tier - level) === 1 && jumpLanding(p, from, to)) return to;
     }
   }
 
@@ -290,7 +291,7 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     const towardY = Math.sign(to.y - anchor.y);
     const origin = elevation.blueprint.heightAt(fromCell)!;
     const tier = elevation.blueprint.heightAt(toCell)!;
-    // Take off just before contact. Descents are deliberate and start at the lip.
+    // Hop up just before contact with the bank, and down at the lip.
     if (tier > origin) {
       if (bank(from, origin, towardX, towardY, 4) !== 1) return;
     } else {
