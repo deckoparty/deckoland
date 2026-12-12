@@ -44,7 +44,7 @@ import {
   QUICK_COUNT,
   resourceArt,
 } from './inventory';
-import { mapClick, paintMap } from './island-map';
+import { mapClick, mapGoalAt, paintMap } from './island-map';
 import { villageMail } from './mail';
 import { drawFarmProduceIcon, drawFarmShopIcon, drawShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
@@ -1267,8 +1267,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('forecastButton').onclick = () => openPanel('forecast');
   buttonEl('mapButton').onclick = () => openPanel('map');
   canvasEl('fullMap').onclick = (e) => {
-    const goal = mapClick(canvasEl('fullMap'), e);
-    if (!game.isClear(goal.x, goal.y)) return;
+    const map = canvasEl('fullMap');
+    // A click on a name or its marker means that place, even where the ground itself cannot be walked.
+    const goal = mapGoalAt(map, game, mapClick(map, e));
+    if (!goal) return;
     closePanel();
     game.go(goal);
   };
@@ -1727,6 +1729,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('xpFill').parentElement?.setAttribute('aria-valuenow', String(Math.round((into / need) * 100)));
     }
     for (const b of dockButtons) b.disabled = game.indoors;
+    // The hut door stays shut in a shared village, so the map does not offer the walk there.
+    buttonEl('mapHut').hidden = !!game.owner;
     if (game.toastUntil && Date.now() > game.toastUntil) {
       const note = el('note');
       note.textContent = '';
