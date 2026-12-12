@@ -92,7 +92,7 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
   await expect(map).toHaveText('');
   const preview = await target(map);
   const action = await target(page.locator('#go'));
-  expect(preview.x + preview.width).toBeLessThan(action.x);
+  expect(preview.y + preview.height).toBeLessThan(action.y);
   expect(preview.hit && action.hit).toBe(true);
   const status = page.getByRole('group', { name: '내 덱코 상태' });
   await expect(status).toBeInViewport({ ratio: 1 });
@@ -101,7 +101,19 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
   await expect(status.getByRole('progressbar', { name: '경험치' })).toHaveAttribute('aria-valuenow', '0');
   const box = (await status.boundingBox())!;
   const menu = await target(page.locator('#menuToggle'));
-  expect(box.y).toBeGreaterThan(menu.y + menu.height);
+  expect(box.y).toBe(menu.y);
+  expect(box.x + box.width).toBeLessThan(menu.x);
+  expect(preview.y).toBe(menu.y);
+  expect(box.x + box.width).toBeLessThanOrEqual(preview.x);
+  for (const button of [preview, menu, action, await target(page.locator('#chatToggle'))]) {
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(page.locator('#quickSlots button:visible')).toHaveCount(0);
+  const bag = await target(page.locator('#islandBagButton'));
+  expect(bag.y).toBeGreaterThan(action.y + action.height);
+  expect(await page.evaluate(() => document.elementFromPoint(80, 530)?.tagName)).toBe('CANVAS');
+  await expect(page.locator('.world-shortcuts kbd')).toHaveCount(0);
   expect(menu.hit).toBe(true);
 
   // Keep an uncommon long wallet and the widest readout stable while the test
@@ -152,8 +164,8 @@ for (const [width, height] of [
     const setSky = async (time: 'day' | 'night') => {
       await page.locator('#menuToggle').click();
       await page.locator('#settings').click();
-      await page.locator('#set-weather').selectOption('clear');
-      await page.locator('#set-time').selectOption(time);
+      await page.locator('#set-weather [value="clear"]').click();
+      await page.locator(`#set-time [value="${time}"]`).click();
       await page.locator('#closeModal').click();
       await expect(page.locator('#stage')).toHaveAttribute('data-time', time);
     };

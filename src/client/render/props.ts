@@ -27,6 +27,7 @@ type HouseArt = (canvas: HTMLCanvasElement, slot: number, roof: string, shape?: 
 
 export class PropsPainter {
   private c: CanvasRenderingContext2D | null = null;
+  private readonly bubbles = new Map<string, HTMLDivElement>();
   private readonly butterflies = new ButterflyFlight();
   private art: ActorArt | null = null;
   private houseArt?: HouseArt;
@@ -68,6 +69,45 @@ export class PropsPainter {
     const w = c.measureText(s).width + 20;
     this.rr(x - w / 2, y - 18, w, 24, 9, '#fff6da');
     this.text(s, x, y, 13);
+  }
+
+  // Text stays at HUD scale as the camera zooms. Only live speech gets a bubble;
+  // history, letters and the location of a busy resident never enter this layer.
+  private speech(game: Game, view: View): void {
+    const live = new Set<string>();
+    const show = (id: string, text: string, x: number, y: number) => {
+      const left = Math.round((x - view.cam.x) * view.scale);
+      const feet = Math.round((y - view.cam.y) * view.scale);
+      if (left < 0 || left > view.vw || feet < 0 || feet > view.vh) return;
+      live.add(id);
+      let bubble = this.bubbles.get(id);
+      if (!bubble) {
+        bubble = document.createElement('div');
+        bubble.className = 'speech-bubble';
+        bubble.classList.toggle('mine', id === 'self');
+        bubble.append(document.createElement('span'));
+        document.getElementById('speech')!.append(bubble);
+        this.bubbles.set(id, bubble);
+      }
+      if (bubble.firstChild!.textContent !== text) bubble.firstChild!.textContent = text;
+      const half = bubble.offsetWidth / 2;
+      const center = Math.max(half + 6, Math.min(view.vw - half - 6, left));
+      const top = feet - (id === 'self' ? 59 : 86) * view.scale - 9;
+      bubble.style.transform = `translate(${center - half}px, ${Math.max(6, top - bubble.offsetHeight)}px)`;
+      bubble.style.setProperty('--tail', `${left - center + half}px`);
+    };
+    if (!game.indoors && !game.arriving && !game.hut && !game.climb) {
+      if (game.spoke && game.spoke.until > game.t) show('self', game.spoke.text, game.p.x, game.p.y);
+      for (const m of game.peers.values()) {
+        if (m.busy || m.climb || m.drawX == null || m.drawY == null || !m.spoke || m.spoke.until <= game.t) continue;
+        show(m.id, m.spoke.text, m.drawX, m.drawY);
+      }
+    }
+    for (const [id, bubble] of this.bubbles) {
+      if (live.has(id)) continue;
+      bubble.remove();
+      this.bubbles.delete(id);
+    }
   }
 
   private snooze(x: number, y: number, kind: string, t: number, quiet: boolean): void {
@@ -308,11 +348,11 @@ export class PropsPainter {
     for (const m of game.peers.values()) {
       if (m.busy || m.climb || m.drawX == null || m.drawY == null) continue;
       if (m.sleeping) this.snooze(m.drawX, m.drawY, m.kind, game.t, view.quiet);
-      if (distance(game.p, { x: m.drawX, y: m.drawY }) >= 310) continue;
-      this.tag(m.name, m.drawX, m.drawY - 62);
-      if (m.spoke && m.spoke.until > game.t) this.tag(m.spoke.text.slice(0, 24), m.drawX!, m.drawY! - 88);
+      if (distance(game.p, { x: m.drawX, y: m.drawY }) < 310 || (m.spoke && m.spoke.until > game.t))
+        this.tag(m.name, m.drawX, m.drawY - 62);
     }
 
     c.restore();
+    this.speech(game, view);
   }
 }

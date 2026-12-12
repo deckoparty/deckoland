@@ -73,14 +73,16 @@ test('buy a cart, ride it from the quick slot, and step off to pick up a tool', 
     return route === 0 && Math.hypot(p.x - q.x, p.y - q.y) < 40;
   });
   if (!(await page.locator('#shopItems').isVisible())) await page.keyboard.press('e');
-  const buy = page.locator('[data-buy="cart"]');
-  await expect(buy).toHaveText('60코인');
+  await page.locator('#shopItems [value="cart"]').click();
+  const buy = page.locator('#shopBuy');
+  await expect(buy).toHaveText('60코인에 사기');
   await page.screenshot({ path: info.outputPath('cart-shop.png') });
   await buy.click();
   await expect(page.locator('#shopCoins')).toHaveText('10');
   await expect(buy).toHaveText('샀어요');
   await expect(buy).toBeDisabled();
-  await page.locator('[data-buy="hoe"]').click();
+  await page.locator('#shopItems [value="hoe"]').click();
+  await page.locator('#shopBuy').click();
   expect(await page.evaluate(() => window.deckoTest.get().pocket)).toMatchObject({ carts: 1, hoes: 1 });
   await page.locator('#closeModal').click();
 

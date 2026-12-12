@@ -71,12 +71,6 @@ dialog[open] {
   min-height: 40px;
   padding-right: 52px;
 }
-.panel-head:has(#menuBack[hidden]) ~ .shop-panel > h2 {
-  display: none;
-}
-.panel-head:has(#menuBack[hidden]) ~ .shop-panel > .shop-sign {
-  margin-right: 54px;
-}
 #closeModal {
   margin-left: auto;
 }
@@ -562,14 +556,74 @@ input[type="checkbox"] {
   resize: vertical;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff9eb;
+  background: var(--paper-2);
   font: inherit;
   font-size: 16px;
   line-height: 1.55;
   color: var(--ink);
 }
-#letterForm button {
-  justify-self: end;
+#letterForm h3 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+#letterRecipient,
+#giftItems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#giftItems {
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 45%), 1fr));
+}
+#letterRecipient button,
+#giftItems button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  min-height: 48px;
+  border-radius: 13px;
+  border: 2px solid transparent;
+  background: var(--paper-2);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#letterRecipient canvas {
+  width: 36px;
+}
+#letterRecipient small {
+  display: block;
+  font-weight: 500;
+}
+#giftItems button {
+  flex-direction: column;
+  justify-content: center;
+  font-size: 12px;
+}
+#letterRecipient [aria-pressed="true"],
+#giftItems [aria-pressed="true"] {
+  background: var(--selection-leaf);
+  border-color: #378258;
+  box-shadow: inset 0 -2px var(--selection-lift);
+}
+#mailPanel .quick-art {
+  width: 48px;
+  height: 32px;
+}
+#letterSend {
+  overflow-wrap: anywhere;
+  background: #287653;
+  border-color: #287653;
+}
+.letter-gift {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
 }
 .letters {
   display: grid;
@@ -592,7 +646,7 @@ input[type="checkbox"] {
 }
 .letters header :is(time, span) {
   font-size: 12px;
-  color: #645544;
+  color: var(--ink);
 }
 .letters p {
   margin-bottom: 0;

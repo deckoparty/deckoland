@@ -215,6 +215,10 @@ html.app #appDock svg {
 }
 
 .held-farm {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: max-content;
   max-width: min(290px, 80vw);
   margin: 0 auto 4px;
   background: #f2e8ce;
@@ -314,19 +318,6 @@ html.app .world-actions[data-floating]::after {
   z-index: -1;
 }
 
-.outdoor-shop-label {
-  margin-inline-end: 0.55rem;
-  color: #625940;
-}
-#outdoorShop {
-  min-height: 44px;
-  max-width: 100%;
-  color: #4e5038;
-  background: #f9f0dc;
-  border: 1px solid #d1c19b;
-  border-radius: 0.65rem;
-  padding-inline: 0.65rem;
-}
 #outdoorLift,
 .outdoor-controls button {
   min-height: 44px;

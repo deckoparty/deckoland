@@ -72,7 +72,8 @@ test('tapping the shop on a phone walks to its door and opens the counter @smoke
     await expect(page.getByRole('dialog', { name: '상점' })).toBeVisible();
     expect(await distanceFromDoor()).toBeLessThan(6);
     await expect(page.locator('#shopItems')).toBeVisible();
-    await page.locator('[data-buy="rod"]').tap();
+    await page.locator('#shopItems [value="rod"]').tap();
+    await page.locator('#shopBuy').tap();
     await expect(page.locator('#shopCoins')).toHaveText('3');
     await page.locator('#closeModal').tap();
     await expect(page.getByRole('dialog', { name: '상점' })).toBeHidden();

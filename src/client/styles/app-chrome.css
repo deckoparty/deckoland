@@ -112,26 +112,196 @@ html.dark select {
   font: inherit;
   font-weight: 800;
 }
-/* Village settings: grouped, one idea per block. */
-.set-group {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  margin-top: 8px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+/* The settings title shares the navigation row. Only the choices scroll. */
+#drawer:has(.settings-panel:not([hidden])) {
+  width: min(560px, var(--safe-width));
+  --card-gutter: clamp(12px, 3vw, 20px);
 }
-.set-group h3 {
+#drawer .panel:has(.settings-panel:not([hidden])) {
+  padding: var(--card-gutter);
+}
+#drawer .panel:has(.settings-panel:not([hidden])) .panel-head {
+  position: absolute;
+  inset: var(--card-gutter) var(--card-gutter) auto;
+  pointer-events: none;
+}
+.panel-head button {
+  pointer-events: auto;
+}
+#drawer .settings-panel h2 {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 20px;
+}
+.settings-body {
+  container-type: inline-size;
+  max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - var(--card-gutter) * 2 - 60px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+#skySettings,
+.settings-body {
+  display: grid;
+  gap: 12px;
+}
+.setting-row {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: 72px 1fr;
+}
+.setting-row h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 15px;
+}
+.game-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.game-options button,
+.setting-switches button,
+#showControls {
+  min-height: 44px;
+  border-radius: 13px;
+  border: 2px solid transparent;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--paper-2);
+  box-shadow: inset 0 -2px var(--line);
+  color: var(--ink);
+}
+.game-options button {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+}
+.game-options button[aria-pressed="true"] {
+  color: #fffdf3;
+  background: #287653;
+  box-shadow: inset 0 -3px #18543a;
+  border-color: #1c6446;
+}
+.game-options button:not(:disabled):hover,
+#showControls:hover {
+  border-color: #cd9837;
+}
+.game-options button:disabled {
+  opacity: 0.7;
+}
+/* Tiny sky views follow the sun from dawn into the night. */
+#set-time button:not([value="auto"])::before {
+  content: "";
+  width: 30px;
+  height: 21px;
+  justify-self: center;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at var(--sun-at), #fff4be 4px, transparent 5px),
+    radial-gradient(ellipse 70% 50% at 15% 110%, #568967 96%, transparent),
+    radial-gradient(ellipse 70% 50% at 90% 100%, #88ad75 96%, transparent), var(--sky);
+  box-shadow: 0 0 0 1px #67422829;
+}
+[value="dawn"] {
+  --sun-at: 30% 68%;
+  --sky: linear-gradient(#9685bd, #ffad97 70%);
+}
+[value="morning"] {
+  --sun-at: 35% 41%;
+  --sky: linear-gradient(#7ad1ea, #ffde91);
+}
+[value="day"] {
+  --sun-at: 50% 31%;
+  --sky: #54c3ed;
+}
+[value="evening"] {
+  --sun-at: 65% 58%;
+  --sky: linear-gradient(#ba6c8c, #ff9950);
+}
+[value="night"] {
+  --sun-at: 72% 39%;
+  --sky: #535a99;
+}
+[value="midnight"] {
+  --sun-at: 40% 30%;
+  --sky: #222c54;
+}
+#set-weather button::before,
+#set-season button::before {
+  font-size: 19px;
+  line-height: 1.1;
+}
+[value="clear"]::before {
+  content: "☀️";
+}
+[value="rain"]::before {
+  content: "🌧️";
+}
+[value="snow"]::before {
+  content: "🌨️";
+}
+[value="spring"]::before {
+  content: "🌸";
+}
+[value="summer"]::before {
+  content: "🌿";
+}
+[value="autumn"]::before {
+  content: "🍁";
+}
+[value="winter"]::before {
+  content: "❄️";
+}
+#season-hint {
+  margin: 0 0 0 78px;
+  word-break: keep-all;
+}
+.setting-switches {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 14px;
+  border-block: 1px solid var(--line);
+  padding-block: 7px;
+}
+.setting-switches button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  box-shadow: none;
+  word-break: keep-all;
+}
+.setting-switches button::after {
+  content: "";
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 13px 50%, white 9px, transparent 10px), #b19d80;
+}
+.setting-switches button[aria-pressed="true"]::after {
+  background: radial-gradient(circle at 31px 50%, white 9px, transparent 10px), #287653;
+}
+#showControls::after {
+  content: " +";
+}
+#showControls[aria-expanded="true"]::after {
+  content: " −";
 }
 .set-keys {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+  gap: 7px 12px;
   margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
 }
 .set-keys dt {
   font-weight: 750;
@@ -140,20 +310,30 @@ html.dark select {
   margin: 0;
   color: var(--ink-soft);
 }
-.set-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+@container (max-width: 430px) {
+  .setting-row {
+    grid-template-columns: 1fr;
+  }
+  #season-hint {
+    margin-left: 0;
+  }
 }
-.set-check span {
-  display: grid;
-  gap: 2px;
-  font-weight: 750;
-}
-.set-check small {
-  color: var(--ink-soft);
-  font-size: 0.8rem;
-  font-weight: 500;
+@container (max-width: 340px) {
+  #set-time {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #set-time button:first-child {
+    grid-row: span 2;
+  }
+  .setting-switches {
+    grid-template-columns: 1fr 1.6fr;
+    gap: 6px;
+  }
+  .game-options button,
+  .setting-switches button {
+    font-size: 13px;
+  }
 }
 
 /* Windows app: no system title bar. The page draws its own, like the Decko app. */

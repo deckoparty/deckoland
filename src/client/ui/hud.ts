@@ -10,11 +10,11 @@ import { levelProgress, viewGrowth } from '../../shared/growth';
 import { incomeRate } from '../../shared/income';
 import { resolveSky, TIME_NAMES } from '../../shared/island-sky';
 import type { Point } from '../../shared/map';
-import { OUTDOOR_GROUPS, outdoorFromKey, outdoorSpec } from '../../shared/outdoor-catalog';
-import { islandDay, SEASON_NAMES, validSeason } from '../../shared/seasons';
-import { type ShopItem, shopItems, shopOwned, stockLimit } from '../../shared/shop';
+import { outdoorFromKey } from '../../shared/outdoor-catalog';
+import { SEASON_NAMES } from '../../shared/seasons';
+import type { ShopItem } from '../../shared/shop';
 import { googleSignIn } from '../account';
-import type { Game, ModalName, Profile } from '../app';
+import type { Game, ModalName } from '../app';
 import { APP_MODE, petImage, startWalk } from '../desktop';
 import { isIosApp, shareFromApp, watchAppInvites } from '../mobile';
 import { leaveWorld, type NetHooks } from '../net';
@@ -48,7 +48,9 @@ import {
 import { mapClick, mapGoalAt, moveMapFocus, paintMap } from './island-map';
 import { villageMail } from './mail';
 import { houseStamp, stamp } from './map-stamps';
-import { drawFarmProduceIcon, drawFarmShopIcon, drawShopIcon } from './shop-icons';
+import { mountSettings } from './settings';
+import { mountShop } from './shop';
+import { drawFarmProduceIcon, drawFarmShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
 
 const VILLAGE_ICON =
@@ -714,77 +716,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     focusCanvas();
   };
 
-  const shopSection = selectEl('outdoorShop');
-  for (const [id, name] of [['general', '기본 물건'], ...OUTDOOR_GROUPS] as const) {
-    const option = document.createElement('option');
-    option.value = id;
-    option.textContent = name;
-    shopSection.append(option);
-  }
-  shopSection.onchange = () => drawShop();
-
-  // Shop shelves: rebuilt when coins or stock change, so a purchase updates prices and counts in place.
-  let shopSignature = '';
-  function drawShop(): void {
-    const { coins, pocket, bought, potted } = game.state;
-    const now = game.worldNow();
-    const signature = JSON.stringify([coins, pocket, bought, potted, game.gearMode, islandDay(now), shopSection.value]);
-    el('shopCoins').textContent = String(coins);
-    if (signature === shopSignature) return;
-    const focused = (document.activeElement as HTMLElement | null)?.dataset.buy;
-    shopSignature = signature;
-    el('shopItems').replaceChildren(
-      ...shopItems(game.gearMode, now)
-        .filter((item) =>
-          item.outdoorId ? outdoorSpec(item.outdoorId)?.group === shopSection.value : shopSection.value === 'general',
-        )
-        .map((item) => {
-          const li = document.createElement('li');
-          li.tabIndex = -1;
-          let art: HTMLElement;
-          if (item.tool) {
-            art = document.createElement('span');
-            art.className = 'shop-tool-art';
-            art.innerHTML = toolArt(item.tool);
-          } else {
-            const c = document.createElement('canvas');
-            c.width = 128;
-            c.height = 84;
-            c.setAttribute('aria-hidden', 'true');
-            if (item.id === 'cart') cartPreview(c);
-            else if (item.id === 'chameleon') petPreview(c);
-            else if (item.outdoorId) painter.itemPreview(c, item.id);
-            else if (item.farmItem) drawFarmShopIcon(c, item.farmItem);
-            else if (item.art) painter.itemPreview(c, item.art);
-            else if (game.gearMode) painter.itemPreview(c, item.id === 'pot' ? 'planter' : item.id);
-            else drawShopIcon(c, item.id);
-            art = c;
-          }
-          const name = document.createElement('strong');
-          name.textContent = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
-          const note = document.createElement('span');
-          const have = shopOwned(item, pocket, bought, potted);
-          note.textContent = item.note;
-          const owned = document.createElement('b');
-          owned.textContent = `×${have}`;
-          owned.title = `가진 것 ${have}`;
-          const buy = document.createElement('button');
-          buy.type = 'button';
-          buy.dataset.buy = item.id;
-          const limit = stockLimit(item, have);
-          buy.disabled = !!limit || coins < item.price;
-          buy.textContent = limit === 'owned' ? '샀어요' : limit ? '가방 가득' : `${item.price}코인`;
-          buy.setAttribute('aria-label', `${item.name} ${limit ? buy.textContent : `${item.price}코인에 사기`}`);
-          buy.onclick = () => game.buy(item.id);
-          li.append(owned, art, name, note, buy);
-          return li;
-        }),
-    );
-    if (focused) {
-      const next = document.querySelector<HTMLButtonElement>(`[data-buy="${focused}"]`);
-      (next?.disabled ? next.parentElement : next)?.focus({ preventScroll: true });
-    }
-  }
+  const shop = mountShop(game, painter);
+  const openSettings = mountSettings(game);
 
   let rosterSignature = '';
   function drawResidents(): void {
@@ -826,7 +759,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   function drawLog(): void {
     const log = el('log');
     log.replaceChildren();
-    const lines = game.owner ? game.roomMessages : game.state.messages.map((m) => ({ name: m.who, text: m.text }));
+    const lines = game.owner
+      ? game.roomMessages
+      : game.state.messages.map((m) => ({ ...m, id: null, name: m.name || m.who }));
     if (!lines.length) {
       const empty = document.createElement('p');
       empty.className = 'chat-empty';
@@ -837,9 +772,20 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       const p = document.createElement('p');
       const name = document.createElement('strong');
       const text = document.createElement('span');
-      name.textContent = m.name || '덱코';
+      const mine = m.id === game.owner;
+      p.classList.toggle('mine', mine);
+      name.textContent = mine && m.name !== '나' ? `${m.name} (나)` : m.name || '덱코';
+      p.append(name);
+      if (typeof m.sentAt === 'number' && Number.isFinite(new Date(m.sentAt).getTime())) {
+        const when = new Date(m.sentAt);
+        const time = document.createElement('time');
+        time.dateTime = when.toISOString();
+        time.title = when.toLocaleString('ko-KR');
+        time.textContent = when.toTimeString().slice(0, 5);
+        p.append(time);
+      }
       text.textContent = m.text;
-      p.append(name, text);
+      p.append(text);
       log.append(p);
     }
     log.scrollTop = log.scrollHeight;
@@ -931,16 +877,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       delete map.dataset.focus;
       paintMap(map, game, true);
     }
-    if (name === 'shop') {
-      shopSignature = '';
-      el('shopReceipt').textContent = '';
-      el('shopHint').textContent = APP_MODE
-        ? '산 물건은 보관함에서 꺼내요. 집에서 일하면 1분마다 1코인을 받아요.'
-        : game.bagGrid
-          ? '보관함에서 물건을 고른 뒤 맨 위 칸을 누르면 빠른 슬롯에 들어가요.'
-          : '산 물건은 보관함에 들어가요. 집에서 일하면 1분마다 1코인을 받아요.';
-      drawShop();
-    }
+    if (name === 'shop') shop.open();
     if (name === 'harbor') {
       inputEl('harborCode').value = '';
       inputEl('harborCode').removeAttribute('aria-invalid');
@@ -1026,19 +963,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('inviteStatus').textContent = '';
       drawShare();
     }
-    if (name === 'settings') {
-      for (const k of ['weather', 'time', 'season'] as const) {
-        const input = selectEl(`set-${k}`);
-        input.value = game.owner ? 'auto' : game.state[k];
-        input.disabled = !!game.owner;
-      }
-      el('season-hint').textContent = game.owner
-        ? '함께 사는 마을에서는 모두 같은 하늘을 바라봐요.'
-        : '혼자 하는 마을에서 화면만 미리 볼 수 있어요.';
-      inputEl('lowMotion').checked = game.state.lowMotion;
-      el('cameraRangeRow').hidden = !game.gearMode;
-      selectEl('cameraRange').value = game.state.cameraRange;
-    }
+    if (name === 'settings') openSettings();
     if (!drawer.open) drawer.showModal();
     (name === 'map' ? map : buttonEl('closeModal')).focus();
   }
@@ -1156,7 +1081,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     e.preventDefault();
     closePanel();
   });
-  const mail = villageMail(game, () => openPanel('mail'));
+  const mail = villageMail(game, () => openPanel('mail'), drawSlotArt);
   game.mailAction = (slot, dropbox) => {
     if (!game.indoors && !game.arriving && !game.modal && !game.friendChat) mail.open(slot, dropbox);
   };
@@ -1357,7 +1282,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const half = actions.offsetWidth / 2 + 8;
     const x = Math.min(stage.right - half, Math.max(stage.left + half, at.x));
     // Position the actual button below the village header, even on the first frame out of the house.
-    const headerBottom = el('appGrowth').getBoundingClientRect().bottom;
+    const headerBottom = el('appGrowth').closest('.world-header')!.getBoundingClientRect().bottom;
     const y = Math.max(headerBottom + actions.offsetHeight + 10, Math.min(stage.bottom - 150, at.y));
     actions.style.left = `${Math.round(x)}px`;
     actions.style.top = `${Math.round(y)}px`;
@@ -1482,34 +1407,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       9_000,
     );
   };
-  for (const k of ['weather', 'time', 'season'] as const) {
-    selectEl(`set-${k}`).onchange = () => {
-      if (game.owner) return;
-      const value = selectEl(`set-${k}`).value;
-      if (k === 'weather') game.state.weather = value as Profile['weather'];
-      else if (k === 'time') game.state.time = value as Profile['time'];
-      else if (validSeason(value)) game.state.season = value;
-      game.saveView();
-    };
-  }
-  selectEl('cameraRange').onchange = () => {
-    game.state.cameraRange = selectEl('cameraRange').value === 'wide' ? 'wide' : 'near';
-    game.saveView();
-  };
-  inputEl('lowMotion').onchange = () => {
-    game.state.lowMotion = inputEl('lowMotion').checked;
-    game.saveView();
-  };
-  buttonEl('sound').onclick = () => {
-    try {
-      const on = game.sound.toggle();
-      buttonEl('sound').textContent = on ? '소리 켬' : '소리 끔';
-      buttonEl('sound').setAttribute('aria-pressed', String(on));
-    } catch {
-      game.notice('이 브라우저에서는 효과음을 켤 수 없어요.');
-    }
-  };
-
   // ---- chat ----
   chatInput.addEventListener('compositionstart', () => (game.composing = true));
   chatInput.addEventListener('compositionend', () => (game.composing = false));
@@ -1528,7 +1425,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('chatStatus').textContent = '';
       game.send({ type: 'chat', text });
     } else {
-      game.state.messages.push({ who: '나', text });
+      game.state.messages.push({ who: '나', name: game.state.name, text, sentAt: Date.now() });
+      game.spoke = { text, until: game.t + 5 };
       game.state.messages = game.state.messages.slice(-14);
       game.save();
       drawLog();
@@ -1630,7 +1528,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   // ---- throttled readout ----
   function drawGrowth(now: number): void {
     const growth = el('appGrowth');
-    growth.hidden = game.arriving || !!game.modal || !!game.hut || !!game.climb;
+    growth.hidden = game.arriving || (APP_MODE && !!game.modal) || !!game.hut || !!game.climb;
     if (growth.hidden) return;
 
     // Shared snapshots already contain settled needs as of the server clock.
@@ -1777,7 +1675,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawOutdoorLift();
     }
     syncDockTool();
-    if (game.modal === 'shop') drawShop();
+    if (game.modal === 'shop') shop.refresh();
 
     buttonEl('wave').hidden =
       !game.owner ||
