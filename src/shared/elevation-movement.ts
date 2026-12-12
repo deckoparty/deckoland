@@ -9,8 +9,10 @@ import {
 } from './elevation-traversal';
 import { CELL_H, CELL_W, cellAt, cellCenter } from './grid';
 import type { Point } from './map';
+import type { Terrain } from './terrain';
 
 export interface ElevationGeometry {
+  readonly bridge?: { contains(x: number, y: number): boolean };
   readonly blueprint: {
     heightAt(id: number): Tier | null;
     canWalkEdge(from: number, to: number): boolean;
@@ -28,9 +30,8 @@ const DIRECTIONS = [
   [-1, 0],
 ] as const;
 
-/** Reads only the capability; this adapter also compiles before the v4 generator lands. */
-export function elevationOf(terrain: object): ElevationGeometry | undefined {
-  return (terrain as { elevation?: ElevationGeometry }).elevation;
+export function elevationOf(terrain: Terrain): ElevationGeometry | undefined {
+  return terrain.elevation;
 }
 
 export function createElevationMovement(elevation: ElevationGeometry, ground: object, clear: Clear) {
@@ -74,13 +75,19 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
     );
   }
 
-  // Base edges include the starter bridge and natural ramps, never a water jump.
-  const edge = (from: number, to: number) =>
-    from >= 0 &&
-    to >= 0 &&
-    (from === to ||
+  // The deck extends into a partial row of river cells. Only the sampled points on the
+  // level deck are connected, not the whole cells (which would open the river below).
+  const onDeck = ({ x, y }: Point) => elevation.bridge?.contains(x, y) && elevation.heightAt(x, y) === 0;
+  function edge(a: Point, b: Point): boolean {
+    const from = cellAt(a);
+    const to = cellAt(b);
+    if (from < 0 || to < 0) return false;
+    return (
       elevation.blueprint.canWalkEdge(from, to) ||
-      planElevationMove(from, to, 'walk', lookup, findStair, 0).ok);
+      (onDeck(a) && onDeck(b)) ||
+      planElevationMove(from, to, 'walk', lookup, findStair, 0).ok
+    );
+  }
 
   function segment(from: Point, to: Point): boolean {
     if (!canStand(to)) return false;
@@ -91,23 +98,16 @@ export function createElevationMovement(elevation: ElevationGeometry, ground: ob
       const next = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
       if (!canStand(next)) return false;
       const current = cellAt(next);
-      if (current !== prior && !edge(prior, current)) {
-        // Conservative supercover at exact corners: both adjoining routes must be legal.
+      if (current !== prior) {
         const x = { x: next.x, y: previous.y };
         const y = { x: previous.x, y: next.y };
-        const sideX = cellAt(x);
-        const sideY = cellAt(y);
-        if (
-          sideX === prior ||
-          sideY === prior ||
-          !canStand(x) ||
-          !canStand(y) ||
-          !edge(prior, sideX) ||
-          !edge(prior, sideY) ||
-          !edge(sideX, current) ||
-          !edge(sideY, current)
-        )
-          return false;
+        if (cellAt(x) === prior || cellAt(y) === prior) {
+          if (!edge(previous, next)) return false;
+        } else {
+          // Conservative supercover at exact corners: both adjoining routes must be legal.
+          if (!canStand(x) || !canStand(y)) return false;
+          if (!edge(previous, x) || !edge(previous, y) || !edge(x, next) || !edge(y, next)) return false;
+        }
       }
       previous = next;
       prior = current;

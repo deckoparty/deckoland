@@ -5,7 +5,7 @@ import { emptyGround } from '../../src/shared/gardening';
 import { HARBOR } from '../../src/shared/island';
 import { loadLayout } from '../../src/shared/layout';
 import { CURRENT_ISLAND_VERSION, mapRecipeSchema, TERRAIN_FAMILIES, upgradeMap } from '../../src/shared/map-recipe';
-import { HOME_SPOTS, villageMap } from '../../src/shared/village';
+import { BRIDGE_LANDING, HOME_SPOTS, villageMap } from '../../src/shared/village';
 
 const seed = 'e9553817880e93a3b5c1113df5d3a0f5';
 
@@ -22,6 +22,24 @@ test('v4 is selected for fresh islands but is never a migration of an earlier re
   expect(end.terrain.elevation?.blueprint.checksum).not.toBe(start.terrain.elevation?.blueprint.checksum);
   for (const version of [1, 2, 3] as const) {
     expect(loadLayout({ version, seed }).terrain.elevation).toBeUndefined();
+  }
+});
+
+test('the whole bridge deck is traversable without opening the river under its southern edge', () => {
+  const { x, y, w, h } = BRIDGE_LANDING;
+  for (const family of TERRAIN_FAMILIES) {
+    const { terrain, walking } = loadLayout({ version: 4, seed, family });
+    const { segment } = createElevationMovement(terrain.elevation!, emptyGround(), walking.clear);
+    for (const lane of [y + 1, y + h - 1]) {
+      const west = { x: x - 14, y: lane };
+      const east = { x: x + w + 14, y: lane };
+      expect(segment(west, east)).toBe(true);
+      expect(segment(east, west)).toBe(true);
+    }
+    const middle = x + w / 2;
+    const bottom = { x: middle, y: y + h - 1 };
+    expect(segment({ x: middle, y: y + h / 2 }, bottom)).toBe(true);
+    expect(segment(bottom, { x: middle, y: y + h + 1 })).toBe(false);
   }
 });
 
