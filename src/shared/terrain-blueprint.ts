@@ -1,5 +1,6 @@
-// Deterministic v4 terrain. The earlier island recipes keep their own geometry.
+// V4 and v5 share anchor coordinates and cell IDs. Never regrade a saved island.
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
+import { crossings, raiseHeadlands } from './headlands';
 import { HARBOR } from './island';
 import type { Point } from './map';
 import { seededRandom, TERRAIN_FAMILIES, type TerrainFamily } from './map-recipe';
@@ -48,7 +49,7 @@ function adjacent(id: number): readonly number[] {
 }
 
 export interface TerrainBlueprint {
-  readonly version: 4;
+  readonly version: 4 | 5;
   readonly seed: string;
   readonly family: TerrainFamily;
   // Stable across insertion order/browser engines. Diagnostic only, not a security hash.
@@ -60,6 +61,8 @@ export interface TerrainBlueprint {
   readonly waterfalls: readonly BlueprintFall[];
   tileAt(cellId: number): BlueprintTile | undefined;
   heightAt(cellId: number): HeightTier | null;
+  /** For contour interpolation only. Never makes a submerged cell walkable. */
+  gradeAt(cellId: number): HeightTier;
   canWalkEdge(fromCellId: number, toCellId: number): boolean;
 }
 
@@ -204,7 +207,7 @@ function anchorIds(): Record<string, number> {
   ]);
 }
 
-export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): TerrainBlueprint {
+export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, version: 4 | 5 = 4): TerrainBlueprint {
   if (!RECIPE_SEED.test(seed)) throw new Error('Expected a 32-character lower-case island seed.');
   const family =
     selected ?? TERRAIN_FAMILIES[Math.floor(seededRandom(seed, 'terrain-v4-family')() * TERRAIN_FAMILIES.length)]!;
@@ -238,18 +241,27 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
       protectedGround.add(cell(x, y));
     }
   }
+  // Widen the wooded side of the headland without closing the inlets.
+  const cape: Oval = family === 'inlet' || family === 'wetlands' ? [47, -5, 12, 6] : [10, -6, 11, 6];
+  const shore = version === 5 ? [...plan.shore, cape] : plan.shore;
   const drafts = new Map<number, Draft>();
   for (let y = -NORTH_ROWS; y < SOUTH_ROWS; y++) {
     for (let x = -WEST_COLS; x < COLS; x++) {
       const id = cell(x, y);
+      const northCoast = -12 + Math.round(1.35 * Math.sin(x * 0.28 + wiggle) + 0.55 * Math.cos(x * 0.56 + tx));
       const island =
-        plan.shore.some((oval) => distance(x, y, move(oval, dx * 0.43, dy * 0.5)) < 1) &&
+        (version === 4 || y >= northCoast) &&
+        shore.some((oval) => distance(x, y, move(oval, dx * 0.43, dy * 0.5)) < 1) &&
         !plan.cuts.some((oval) => distance(x, y, move(oval, dx * 0.5, dy * 0.5)) < 1);
       let land: Draft = { surface: island ? 'ground' : 'sea', tier: 0 };
       if (island) {
         const nearBridge = y >= 11 && y <= 17;
-        const center =
-          49 + (nearBridge ? 0 : Math.round(Math.sin(y / 5 + wiggle / 2) * (family === 'waterfall' ? 3 : 5)));
+        // Ease into the bridge abutments. A one-row shift of several columns
+        // used to split narrow rivers into a chain of disconnected pools.
+        const meander = Math.sin(y / 5 + wiggle / 2);
+        const amplitude =
+          version === 5 ? Math.min(3, Math.max(0, Math.abs(y - 14) - 3) * 0.55) : family === 'waterfall' ? 3 : 5;
+        const center = 49 + (nearBridge ? 0 : Math.round(meander * amplitude));
         const river =
           family === 'waterfall'
             ? y >= -12
@@ -258,7 +270,8 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
               : family === 'wetlands'
                 ? y >= 13 && y <= 29
                 : y >= 12 && y <= 21;
-        const channel = river && Math.abs(x - center) <= (nearBridge ? 1 : family === 'waterfall' ? 1 : 0);
+        const channel =
+          river && Math.abs(x - center) <= (version === 5 || nearBridge || family === 'waterfall' ? 1 : 0);
         const inPond = ponds.some((oval) => distance(x, y, oval) < 1);
         if (channel) land = { surface: 'river', tier: family === 'waterfall' && y < 2 ? (y < -4 ? 2 : 1) : 0 };
         else if (inPond) land = { surface: 'pond', tier: 0 };
@@ -297,22 +310,30 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
       continue;
     }
     const [x, y] = coords(cellCenter(id));
-    if (!reserved.has(id) && (high.some((oval) => distance(x, y, oval) < 1) || nearRaisedRiver(id, 1, 2)))
+    if (
+      version === 4 &&
+      !reserved.has(id) &&
+      (high.some((oval) => distance(x, y, oval) < 1) || nearRaisedRiver(id, 1, 2))
+    )
       tile.tier = 1;
   }
-  const plateau = [...drafts].filter(([id, tile]) => {
-    if (tile.surface !== 'ground' || tile.tier !== 1) return false;
-    const [x, y] = coords(cellCenter(id));
-    return (
-      (high.some((oval) => distance(x, y, oval) < 0.66) || nearRaisedRiver(id, 2, 1)) &&
-      adjacent(id).length === 4 &&
-      adjacent(id).every((n) => {
-        const tile = drafts.get(n);
-        return (tile?.surface === 'ground' && tile.tier === 1) || (tile?.surface === 'river' && tile.tier === 2);
-      })
-    );
-  });
-  for (const [, tile] of plateau) tile.tier = 2;
+  let submerged: ReadonlyMap<number, HeightTier> | undefined;
+  if (version === 5) submerged = raiseHeadlands(seed, family, drafts, adjacent);
+  else {
+    const plateau = [...drafts].filter(([id, tile]) => {
+      if (tile.surface !== 'ground' || tile.tier !== 1) return false;
+      const [x, y] = coords(cellCenter(id));
+      return (
+        (high.some((oval) => distance(x, y, oval) < 0.66) || nearRaisedRiver(id, 2, 1)) &&
+        adjacent(id).length === 4 &&
+        adjacent(id).every((n) => {
+          const tile = drafts.get(n);
+          return (tile?.surface === 'ground' && tile.tier === 1) || (tile?.surface === 'river' && tile.tier === 2);
+        })
+      );
+    });
+    for (const [, tile] of plateau) tile.tier = 2;
+  }
 
   const ramps: BlueprintRamp[] = [];
   const rampKeys = new Set<string>();
@@ -332,7 +353,12 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
           if (land?.surface === 'ground' && land.tier === tier - 1) choices.push({ lower, upper });
         }
       }
-      if (choices.length) {
+      if (version === 5) {
+        for (const ramp of crossings(choices, starter)) {
+          ramps.push(Object.freeze(ramp));
+          rampKeys.add(edgeKey(ramp.lower, ramp.upper));
+        }
+      } else if (choices.length) {
         const first = choices[Math.floor(rng() * choices.length)]!;
         const [x, y] = coords(cellCenter(first.upper));
         const other = choices.find(({ upper }) => {
@@ -427,7 +453,7 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
   let checksum = 2166136261;
   for (let i = 0; i < canonical.length; i++) checksum = Math.imul(checksum ^ canonical.charCodeAt(i), 16777619);
   return Object.freeze({
-    version: 4,
+    version,
     seed,
     family,
     checksum: (checksum >>> 0).toString(16).padStart(8, '0'),
@@ -440,6 +466,7 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily): 
     waterfalls: Object.freeze(waterfalls),
     tileAt: (id: number) => tiles.get(id),
     heightAt,
+    gradeAt: (id: number) => heightAt(id) ?? submerged?.get(id) ?? 0,
     canWalkEdge,
   });
 }

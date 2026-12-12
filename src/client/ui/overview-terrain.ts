@@ -1,5 +1,6 @@
 // The chart borrows the game's contours, not its textures. Rounded joins are
 // confined to each existing segment; they cannot rearrange a bank or a route.
+import { cellCenter } from '../../shared/grid';
 import type { Point } from '../../shared/map';
 import type { Terrain } from '../../shared/terrain';
 import { villageMap } from '../../shared/village';
@@ -130,13 +131,24 @@ export function paintOverviewTerrain(
   c.fillStyle = winter ? '#dbe5d7' : '#a5be7d';
   c.fill(shape.land, 'evenodd');
   c.clip(shape.land, 'evenodd');
-  shape.shelves.forEach((shelf, i) => {
-    c.strokeStyle = winter ? '#9baa96' : '#879056';
-    c.lineWidth = width(bold ? 2 : 1);
-    c.stroke(shelf);
-    c.fillStyle = winter ? ['#ebeddf', '#f8f7e6'][i]! : ['#bacc88', '#cbda9e'][i]!;
-    c.fill(shelf, 'evenodd');
-  });
+  // One meadow fill above. Only draw the shadows of the exposed banks.
+  c.strokeStyle = winter ? '#909a957c' : '#6d673e80';
+  c.lineWidth = width(bold ? 1.5 : 0.6);
+  for (const shelf of shape.shelves) c.stroke(shelf);
+  if (bold && terrain.elevation) {
+    for (const { lower, upper } of terrain.elevation.blueprint.ramps) {
+      const a = cellCenter(lower),
+        b = cellCenter(upper);
+      c.save();
+      c.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
+      c.rotate(Math.atan2(a.y - b.y, a.x - b.x));
+      c.fillStyle = '#936f4a';
+      c.fillRect(-21, -17, 42, 34);
+      c.fillStyle = '#ffe0a8';
+      for (const dx of [-17, -4, 9]) c.fillRect(dx, -14, 8, 28);
+      c.restore();
+    }
+  }
   c.fillStyle = winter ? '#eee4cc' : '#ebd7a0';
   c.fill(shape.beach, 'evenodd');
   for (const path of [shape.river, shape.pond]) {

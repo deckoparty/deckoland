@@ -4,8 +4,8 @@ import { chromium, expect, type Page, test } from '@playwright/test';
 import { IDLE_SLEEP_MS, IDLE_WALK_HOME_MS } from '../../src/shared/content';
 import { HARBOR, HARBOR_BOAT } from '../../src/shared/island';
 import { houseMailbox } from '../../src/shared/mail';
-
 import { ISLAND_DAY_MS, islandDayStart, SEASON_DAYS } from '../../src/shared/seasons';
+import { pickPlace } from './map-input';
 
 const MEADOW = { w: 192, h: 192 };
 
@@ -148,7 +148,7 @@ test('the camera pans past the map edge over painted sea and follows the walk ba
   await boot(page, '/?test');
   await clearDay(page);
   await page.click('#mapButton');
-  await page.getByRole('button', { name: '남쪽 해안' }).click();
+  await pickPlace(page, 'south');
   await page.waitForFunction(
     () => {
       const { p, route } = window.deckoTest.get();
@@ -493,11 +493,11 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   await page.getByRole('button', { name: '전체 지도 열기' }).click();
   await expect(page.getByRole('heading', { name: '섬 지도' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('island-map.png') });
-  await page.getByRole('button', { name: '북쪽 숲' }).click();
+  await pickPlace(page, 'north');
   expect((await page.evaluate(() => window.deckoTest.get().p)).y).toBeGreaterThan(0); // No teleport.
   await page.waitForFunction(() => window.deckoTest.get().p.y < -260 && window.deckoTest.get().route === 0);
   await page.keyboard.press('n');
-  await page.getByRole('button', { name: '남쪽 해안' }).click();
+  await pickPlace(page, 'south');
   await page.waitForFunction(() => window.deckoTest.get().p.y > 1170 && window.deckoTest.get().route === 0, null, {
     timeout: 23_000,
   });
@@ -514,7 +514,9 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
     (epoch) => {
       Date.now = () => epoch;
     },
-    islandDayStart(0) + ISLAND_DAY_MS / 2 + 3308,
+    // All nine integer coordinates within one pixel of the projected
+    // float give a clownfish at this instant, even on fractional zoom.
+    islandDayStart(0) + ISLAND_DAY_MS / 2 + 3525,
   );
   await tapWorld(page, 510, 1350);
   await page.waitForFunction(() => window.deckoTest.get().fishing, null, { timeout: 7000 });
@@ -646,7 +648,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
     await host.fill('#world-name', '강 너머');
     await enterShared(host, '새싹', 'yellow');
     expect(await host.evaluate(() => window.deckoTest.get().kind)).toBe('yellow');
-    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 4 });
+    expect(await host.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 5 });
     await expect(host.locator('#quickSlots [data-empty]')).toHaveCount(5);
     expect(await host.evaluate(() => window.deckoTest.get().pocket.benches)).toBe(0);
     await openMenuItem(host, '#villageShare');
@@ -943,7 +945,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await expect(page.locator('[data-panel="menu"] [data-go]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.click('#mapButton');
-  await page.locator('[data-panel="map"] [data-go="plaza"]').click();
+  await pickPlace(page, 'plaza');
   await expect(page.locator('#actionLabel')).toHaveText('채팅 열기', { timeout: 15_000 });
   await page.keyboard.press('e');
   const close = page.locator('#chatClose');
@@ -986,7 +988,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await expect(canvas).toBeFocused();
 });
 
-test('the orchard shares the same surface and the shortcut walks there from the map', async ({ page }, testInfo) => {
+test('the orchard shares the same surface and the map marker walks there', async ({ page }, testInfo) => {
   await boot(page, '/?test');
   await clearDay(page);
   await expect(page.getByRole('button', { name: '과수원' })).toBeHidden();
@@ -995,11 +997,12 @@ test('the orchard shares the same surface and the shortcut walks there from the 
   await expect(page.getByRole('button', { name: '과수원' })).toBeHidden();
   await page.keyboard.press('Escape');
   await page.locator('#mapButton').click();
-  const orchard = page.getByRole('button', { name: '과수원' });
-  const beforeHover = (await orchard.boundingBox())!;
-  await orchard.hover();
-  expect((await orchard.boundingBox())!.width).toBe(beforeHover.width);
-  await orchard.click();
+  const chart = page.locator('#fullMap');
+  await expect(chart).toBeVisible();
+  const beforeHover = (await chart.boundingBox())!;
+  await chart.hover();
+  expect((await chart.boundingBox())!.width).toBe(beforeHover.width);
+  await pickPlace(page, 'trail');
   await expect(page.locator('#drawer')).toBeHidden();
   await page.waitForFunction(() => window.deckoTest.get().p.x < 24);
   const delta = await page.evaluate(() => {
@@ -1049,7 +1052,7 @@ test('the west beach is walkable, editable and has surf that respects reduced mo
   await boot(page, '/?test');
   await clearDay(page);
   await page.keyboard.press('n');
-  await page.getByRole('button', { name: '서쪽 모래톱' }).click();
+  await pickPlace(page, 'west');
   expect((await page.evaluate(() => window.deckoTest.get().p)).x).toBeGreaterThan(-1000);
   await page.waitForFunction(
     () => {
@@ -1197,7 +1200,7 @@ test('single-file build runs offline and refuses to join a space @smoke', async 
   await createSolo(page, '바닷가', '덱코');
   await expect(page.locator('#netState')).toHaveText('혼자 월드');
   expect(await page.evaluate(() => window.deckoTest.get().netStatus)).toBe('solo');
-  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 4 });
+  expect(await page.evaluate(() => window.deckoTest.get().map)).toMatchObject({ version: 5 });
   expect(await page.evaluate(() => window.deckoTest.go(window.deckoTest.places.harbor!))).toBe(true);
   await expect(page.locator('#actionLabel')).toHaveText('다른 마을 가기', { timeout: 35_000 });
   await page.keyboard.press('e');

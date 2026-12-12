@@ -97,7 +97,10 @@ export class Input {
           return;
         }
         if (game.modal) this.actions.closePanel();
-        else if (game.outdoorMode || game.farmSelection) {
+        else if (game.target && !game.friendChat) {
+          e.preventDefault();
+          game.stopRoute();
+        } else if (game.outdoorMode || game.farmSelection) {
           e.preventDefault();
           game.cancelOutdoor();
           game.farmSelection = null;
@@ -336,16 +339,30 @@ export class Input {
     }
     if (pressed(1)) {
       if (game.modal) this.actions.closePanel();
-      else if (game.route.length) {
-        game.route = [];
-        game.target = null;
-      } else if (game.indoors) this.actions.act();
+      else if (game.route.length) game.stopRoute();
+      else if (game.indoors) this.actions.act();
       else if (game.tool !== 'hand') game.equip('hand');
     }
     const active = document.activeElement;
     if (game.modal) {
-      if (pressed(0) && active instanceof HTMLButtonElement) active.click();
-      if (pressed(12) || pressed(13)) {
+      if (
+        game.modal === 'map' &&
+        (pressed(12) || pressed(13) || pressed(14) || pressed(15) || (pressed(0) && active === el('fullMap')))
+      ) {
+        const map = el('fullMap');
+        map.focus();
+        const key = pressed(0)
+          ? 'Enter'
+          : pressed(12)
+            ? 'ArrowUp'
+            : pressed(13)
+              ? 'ArrowDown'
+              : pressed(14)
+                ? 'ArrowLeft'
+                : 'ArrowRight';
+        map.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+      } else if (pressed(0) && active instanceof HTMLButtonElement) active.click();
+      else if (pressed(12) || pressed(13)) {
         const controls = [
           ...el('drawer').querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
             'button,select,input',

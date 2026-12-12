@@ -15,14 +15,15 @@ export const mapRecipeSchema = z.discriminatedUnion('version', [
   }),
   z.object({ version: z.literal(3), seed }),
   z.object({ version: z.literal(4), seed, family: z.enum(TERRAIN_FAMILIES).optional() }),
+  z.object({ version: z.literal(5), seed, family: z.enum(TERRAIN_FAMILIES).optional() }),
 ]);
 export type MapRecipe = z.infer<typeof mapRecipeSchema>;
-export const CURRENT_ISLAND_VERSION = 4;
+export const CURRENT_ISLAND_VERSION = 5;
 
-type FinishedIsland = Extract<MapRecipe, { version: 2 | 3 | 4 }>;
+type FinishedIsland = Extract<MapRecipe, { version: 2 | 3 | 4 | 5 }>;
 
 export function hasIslandFinish(recipe?: MapRecipe): recipe is FinishedIsland {
-  return recipe?.version === 2 || recipe?.version === 3 || recipe?.version === 4;
+  return recipe?.version === 2 || recipe?.version === 3 || recipe?.version === 4 || recipe?.version === 5;
 }
 
 export function upgradeMap(recipe?: MapRecipe): FinishedIsland {

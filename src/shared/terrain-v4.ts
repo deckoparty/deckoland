@@ -1,5 +1,5 @@
 import { CELL_H, CELL_W, cellAt, cellCenter } from './grid';
-import { type GridShape, type GridTerrain, gridShape } from './grid-terrain';
+import { type GridArc, type GridShape, type GridTerrain, gridShape } from './grid-terrain';
 import { HARBOR } from './island';
 import { inRect } from './map';
 import type { MapRecipe } from './map-recipe';
@@ -8,7 +8,7 @@ import type { Terrain } from './terrain';
 import { createTerrainBlueprint, type HeightTier, type TerrainBlueprint } from './terrain-blueprint';
 import { BRIDGE_LANDING, villageMap } from './village';
 
-type V4 = Extract<MapRecipe, { version: 4 }>;
+type ElevatedIsland = Extract<MapRecipe, { version: 4 | 5 }>;
 const CARDINAL = [
   [-CELL_W, 0],
   [0, -CELL_H],
@@ -19,6 +19,7 @@ const CARDINAL = [
 export interface TerrainElevation {
   readonly blueprint: TerrainBlueprint;
   readonly bridge: GridShape;
+  readonly cliffs?: readonly GridArc[];
   readonly shelves: Readonly<Record<1 | 2, GridShape>>;
   /** Same cell ID coordinates used by the garden, points may lie across a rounded cap. */
   cellAt: typeof cellAt;
@@ -28,8 +29,9 @@ export interface TerrainElevation {
   starterReserved(x: number, y: number): boolean;
 }
 
-export function createTerrainV4(recipe: V4): Terrain {
-  const blueprint = createTerrainBlueprint(recipe.seed, recipe.family);
+/** Reconstruct v4's original masks or v5's shared rendering and traversal curves. */
+export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
+  const blueprint = createTerrainBlueprint(recipe.seed, recipe.family, recipe.version);
   const tile = (x: number, y: number) => blueprint.tileAt(cellAt({ x, y }));
   const ground = (x: number, y: number) => tile(x, y)?.surface === 'ground';
   // Exactly the visible deck, with square entry corners: rounding a separate
@@ -53,17 +55,19 @@ export function createTerrainV4(recipe: V4): Terrain {
   }
   // Reserve exact route and ramp cells for paths; existing islands keep their old editing contract.
   const starterReserved = (x: number, y: number) => starterCells.has(cellAt({ x, y }));
+  const smooth = recipe.version === 5;
+  const shape = (sample: (x: number, y: number) => boolean) => gridShape(sample, { smooth });
   const grid: GridTerrain = {
-    land: gridShape((x, y) => {
+    land: shape((x, y) => {
       const here = tile(x, y);
       return !!here && here.surface !== 'sea';
     }),
-    river: gridShape((x, y) => {
+    river: shape((x, y) => {
       const here = tile(x, y);
       return here?.surface === 'river' || (here?.surface === 'bridge' && here.below === 'river');
     }),
-    pond: gridShape((x, y) => tile(x, y)?.surface === 'pond'),
-    beach: gridShape((x, y) => {
+    pond: shape((x, y) => tile(x, y)?.surface === 'pond'),
+    beach: shape((x, y) => {
       const here = tile(x, y);
       if (here?.surface !== 'ground' || here.tier !== 0) return false;
       if (here.shore || Math.hypot(x - HARBOR.x, y - HARBOR.y) < 88) return true;
@@ -74,10 +78,15 @@ export function createTerrainV4(recipe: V4): Terrain {
     }),
     garden: gridShape((x, y) => ground(x, y) && !starterReserved(x, y)),
   };
-  const shelves = {
-    1: gridShape((x, y) => (blueprint.heightAt(cellAt({ x, y })) ?? 0) >= 1),
-    2: gridShape((x, y) => blueprint.heightAt(cellAt({ x, y })) === 2),
-  };
+  const cliffs: GridArc[] | undefined = smooth ? [] : undefined;
+  const shelf = (tier: 1 | 2) =>
+    gridShape((x, y) => blueprint.gradeAt(cellAt({ x, y })) >= tier, {
+      smooth,
+      arc(span) {
+        if (span.outside >= 0) cliffs?.push(span);
+      },
+    });
+  const shelves = { 1: shelf(1), 2: shelf(2) };
   const heightAt = (x: number, y: number): HeightTier | null => {
     if (!grid.land.contains(x, y) || grid.pond.contains(x, y)) return null;
     if (grid.river.contains(x, y)) return bridge.contains(x, y) ? 0 : null;
@@ -101,7 +110,7 @@ export function createTerrainV4(recipe: V4): Terrain {
   const pond = water !== undefined ? cellCenter(water) : villageMap.places.pond!;
   return {
     grid,
-    elevation: { blueprint, bridge, shelves, cellAt, cellCenter, heightAt, starterReserved },
+    elevation: { blueprint, bridge, cliffs, shelves, cellAt, cellCenter, heightAt, starterReserved },
     roots,
     shrubs,
     places: villageMap.places,

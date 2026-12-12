@@ -23,6 +23,7 @@
       <canvas id="props" aria-hidden="true"></canvas>
       <canvas id="weather" aria-hidden="true"></canvas>
       <!-- Only a slow first load needs a status; the animated ferry belongs to a village crossing. -->
+      <p id="saveWarning" class="field-note" role="alert" hidden></p>
       <div id="loading" class="boot-wait">
         <b aria-hidden="true">덱코랜드</b>
         <p role="status">마을을 깨우고 있어요.</p>
@@ -35,7 +36,7 @@
         <div class="title-side">
           <h1 aria-label="DECKOLAND"><span style="--i:0">D</span><span style="--i:1">E</span><span style="--i:2">C</span><span style="--i:3">K</span><span style="--i:4">O</span><span style="--i:5">L</span><span style="--i:6">A</span><span style="--i:7">N</span><span style="--i:8">D</span></h1>
           <div class="title-actions">
-            <button id="title-start" type="button" class="title-tap" aria-label="시작하기">TAP TO START</button>
+            <button id="title-start" type="button" class="title-tap" aria-label="시작하기">시작하기</button>
             <button id="title-worlds" type="button">월드 목록</button>
           </div>
         </div>
@@ -101,6 +102,9 @@
             <button class="hudbtn green">보내기</button>
           </form>
         </section>
+        <button type="button" id="stopWalk" aria-keyshortcuts="Escape" hidden>
+          <span id="walkingTo"></span><span>멈추기</span>
+        </button>
         <div id="note" role="status" aria-live="polite"></div>
         <div id="spaceEvent" class="field-note" role="status" aria-live="polite" hidden></div>
         <div id="joystick" aria-hidden="true"><i id="joystickNub"></i></div>
@@ -114,7 +118,7 @@
             <button id="dockTools" type="button" aria-label="도구함" title="도구함" aria-controls="toolPick" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 6 20M10.5 8.5c3-2.6 7-2.4 9 .8-3.2 1.6-6.6 1.2-9-.8z"/></svg></button>
             <button id="dockBag" type="button" aria-label="보관함" title="보관함"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M6.5 8h11l1.5 11.5a1 1 0 0 1-1 1.1H6a1 1 0 0 1-1-1.1zM9 13h6"/></svg></button>
             <button id="dockMap" type="button" aria-label="지도" title="지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"/></svg></button>
-            <button id="dockApps" type="button" aria-label="메뉴얼" title="메뉴얼"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+            <button id="dockApps" type="button" aria-label="마을 앱" title="마을 앱"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
           </nav>
           <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
@@ -123,9 +127,9 @@
             <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
             <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
             <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
-            <button id="bagButton" type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
+            <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
-          <button id="islandBagButton" hidden type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
+          <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
         <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
@@ -287,13 +291,14 @@
           <span>DECKOLAND</span>
         </div>
         <div class="arrival-content">
+          <button type="button" class="textbtn" id="arrival-title-back">← 처음 화면</button>
           <h1 id="arrival-title" tabindex="-1">내 월드</h1>
           <p id="arrival-step" class="arrival-step" hidden></p>
           <div id="arrival-library" class="world-library">
             <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
               <h2 id="worlds-solo-title">저장된 혼자 마을</h2>
               <ul id="worlds-solo" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn green" id="arrival-solo">내 마을 만들기</button>
+              <button type="button" class="hudbtn green" id="arrival-solo">혼자 마을 만들기</button>
             </section>
             <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
               <section id="world-account" hidden aria-labelledby="world-account-title">
@@ -303,9 +308,9 @@
                 <button type="button" class="hudbtn" id="account-sign-in">Google로 로그인</button>
                 <button type="button" class="textbtn" id="account-sign-out" hidden>로그아웃</button>
               </section>
-              <h2 id="worlds-shared-title">이 브라우저에 저장된 마을</h2>
+              <h2 id="worlds-shared-title">이 기기에 저장된 공유 마을</h2>
               <ul id="worlds-shared" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn green" id="arrival-new">내 마을 만들기</button>
+              <button type="button" class="hudbtn green" id="arrival-new">공유 마을 만들기</button>
               <form id="arrival-invite">
                 <label for="arrival-code">초대 링크 또는 마을 코드</label>
                 <div class="invite-entry"><input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" aria-describedby="arrival-status" />
@@ -319,7 +324,7 @@
             <input id="arrival-resume-code" maxlength="280" autocomplete="off" autocapitalize="none" />
             <button class="hudbtn green" id="arrival-sign-in">패스키로 입장</button>
             <p id="arrival-resume-status" class="form-status" role="status"></p>
-            <button type="button" class="textbtn" id="arrival-resume-back">← 마을 목록</button>
+            <button type="button" class="textbtn" id="arrival-resume-back">← 월드 목록</button>
           </form>
           <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
             <label id="world-title-field" class="arrival-nameplate" for="world-name">마을 이름 <input id="world-name" required autocomplete="off" placeholder="예: 포근한 마을" /></label>
@@ -345,7 +350,7 @@
             </fieldset>
             <div class="arrival-actions">
               <button type="button" class="textbtn" id="arrival-avatar-back" hidden>← 덱코</button>
-              <button type="button" class="textbtn" id="arrival-back">← 마을 목록</button>
+              <button type="button" class="textbtn" id="arrival-back">← 월드 목록</button>
               <button type="button" class="arrival-confirm" id="arrival-next" hidden>마을 정하기 <span aria-hidden="true">›</span></button>
               <button type="submit" class="arrival-confirm" id="world-submit">마을 만들기</button>
             </div>
@@ -372,6 +377,7 @@
           <div data-panel="menu" hidden>
             <h2><button id="currentWorld" type="button" class="world-name" title="눌러서 마을 이름 바꾸기">마을 메뉴</button></h2>
             <div class="menu-summary"><span id="netState">혼자 월드</span><span>코인 <b id="wallet">8</b></span></div>
+            <p id="worldNameStatus" class="form-status" role="status"></p>
             <div class="menu-actions">
               <button id="villageShare" type="button">마을 공유</button>
               <button id="residents" hidden>주민 <span id="spaceCount"></span></button>
@@ -383,13 +389,7 @@
 
           <div data-panel="map" class="map-panel" hidden>
             <h2>섬 지도</h2>
-            <canvas id="fullMap" width="670" height="460" aria-label="섬 지형과 현재 위치"></canvas>
-            <nav class="menu-places" aria-label="지도에서 걸어서 이동">
-              <button data-go="north">북쪽 숲</button><button data-go="south">남쪽 해안</button>
-              <button data-go="west">서쪽 모래톱</button><button data-go="trail">과수원</button>
-              <button data-go="home">내 집</button><button data-go="plaza">광장</button>
-              <button id="mapHut" data-go="hut">뱀 오두막</button><button data-go="climb">도토리나무</button>
-            </nav>
+            <canvas id="fullMap" width="670" height="408" tabindex="0" role="group" aria-label="섬 지도. 방향키로 장소를 고르고 Enter로 걸어가세요." aria-live="polite"></canvas>
           </div>
 
           <div data-panel="harbor" hidden>
@@ -427,16 +427,16 @@
           <div data-panel="shop" class="shop-panel" hidden>
             <div class="shop-sign" aria-hidden="true"><span>덱코 상점</span></div>
             <h2>상점</h2>
-            <p class="shop-wallet">가진 코인 <b id="shopCoins">0</b></p>
+            <p class="shop-wallet"><span id="shopReceipt" role="status"></span>가진 코인 <b id="shopCoins">0</b></p>
             <label class="outdoor-shop-label" for="outdoorShop">매대</label>
             <select id="outdoorShop"></select>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
-            <p class="shop-hint">산 물건은 가방(Q)에 들어가요. 집에서 일하면 1분마다 코인이 들어와요.</p>
+            <p id="shopHint" class="shop-hint"></p>
           </div>
 
           <div data-panel="apps" hidden>
-            <h2>메뉴얼</h2>
-            <div class="app-grid" role="group" aria-label="메뉴얼">
+            <h2>마을 앱</h2>
+            <div class="app-grid" role="group" aria-label="마을 앱">
               <button id="tileBuild" type="button" class="app-icon" disabled><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20v-6a7 7 0 0 1 14 0v6M12 7v-2M9 20v-4h6v4"/></svg></i><span>건축모드</span><small>준비 중</small></button>
               <button id="tileDex" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/></svg></i><span>도감</span></button>
               <button id="tileCamera" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg></i><span>카메라</span></button>
@@ -556,8 +556,8 @@
             <section class="set-group">
               <h3>조작</h3>
               <dl class="set-keys">
-                <dt>키보드</dt><dd>WASD 이동 · E 행동 · / 채팅 · Q 가방 · M 메뉴</dd>
-                <dt>게임패드</dt><dd>스틱 이동 · A 행동 · LB/RB 도구 · 메뉴 버튼</dd>
+                <dt>키보드</dt><dd>WASD 이동 · E 행동 · N 지도 · Esc 멈추기 · Q 보관함 · / 채팅 · M 메뉴</dd>
+                <dt>게임패드</dt><dd>스틱 이동 · A 행동 · B 멈추기 · LB/RB 도구</dd>
               </dl>
             </section>
             <section class="set-group">
@@ -594,6 +594,7 @@
             <h2>마을 공유</h2>
             <p id="shareVillageName" hidden></p>
             <p id="shareHelp"></p>
+            <button type="button" class="hudbtn" id="shareWorlds" hidden>월드 목록으로 나가기</button>
             <button type="button" class="hudbtn green" id="shareConvert" hidden>공유 마을로 바꾸기</button>
             <div class="selection" id="shareActions" hidden>
               <button type="button" class="hudbtn green" id="copyInvite">초대 링크 복사</button>
@@ -608,6 +609,10 @@
             <ul id="residentList" class="resident-list" aria-label="마을 주민"></ul>
             <button type="button" class="hudbtn" id="shareFromResidents">마을 공유</button>
           </div>
+        </div>
+        <div id="saveProblem" hidden>
+          <span id="saveDetails" role="alert"></span>
+          <button type="button" class="textbtn" id="retrySave">다시 저장</button>
         </div>
       </dialog>
     </main>

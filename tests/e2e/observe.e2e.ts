@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { islandNoon } from '../../src/shared/seasons';
 import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
+import { pickPlace } from './map-input';
 
 // Comparable scenes, not golden pixels. Keep the real onboarding, movement and input paths.
 const island = TERRAIN_PRESETS.find((preset) => preset.recipe.family === 'inlet')!;
@@ -50,7 +51,7 @@ for (const [name, width, height, touch] of [
       await press('#mapButton');
       await expect(page.locator('#fullMap')).toBeVisible();
       await capture('06-map');
-      await press('[data-go="plaza"]');
+      await pickPlace(page, 'plaza', touch);
       await page.waitForFunction(() => window.deckoTest.get().route > 0);
       await page.waitForFunction(() => {
         const { p, route } = window.deckoTest.get();

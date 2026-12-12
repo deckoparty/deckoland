@@ -94,8 +94,6 @@ button:disabled {
   display: block;
   width: 100%;
   height: 100%;
-  /* Brighter, juicier island colours without repainting every texture. */
-  filter: saturate(1.3) brightness(1.04) contrast(1.02);
 }
 #field canvas:focus-visible {
   outline: 2px solid var(--paper);
@@ -108,8 +106,9 @@ button:disabled {
   border: 2px solid var(--forest);
   pointer-events: none;
 }
+/* Keep signs, fireflies and gain labels legible above the night wash. */
 #props {
-  z-index: 1;
+  z-index: 3;
   pointer-events: none;
 }
 #weather {

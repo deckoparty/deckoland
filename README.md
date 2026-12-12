@@ -60,11 +60,11 @@ PR·병합 큐·`main`은 같은 필수 `check`를 사용합니다. 정적 검�
 
 `maps/village.json`을 Tiled에서 열어 편집합니다. 게임이 읽는 레이어와 오브젝트 이름은 `src/shared/map.ts`의 스키마가 정의하고, `tests/unit/map.test.ts`가 검증합니다. 이미지 레이어의 `image` 경로는 Tiled 미리보기용이고, 실제 에셋은 `src/client/render/atlas.ts`가 번들에 포함합니다.
 
-[map-recipe.ts](src/shared/map-recipe.ts)의 버전·시드·선택한 지형 계열을 [layout.ts](src/shared/layout.ts)가 지형·보행·경작 판정으로 조립합니다. 새 섬은 v4입니다. [네 가지 고정 섬](src/shared/terrain-presets.ts)과 임의 생성이 있고, [terrain-v4.ts](src/shared/terrain-v4.ts)가 수변과 높이를 만듭니다.
+[map-recipe.ts](src/shared/map-recipe.ts)의 버전·시드·선택한 지형 계열을 [layout.ts](src/shared/layout.ts)가 지형·보행·경작 판정으로 조립합니다. 새 섬은 v5입니다. [네 가지 고정 섬](src/shared/terrain-presets.ts)과 임의 생성 모두 [넓은 고지대와 경사로](src/shared/headlands.ts)를 만듭니다. [terrain-v4.ts](src/shared/terrain-v4.ts)는 저장 버전에 따라 수변과 높이를 복원합니다. v5는 그림과 이동 판정에 [같은 곡선](src/shared/grid-terrain.ts)을 쓰고, 기존 v4는 원래 보행 경계와 배치를 유지합니다.
 
 [grid.ts](src/shared/grid.ts)의 칸 번호는 저장 주소입니다. 북쪽과 서쪽은 기존 번호를 밀지 않고 별도 범위로 확장했습니다. 인접 칸을 계산할 때는 번호에 1을 더하는 대신 좌표와 `cellAt`을 씁니다. 기존 생성 규칙을 바꾸려면 새 버전을 추가하고 이전 시드와 집터·상점·다리·배치 좌표를 재현합니다. 원본·v1에 v2 외양을 입히는 경로도 기존 보행과 정원을 유지합니다.
 
-[호환성 검사](tests/unit/layout.test.ts) · [v4 검사](tests/unit/terrain-v4.test.ts) · [과거 격자 작업 기록](docs/A-GRID-PREVIEW.md)
+[호환성 검사](tests/unit/layout.test.ts) · [v4 검사](tests/unit/terrain-v4.test.ts) · [v5 경계와 정원 검사](tests/unit/terrain-v5.test.ts) · [과거 격자 작업 기록](docs/A-GRID-PREVIEW.md)
 
 ### 렌더러
 

@@ -215,7 +215,8 @@ export function createGarden(
     const reserved = [...Object.values(originalPlaces), ...villageMap.homes.map(({ door }) => door)];
     for (const [x, y, w, h, count] of [
       [-1010, 105, 690, 675, 4], // Orchard
-      [140, 55, 570, 270, 3], // Near the village
+      // Keep the trees close to the houses and the eastern meadow open.
+      [140, 55, recipe?.version === 5 ? 530 : 570, 270, 3],
       [195, 640, 475, 285, 3], // Southern meadow
     ] as const) {
       const cells = starterCells.filter((i) => {

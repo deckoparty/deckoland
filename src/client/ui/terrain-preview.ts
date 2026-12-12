@@ -8,7 +8,7 @@ export function paintTerrainPreview(canvas: HTMLCanvasElement, recipe: MapRecipe
   const c = canvas.getContext('2d');
   if (!c) return;
   const { width, height } = canvas;
-  const key = `${recipe.version}:${recipe.seed}`;
+  const key = JSON.stringify(recipe);
   let terrain = previews.get(key);
   if (!terrain) {
     if (previews.size >= 12) previews.delete(previews.keys().next().value!);

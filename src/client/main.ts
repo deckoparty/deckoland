@@ -91,6 +91,7 @@ if (!__IOS_SOLO__ && new URLSearchParams(location.search).has('test')) {
         owner: game.owner,
         netStatus: game.netStatus,
         route: game.route.length,
+        butterflies: { ...game.butterflies.page },
         idle: game.idle,
         autoWorking: game.autoWorking,
         riding: game.riding,

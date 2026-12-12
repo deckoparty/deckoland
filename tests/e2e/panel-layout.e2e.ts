@@ -71,7 +71,9 @@ test('village panels fit portrait and landscape and the unified Decko panel pres
     await open('#forecastButton', 'forecast');
     await close();
     await open('#mapButton', 'map');
-    await expect(page.locator('[data-panel="map"] [data-go]')).toHaveCount(8);
+    await fitsViewport(page.locator('#fullMap'));
+    await expect(page.locator('.map-panel > :not(h2, canvas)')).toHaveCount(0);
+    expect(await drawer.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(1);
     await close();
 
     const slot = page.locator('#quickSlots [data-quick-slot="0"]');

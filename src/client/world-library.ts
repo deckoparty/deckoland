@@ -27,13 +27,17 @@ export interface SharedWorld {
 
 export type SavedWorld = { mode: 'solo'; id: string; title: string } | SharedWorld;
 
-export function loadObject(key: string): Record<string, unknown> {
+function readObject(key: string): Record<string, unknown> | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
-    return {};
+    return null;
   }
+}
+
+export function loadObject(key: string): Record<string, unknown> {
+  return readObject(key) ?? {};
 }
 
 export function storeObject(key: string, value: unknown): boolean {
@@ -84,8 +88,10 @@ export class WorldLibrary {
     this.readSavedWorlds();
   }
 
-  private readSavedWorlds(): void {
-    for (const value of Object.values(loadObject(LIBRARY_KEY))) {
+  private readSavedWorlds(): Record<string, unknown> | null {
+    const stored = readObject(LIBRARY_KEY);
+    if (!stored) return null;
+    for (const value of Object.values(stored)) {
       if (!value || typeof value !== 'object') continue;
       const world = value as SavedWorld;
       if (typeof world.id !== 'string' || typeof world.title !== 'string') continue;
@@ -100,6 +106,7 @@ export class WorldLibrary {
         this.worlds.set(world.id, world);
       }
     }
+    return stored;
   }
 
   entries(): SavedWorld[] {
@@ -124,24 +131,23 @@ export class WorldLibrary {
   }
 
   rememberConversion(source: string, world: SharedWorld & { token: string }): boolean {
-    this.readSavedWorlds();
-    const shared = { ...world, convertedFrom: source };
-    if (!storeObject(LIBRARY_KEY, { ...Object.fromEntries(this.worlds), [world.id]: shared })) return false;
-    this.worlds.set(world.id, shared);
-    return true;
+    return this.remember({ ...world, convertedFrom: source });
   }
 
   remember(world: SavedWorld): boolean {
-    // Include worlds saved in other tabs since this picker was opened.
-    this.readSavedWorlds();
+    // Keep other tabs' changes and unfamiliar entries. Never replace an unreadable index.
+    const stored = this.readSavedWorlds();
+    if (!stored) return false;
     const previous = this.shared(world.id);
-    this.worlds.delete(world.id);
-    this.worlds.set(
-      world.id,
+    const next =
       world.mode === 'shared' && previous?.convertedFrom
         ? { ...world, convertedFrom: previous.convertedFrom, token: world.token ?? previous.token }
-        : world,
-    );
-    return storeObject(LIBRARY_KEY, Object.fromEntries(this.worlds));
+        : world;
+    delete stored[world.id];
+    stored[world.id] = next;
+    if (!storeObject(LIBRARY_KEY, stored)) return false;
+    this.worlds.delete(world.id);
+    this.worlds.set(world.id, next);
+    return true;
   }
 }

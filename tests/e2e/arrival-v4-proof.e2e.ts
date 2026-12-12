@@ -12,7 +12,7 @@ for (const preset of TERRAIN_PRESETS) {
     await page.locator('#arrival-next').click();
     await page.getByRole('radio', { name: preset.name, exact: true }).check();
     await expect(page.locator('#setup-caption')).toHaveText(preset.name);
-    await page.screenshot({ path: info.outputPath(`arrival-v4-${preset.recipe.family}.png`) });
+    await page.screenshot({ path: info.outputPath(`arrival-v${preset.recipe.version}-${preset.recipe.family}.png`) });
     await page.locator('#world-submit').click();
     await expect(page.locator('#arrival')).toBeHidden();
     const recipe = await page.evaluate(() => {

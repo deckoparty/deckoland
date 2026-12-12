@@ -1,160 +1,186 @@
-import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from '../../shared/grid';
-import { gridShape } from '../../shared/grid-terrain';
+import { CELL_H, CELL_W, cellAt, cellCenter } from '../../shared/grid';
+import { type GridArc, gridShape } from '../../shared/grid-terrain';
 import type { Point } from '../../shared/map';
 import type { TerrainBlueprint } from '../../shared/terrain-blueprint';
+import { dab } from './meadow';
 
 export type TerraceTier = 0 | 1 | 2;
-export type TerraceSide = 'north' | 'west' | 'east' | 'south';
-
+export type TerraceSide = 'north' | 'east' | 'south' | 'west';
 export interface TerraceFace {
   cell: number;
   neighbor: number;
   side: TerraceSide;
-  level: TerraceTier;
   drop: 1 | 2;
-  a: Point;
-  b: Point;
+  points: readonly Point[];
 }
-
 export interface TerraceArt {
   layers: readonly { level: 1 | 2; rings: readonly (readonly Point[])[] }[];
   faces: readonly TerraceFace[];
 }
 
-export interface TerraceInk {
-  top1: string;
-  top2: string;
-  lip: string;
-  soil: string;
-  soilDark: string;
-  shade: string;
-}
-const DAY_INK: TerraceInk = {
-  top1: '#8da65759',
-  top2: '#d6df9b73',
-  lip: '#dde6b4',
-  soil: '#b7996f',
-  soilDark: '#887357',
-  shade: '#526949',
-};
-const SNOW_INK: TerraceInk = {
-  top1: '#9aafbb42',
-  top2: '#f0f5ed73',
-  lip: '#ecf2e6',
-  soil: '#a29a86',
-  soilDark: '#7b7b73',
-  shade: '#778b8a',
-};
-
-/** Logical feet and cliff lips share the same grid; the band is painted on the lower ground. */
+// V5 reuses the very arcs that the server checks. Old islands keep their
+// walk masks: round the visible joins only, without moving a single cell.
 export function makeTerraceArt(
-  heightAt: (cell: number) => TerraceTier | null,
+  heightAt: (id: number) => TerraceTier | null,
   crossesForFree: (a: number, b: number) => boolean = () => false,
+  cliffs?: readonly GridArc[],
 ): TerraceArt {
-  const height = new Map<number, TerraceTier>();
   const faces: TerraceFace[] = [];
-  const over = (x: number, y: number) => height.get(cellAt({ x, y })) ?? null;
-  for (let row = -NORTH_ROWS; row < SOUTH_ROWS; row++) {
-    for (let col = -WEST_COLS; col < COLS; col++) {
-      const cell = cellAt({ x: X0 + (col + 0.5) * CELL_W, y: (row + 0.5) * CELL_H });
-      const level = heightAt(cell);
-      if (level !== null) height.set(cell, level);
-    }
-  }
-  for (let row = -NORTH_ROWS; row < SOUTH_ROWS; row++) {
-    for (let col = -WEST_COLS; col < COLS; col++) {
-      const x = X0 + col * CELL_W;
-      const y = row * CELL_H;
-      const center = { x: x + CELL_W / 2, y: y + CELL_H / 2 };
-      const cell = cellAt(center);
-      const level = height.get(cell) ?? 0;
-      if (!level) continue;
-      const edges = [
-        ['north', 0, -CELL_H, { x, y }, { x: x + CELL_W, y }],
-        ['west', -CELL_W, 0, { x, y }, { x, y: y + CELL_H }],
-        ['east', CELL_W, 0, { x: x + CELL_W, y }, { x: x + CELL_W, y: y + CELL_H }],
-        ['south', 0, CELL_H, { x, y: y + CELL_H }, { x: x + CELL_W, y: y + CELL_H }],
-      ] as const;
-      for (const [side, dx, dy, a, b] of edges) {
-        const neighbor = cellAt({ x: center.x + dx, y: center.y + dy });
-        const lower = height.get(neighbor);
-        // A coastline is already drawn by the water painter. Only dry clifftops are added here.
-        if (lower === undefined || lower >= level || crossesForFree(cell, neighbor)) continue;
-        faces.push({ cell, neighbor, side, level, drop: level - lower === 2 ? 2 : 1, a, b });
-      }
-    }
-  }
-  return {
-    layers: ([1, 2] as const).map((level) => ({
-      level,
-      rings: gridShape((x, y) => (over(x, y) ?? 0) >= level).rings,
-    })),
-    faces,
+  const add = ({ inside: cell, outside: neighbor, points }: GridArc) => {
+    const upper = heightAt(cell),
+      lower = heightAt(neighbor);
+    if (!upper || lower === null || lower >= upper || crossesForFree(cell, neighbor)) return;
+    const a = cellCenter(cell),
+      b = cellCenter(neighbor);
+    const side = a.y > b.y ? 'north' : a.y < b.y ? 'south' : a.x > b.x ? 'west' : 'east';
+    faces.push({ cell, neighbor, side, drop: upper - lower === 2 ? 2 : 1, points });
   };
-}
-
-function line(c: CanvasRenderingContext2D, a: Point, b: Point) {
-  c.beginPath();
-  c.moveTo(a.x, a.y);
-  c.lineTo(b.x, b.y);
-  c.stroke();
-}
-
-/** Paint after soil/water and before paths/props. Build the cached art only when the terrain or connectors change. */
-export function paintTerraces(c: CanvasRenderingContext2D, art: TerraceArt, winter = false): void {
-  const colors = winter ? SNOW_INK : DAY_INK;
-  if (!art.layers.some(({ rings }) => rings.length)) return;
-  c.save();
-  for (const { level, rings } of art.layers) {
-    c.beginPath();
-    for (const ring of rings) {
-      const first = ring[0];
-      if (!first) continue;
-      c.moveTo(first.x, first.y);
-      for (const p of ring.slice(1)) c.lineTo(p.x, p.y);
-      c.closePath();
-    }
-    c.fillStyle = level === 1 ? colors.top1 : colors.top2;
-    c.fill('evenodd');
+  if (cliffs) {
+    for (const cliff of cliffs) add(cliff);
+    return { layers: [], faces };
   }
-  c.lineCap = 'round';
-  for (const { a, b, side, drop, cell } of art.faces) {
-    const sideSign = side === 'west' ? -1 : side === 'east' ? 1 : 0;
-    const d = side === 'south' ? 7 * drop : 2.5 * drop;
-    if (side === 'south') {
-      const shadow = c.createLinearGradient(0, a.y + d, 0, a.y + d + 8);
-      shadow.addColorStop(0, `${colors.shade}45`);
-      shadow.addColorStop(1, `${colors.shade}00`);
-      c.fillStyle = shadow;
-      c.fillRect(a.x, a.y + d, b.x - a.x, 8);
-    }
-    c.lineWidth = side === 'north' ? 3 : 2;
-    if (side !== 'north') {
-      const dx = sideSign * 3 * drop;
-      const lowA = { x: a.x + dx, y: a.y + d };
-      const lowB = { x: b.x + dx, y: b.y + d };
-      c.beginPath();
-      c.moveTo(a.x, a.y);
-      c.lineTo(b.x, b.y);
-      c.lineTo(lowB.x, lowB.y);
-      c.lineTo(lowA.x, lowA.y);
-      c.closePath();
-      c.fillStyle = side === 'east' ? colors.soilDark : colors.soil;
-      c.fill();
-      c.strokeStyle = colors.soilDark;
-      line(c, lowA, lowB);
-      if (side === 'south') {
-        // Short, sparse seams keep a long ledge from looking like graph paper.
-        c.lineWidth = 1;
-        const shift = 11 + ((cell * 13) % 18);
-        const sx = a.x + shift;
-        line(c, { x: sx, y: a.y + 2 }, { x: sx - 1.5, y: a.y + d - 1 });
+  const layers = ([1, 2] as const).map((level) => {
+    const { rings } = gridShape((x, y) => (heightAt(cellAt({ x, y })) ?? 0) >= level, {
+      smooth: true,
+      arc(part) {
+        if (heightAt(part.inside) === level) add(part);
+      },
+    });
+    return { level, rings };
+  });
+  return { layers, faces };
+}
+
+// The meadow is one unbroken painting. Only the cut through its root mat,
+// the exposed earth and the shadow below it reveal a change in height.
+export function paintTerraces(c: CanvasRenderingContext2D, art: TerraceArt, winter = false): void {
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  // Average tangents on both sides of a join so neither the turf nor the
+  // foot of a bank has a seam at a cell boundary.
+  const normals = new Map<Point, Point>();
+  for (const { points } of art.faces) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!,
+        b = points[i]!;
+      for (const p of [a, b]) {
+        const n = normals.get(p) ?? { x: 0, y: 0 };
+        n.x += b.y - a.y;
+        n.y += a.x - b.x;
+        normals.set(p, n);
       }
     }
-    c.strokeStyle = side === 'north' ? colors.shade : colors.lip;
-    line(c, a, b);
+  }
+  const banks = art.faces.map(({ points, drop }) =>
+    points.map((p) => {
+      const n = normals.get(p)!;
+      const length = Math.hypot(n.x, n.y) || 1;
+      const x = n.x / length,
+        y = n.y / length;
+      const front = Math.max(0, y);
+      const wave = Math.sin(p.x * 0.065 + p.y * 0.033) + 0.6 * Math.sin(p.y * 0.08 - p.x * 0.12);
+      // Fronts expose a tall wall, back edges just a line of shaded grass.
+      const dx = x * (7 + wave) * drop,
+        dy = (y * 6 + front * (16 + wave * 1.8)) * drop;
+      const offset = (t: number) => ({ x: p.x + dx * t, y: p.y + dy * t });
+      return { p, x, y, front, wave, offset };
+    }),
+  );
+  function band(from: number, to: number, ink: string) {
+    c.beginPath();
+    for (const bank of banks) {
+      for (const [i, v] of bank.entries()) {
+        const p = v.offset(from);
+        if (i === 0) c.moveTo(p.x, p.y);
+        else c.lineTo(p.x, p.y);
+      }
+      for (let i = bank.length - 1; i >= 0; i--) {
+        const q = bank[i]!.offset(to);
+        c.lineTo(q.x, q.y);
+      }
+      c.closePath();
+    }
+    c.fillStyle = ink;
+    c.fill();
+  }
+  band(0.5, 1.23, winter ? '#748e9624' : '#52633520');
+  band(0.5, 1.01, winter ? '#63778638' : '#52633538');
+  band(-0.31, 0.78, winter ? '#847d6e' : '#916745');
+  band(-0.22, 0.64, winter ? '#b7a995' : '#cd945e');
+  band(0.18, 0.51, winter ? '#ab9e89' : '#d8a571');
+  for (const bank of banks) {
+    for (const [i, v] of bank.entries()) {
+      if (!i || v.front < 0.4) continue;
+      const p = v.offset(0.16);
+      const r = 2 + v.wave;
+      dab(c, p.x, p.y, r * 1.6, 1.1, winter ? '#efebe440' : '#ffe3aa55', -0.5 * v.x);
+      // Weathered pockets and staggered clay facets rather than panel lines.
+      const seed = Math.sin(p.x * 7.21 + p.y * 41.13);
+      if (seed > 0.69) {
+        const lo = v.offset(0.59);
+        dab(c, lo.x, lo.y - 1, r + 1, 1.55, '#71472c55', -0.35 * v.x);
+        dab(c, lo.x + 2, lo.y - 4, 1.6, 1, '#fcdfb895');
+      }
+      if (seed < -0.86) {
+        const base = v.offset(0.92);
+        dab(c, base.x, base.y, 5, 1.8, '#3c563735');
+        dab(c, base.x, base.y - 1.6, 3.4, 2.1, winter ? '#d9e3dc' : '#839452');
+        dab(c, base.x + 4, base.y - 1.1, 2, 1.35, winter ? '#eff4ed' : '#a8b766');
+      }
+    }
+  }
+  band(-0.35, -0.03, winter ? '#8f9f9d' : '#637b45');
+  band(-0.44, -0.17, winter ? '#f0f4ed' : '#9db961');
+  for (const bank of banks) {
+    for (const [i, v] of bank.entries()) {
+      if (!i) continue;
+      const p = v.offset(-0.2);
+      const r = 3 + v.wave;
+      const angle = Math.atan2(-v.x, v.y);
+      dab(c, p.x, p.y, r * 1.35, r, winter ? '#eef3ea' : '#9db961', angle);
+      if (v.front > 0.2) dab(c, p.x - 1, p.y - 1.5, r, 0.95, winter ? '#ffffff' : '#d5df91', angle);
+      if (!winter && Math.cos(p.x * 3 + p.y * 7) > 0.88) {
+        dab(c, p.x + 1, p.y + 2, 1.8, 3.6, '#708943', 0.4);
+        dab(c, p.x - 1, p.y, 1.55, 3.3, '#98b54f', -0.4);
+      }
+    }
   }
   c.restore();
+}
+
+function falls(c: CanvasRenderingContext2D, links: TerrainBlueprint['waterfalls']) {
+  // Each ledge is a single sheet of water, clipped by the actual channel.
+  const rows = new Map<number, number[]>();
+  for (const { upper, lower } of links) {
+    const a = cellCenter(upper),
+      b = cellCenter(lower);
+    const y = (a.y + b.y) / 2;
+    const xs = rows.get(y) ?? [];
+    xs.push(a.x, b.x);
+    rows.set(y, xs);
+  }
+  for (const [y, xs] of rows) {
+    const left = Math.min(...xs) - CELL_W,
+      right = Math.max(...xs) + CELL_W;
+    const wash = c.createLinearGradient(0, y - 12, 0, y + 32);
+    for (const [at, ink] of [
+      [0, '#d9ffff00'],
+      [0.18, '#d1f5e7'],
+      [0.48, '#68b4bb'],
+      [0.76, '#a0dcdc'],
+      [1, '#78c6c000'],
+    ] as const)
+      wash.addColorStop(at, ink);
+    c.fillStyle = wash;
+    c.fillRect(left, y - 12, right - left, 44);
+    for (let x = left; x < right; x += 5.7) {
+      const t = Math.sin(x * 3.25);
+      dab(c, x, y + 8 + t * 2, 1.8, 10 + t * 3.4, '#f4ffff8f', -0.04);
+      dab(c, x, y - 4 + t, 5, 1.85, '#e7ffffba');
+      dab(c, x, y + 21 + 2 * t, 7 + t, 3.8 + t, '#ebffffc4');
+      if (t > 0.4) dab(c, x + 3, y + 27 + 3 * t, 2.2, 1.3, '#eeffffc9');
+    }
+  }
 }
 
 /** Use the actual crossing edges; no decals or structures are added to the save. */
@@ -164,27 +190,31 @@ export function paintTerraceLinks(
   kind: 'ramp' | 'waterfall',
   winter: boolean,
 ): void {
+  if (kind === 'waterfall') {
+    falls(c, links);
+    return;
+  }
   for (const { lower, upper } of links) {
-    const a = cellCenter(lower);
-    const b = cellCenter(upper);
-    const horizontal = a.y === b.y;
+    const a = cellCenter(lower),
+      b = cellCenter(upper);
     c.save();
     c.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
     c.rotate(Math.atan2(a.y - b.y, a.x - b.x));
-    const width = (horizontal ? CELL_H : CELL_W) * (kind === 'ramp' ? 0.57 : 0.96);
-    const grade = c.createLinearGradient(-12, 0, 17, 0);
-    grade.addColorStop(0, 'transparent');
-    grade.addColorStop(0.46, kind === 'waterfall' ? '#c8e8e3e0' : winter ? '#bbc5b785' : '#cdd498bc');
-    grade.addColorStop(1, 'transparent');
-    c.fillStyle = grade;
-    c.fillRect(-12, -width / 2, 29, width);
-    if (kind === 'waterfall') {
-      c.lineCap = 'round';
-      c.strokeStyle = '#e4f3eabf';
-      c.lineWidth = 1.5;
-      line(c, { x: -1, y: -width * 0.45 }, { x: -1, y: width * 0.45 });
-      c.strokeStyle = '#d1efe397';
-      for (let y = -width * 0.34; y < width * 0.4; y += 7) line(c, { x: 2, y }, { x: 10 + (y % 5), y });
+    const half = (a.y === b.y ? CELL_H : CELL_W) * 0.45;
+    dab(c, 5, 0, 25, half + 4, '#534a303b');
+    for (let i = 0; i < 5; i++) {
+      const x = i * 7 - 13;
+      const span = half + Math.sin(i * 5 + lower) * 1.6;
+      c.fillStyle = winter ? '#818782' : '#9d7049';
+      c.beginPath();
+      c.roundRect(x, -span, 9, span * 2, 3);
+      c.fill();
+      c.fillStyle = winter ? '#deded0' : '#dfb47b';
+      c.beginPath();
+      c.roundRect(x - 2, -span, 7, span * 2, 3);
+      c.fill();
+      c.fillStyle = winter ? '#ffffff' : '#ffe0ab';
+      c.fillRect(x, -span + 2, 1, span * 2 - 4);
     }
     c.restore();
   }

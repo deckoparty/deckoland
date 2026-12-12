@@ -18,9 +18,11 @@ import { visibleLine } from '../world';
 import { ActorArt, actorFoot, actorTexture, avatarSize } from './actor-art';
 import { anglingPose } from './angling-pose';
 import { DESK_FRAME, frameFor, IMAGES, type ImageKey, SPRITES } from './atlas';
+import { wingAt } from './butterflies';
 import { VillageCamera } from './camera';
 import { cartAnchors, paintCart } from './cart-art';
 import { type ClimbPeer, ClimbView } from './climb-view';
+import { Footpath } from './footpath';
 import { GardenPainter } from './garden';
 import { bakeTools, type HeldTool, TOOL_GRIP, TOOL_SIZE, toolPose } from './held-tool-art';
 import { HutView } from './hut-view';
@@ -88,10 +90,11 @@ export class VillageScene extends Phaser.Scene {
   private images: Partial<Record<ImageKey, SourceImage>> = {};
   private actors = new Map<string, Actor>();
   /** The sky from the last frame; pets take their colour from it. */
-  private sky: Pick<Sky, 'weather' | 'season'> = { weather: 'clear', season: 'spring' };
+  private sky!: Sky;
   private roomLayers: Phaser.GameObjects.Image[][] = [];
   private last = performance.now();
   private idleStall = 0;
+  private footpath!: Footpath;
   private wallContact = false;
   private wallGap = Infinity;
   private wallLean = 0;
@@ -357,8 +360,9 @@ export class VillageScene extends Phaser.Scene {
     bakeTools(this.textures);
     this.buildStamps();
 
-    this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season === 'winter');
+    this.landscape = new Landscape(this, this.app.layout.terrain, this.app.season);
     this.snowTrail = new SnowTrail(this);
+    this.footpath = new Footpath(this);
     this.client.painter.setHouseArt((canvas, slot, roof, shape) =>
       this.landscape.housePreview(canvas, slot, roof, shape),
     );
@@ -463,9 +467,7 @@ export class VillageScene extends Phaser.Scene {
       if (Math.abs(x - p.x) > size.w * 0.48 || y > p.y + 1 || y < p.y - size.h) return;
       const id = event.pointerId;
       this.grab = { id, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
-      this.app.route = [];
-      this.app.target = null;
-      this.app.vx = this.app.vy = 0;
+      this.app.stopRoute();
       canvas.setPointerCapture(id);
       this.app.cancelFishing();
       canvas.focus({ preventScroll: true });
@@ -599,6 +601,7 @@ export class VillageScene extends Phaser.Scene {
 
   enter(): void {
     this.app.resetIdle();
+    this.footpath.reset();
     this.snapView = true;
     if (!this.quiet() && !APP_MODE) this.cameras.main.fadeIn(320, 36, 72, 68);
     this.game.canvas.focus({ preventScroll: true });
@@ -620,7 +623,12 @@ export class VillageScene extends Phaser.Scene {
       return;
     }
     if (this.landscape.shopHit(g)) return void game.visitShop();
-    if (game.tapMailbox(g) || game.tapLand(g)) return;
+    if (game.tapMailbox(g)) return;
+    if (game.tool === 'hand' && !game.farmSelection) {
+      const wing = wingAt(game, g, this.quiet());
+      if (wing) return void game.go(wing);
+    }
+    if (game.tapLand(g)) return;
     for (const [i, h] of villageMap.homes.entries()) {
       if (i !== game.slot && Math.hypot(h.door.x - g.x, h.door.y - g.y) < 27) {
         game.notice('다른 덱코의 집에는 들어갈 수 없어요.');
@@ -732,11 +740,11 @@ export class VillageScene extends Phaser.Scene {
     g.fillRect(-32, -32, 64, 64);
     g.restore();
     texture.refresh();
-    for (const key of ['seed', 'ripe', 'weed', 'planter', 'lamp', 'leaf', 'flower', 'glasses']) {
+    for (const key of ['seed', 'ripe', 'weed', 'planter', 'lamp', 'leaf', 'flower']) {
       const stamp = this.textures.createCanvas(`stamp-${key}`, 128, 128)!;
       const ctx = stamp.getContext();
       ctx.scale(2, 2);
-      this.client.painter.stamp(ctx, key, 32, ['leaf', 'flower', 'glasses'].includes(key) ? 32 : 48);
+      this.client.painter.stamp(ctx, key, 32, ['leaf', 'flower'].includes(key) ? 32 : 48);
       stamp.refresh();
     }
     // The rider sits inside the acorn cup: its open top is drawn behind them, the cup wall, wheels and
@@ -828,9 +836,11 @@ export class VillageScene extends Phaser.Scene {
       a.turnDistance = Math.sign(a.turnDistance) === Math.sign(step.x) ? a.turnDistance + step.x : step.x;
       if (Math.abs(a.turnDistance) >= 4.5) a.left = step.x < 0;
     } else a.turnDistance = 0;
-    if (distance > 0.08) a.stride += distance * 0.165;
+    if (distance > 0.08) a.stride += (distance * Math.PI) / 32;
     const quiet = this.quiet();
-    const moving = quiet ? 0 : Math.min(1, distance / 2);
+    // One step per 32 world pixels, independent of display refresh.
+    const moving =
+      quiet || distance < 0.08 ? 0 : Math.min(1, distance / (Math.max(0.001, dt || this.game.loop.delta / 1000) * 105));
     if (id === 'player' && !quiet) a.walkWeight += (moving - a.walkWeight) * (1 - Math.exp(-dt * (moving ? 24 : 17)));
     else a.walkWeight = moving;
     const sway = riding ? 0 : Math.sin(a.stride) * a.walkWeight;
@@ -838,10 +848,20 @@ export class VillageScene extends Phaser.Scene {
     const pedal = riding ? Math.sin(a.stride * 1.3) * a.walkWeight : sway;
     const stepFrame = pedal > 0.32 ? 1 : pedal < -0.32 ? 2 : 0;
     const breath = this.quiet() ? 0 : Math.sin(this.app.t * 2.8) * 0.027;
-    const spring = sleeping ? 0.22 + breath : id === 'player' ? this.spring : 0;
+    const beat = id === 'player' ? this.app.harvestBeat : undefined;
+    const age = beat ? this.app.t - beat.at : Infinity;
+    const gesture = !quiet && !riding && !this.grab && age < 0.48 ? Math.sin(age * 15) * 0.15 * Math.exp(-age * 4) : 0;
+    if (beat && age < 0.45 && !distance && Math.abs(beat.point.x - x) > 7) a.left = beat.point.x < x;
+    const press = quiet || riding ? 0 : Math.cos(a.stride * 2) * a.walkWeight * 0.042 + gesture;
+    const spring = sleeping ? 0.22 + breath : (id === 'player' ? this.spring : 0) + press;
     const pull = !sleeping && id === 'player' ? this.pull : 0;
     const tilt =
-      sway * 0.023 + rest * 0.018 + pull + angling * (a.left ? 1 : -1) + (id === 'player' ? this.wallLean : 0);
+      sway * 0.044 +
+      gesture * (a.left ? -1 : 1) * 0.86 +
+      rest * 0.018 +
+      pull +
+      angling * (a.left ? 1 : -1) +
+      (id === 'player' ? this.wallLean : 0);
     const size = avatarSize(s);
     const w = size.w * (riding ? RIDER_SCALE : 1);
     const h = size.h * (riding ? RIDER_SCALE : 1);
@@ -866,6 +886,7 @@ export class VillageScene extends Phaser.Scene {
     y -= lift;
     const origin = actorFoot(s, a.left);
     const faceY = y + h * spring * 0.51;
+    const blink = !quiet && !this.grab && !moving && !riding && (this.app.t + petSeed(id) * 0.053) % 5.37 < 0.105;
     a.shadow
       .setPosition(footX, ground - 2.2)
       .setDepth(ground - 0.1)
@@ -881,7 +902,9 @@ export class VillageScene extends Phaser.Scene {
       .setRotation(tilt)
       .setVisible(true);
     a.face
-      .setTexture(sleeping ? sprite.asleep : sprite.face)
+      .setTexture(
+        sleeping || blink || (age < 0.32 && age > 0.11 && !quiet && beat?.op === 'fruit') ? sprite.asleep : sprite.face,
+      )
       .setOrigin(origin, s.sole)
       .setPosition(x, faceY)
       .setDepth(ground + 0.005)
@@ -925,17 +948,21 @@ export class VillageScene extends Phaser.Scene {
       }
     }
     const glasses = accessory === 'glasses';
-    const hatTexture = `stamp-${accessory}`;
+    const hatTexture = glasses ? `glasses-${key}` : `stamp-${accessory}`;
     a.hat.setVisible(accessory !== 'none' && this.textures.exists(hatTexture));
     if (a.hat.visible) {
-      const turned = a.left ? -1 : 1;
-      const lift = glasses ? 0.69 : 0.93;
-      a.hat
-        .setTexture(hatTexture)
-        .setPosition(x + h * (turned * (glasses ? 0.115 : 0.055) + sway * 0.02), y - h * lift * (1 - spring))
-        .setDisplaySize(64, 64)
-        .setDepth(ground + 0.01)
-        .setRotation(tilt);
+      a.hat.setTexture(hatTexture).setDepth(ground + 0.01);
+      if (glasses) {
+        a.hat.setOrigin(origin, s.sole).setFlipX(a.left).setPosition(x, faceY).setDisplaySize(w, h).setRotation(tilt);
+      } else {
+        const turned = a.left ? -1 : 1;
+        a.hat
+          .setOrigin(0.5)
+          .setFlipX(false)
+          .setPosition(x + h * (turned * 0.055 + sway * 0.02), y - h * 1.035 * (1 - spring))
+          .setDisplaySize(83, 83)
+          .setRotation(tilt + sway * 0.11);
+      }
     }
     a.pet.clear().setVisible(pet);
     if (pet) {
@@ -1041,8 +1068,11 @@ export class VillageScene extends Phaser.Scene {
         Math.hypot(dx, dy) < speed * dt + 1.6 &&
         (elevation?.segment(game.p, next) ?? visibleLine(game.p, next, (a, b) => game.isClear(a, b)))
       ) {
-        game.p = { ...next };
+        game.p = { x: next.x, y: next.y };
         game.route.shift();
+        // The server checks straight segments between received positions. Throttling
+        // across a turn can cut straight through the corner we just walked around.
+        if (elevation && game.route.length) game.publish(true);
         if (!game.route.length) {
           const done = game.target?.action ?? null;
           game.target = null;
@@ -1084,10 +1114,16 @@ export class VillageScene extends Phaser.Scene {
     }
     // Another player may have placed a solid object after the route was planned.
     this.idleStall =
-      game.idle === 'going-home' && next === game.route[0] && fromX === game.p.x && fromY === game.p.y
+      dt > 0 && next && next === game.route[0] && Math.hypot(fromX - game.p.x, fromY - game.p.y) < 0.01
         ? this.idleStall + dt
         : 0;
-    if (this.idleStall >= 0.75) game.resetIdle();
+    if (this.idleStall >= 0.75) {
+      if (game.idle === 'going-home') game.resetIdle();
+      else {
+        game.stopRoute();
+        game.notice('길이 막혔어요. 다른 곳을 골라 주세요.');
+      }
+    }
   }
 
   /** Phaser pauses rendering in hidden tabs. Step only queued walking and idle state while timers can run. */
@@ -1100,6 +1136,7 @@ export class VillageScene extends Phaser.Scene {
         this.snapView = true;
         return;
       }
+      game.butterflies.pause();
       let last = performance.now();
       timer = window.setInterval(() => {
         const now = performance.now();
@@ -1133,17 +1170,17 @@ export class VillageScene extends Phaser.Scene {
     this.snowTrail.active(winter && !game.arriving, game.peers);
     if (this.landscape.terrain !== game.layout.terrain) {
       this.landscape.destroy();
-      this.landscape = new Landscape(this, game.layout.terrain, winter);
+      this.landscape = new Landscape(this, game.layout.terrain, game.season);
       this.snowTrail.reset();
+      this.footpath.reset();
       this.snapView = true;
       this.hover = null;
     }
-    this.landscape.setWinter(winter);
+    this.landscape.setSeason(game.season);
     const input = this.client.input;
     if (game.modal || game.arriving) {
       input.keys.clear();
-      game.route = [];
-      game.target = null;
+      game.stopRoute();
     }
     if (this.starting) {
       this.last = ms;
@@ -1192,10 +1229,7 @@ export class VillageScene extends Phaser.Scene {
       const angle = Math.round(Math.atan2(this.travel.y, this.travel.x) / (Math.PI / 4)) * (Math.PI / 4);
       game.heading = { x: Math.cos(angle), y: Math.sin(angle) };
     }
-    if (game.walked && game.t - game.lastStep > 0.23) {
-      game.lastStep = game.t;
-      game.sound.beep(125, 0.04);
-    }
+    game.stepButterflies(dt, input.held || !!this.grab);
 
     const quiet = game.arriving || this.quiet();
     if (!quiet && this.lastMoveHit && this.wallGap > 0.095 && this.bumpAge > 0.2) {
@@ -1232,6 +1266,7 @@ export class VillageScene extends Phaser.Scene {
       room: { ...room.rect, strength: Math.max(0, Math.min(1, (this.focusMix - 0.19) * 2.5)) },
     });
     this.sky = sky;
+    this.footpath.tick(game, this.travel, sky, quiet);
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const press = this.grab ? clamp(0.15 + this.grab.dy / 160, -0.1, 0.28) : 0;
     const bend = this.grab ? clamp(this.grab.dx / 200, -0.19, 0.19) : 0;
@@ -1253,6 +1288,7 @@ export class VillageScene extends Phaser.Scene {
       ],
       dt,
       quiet,
+      game.t,
     );
 
     if (ms - this.hudAt > 95) {
@@ -1318,6 +1354,8 @@ export class VillageScene extends Phaser.Scene {
     const hover = this.hover && !game.walked && game.t - this.hover.at < 2 ? this.hover.screen : null;
     this.garden.paint(
       game,
+      dt,
+      this.quiet() || game.arriving,
       hover
         ? {
             x: this.cam.x + hover.x / (this.zoom * this.density),
@@ -1532,6 +1570,6 @@ export class VillageScene extends Phaser.Scene {
         !!m.pet,
       );
     }
-    this.client.painter.paint(game, this.view);
+    this.client.painter.paint(game, this.view, this.sky);
   }
 }

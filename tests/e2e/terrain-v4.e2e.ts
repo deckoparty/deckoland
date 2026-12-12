@@ -44,7 +44,9 @@ test('served v4 island recipes draw unlike coastlines and retain the selected fa
     const png = await page.locator('#fullMap').screenshot({ path: info.outputPath(`${family}-v4.png`) });
     hashes.push(createHash('sha256').update(png).digest('hex'));
     if (family === 'peninsula') {
-      await page.getByRole('button', { name: /^남쪽 해안/ }).press('Enter');
+      await page.locator('#fullMap').press('End');
+      await expect(page.locator('#fullMap')).toHaveAttribute('aria-label', /^남쪽 해안/);
+      await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeHidden();
       await page.waitForFunction(
         () => {

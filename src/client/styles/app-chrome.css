@@ -95,9 +95,14 @@ html.dark select {
   color: inherit;
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.world-name::after {
+.world-name:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.world-name:enabled::after {
   content: " ✎";
   color: var(--ink-soft);
   font-size: 0.7em;

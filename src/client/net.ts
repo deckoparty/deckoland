@@ -294,7 +294,7 @@ export function connect(
           TOKEN_PATTERN.test(shared.token) &&
           game.library.rememberConversion(conversion.sourceId, { ...shared, token: shared.token })
         : game.accountJoined || game.library.remember(shared);
-      el('netState').textContent = '멀티플레이 월드';
+      el('netState').textContent = '공유 마을';
       hooks.drawLog();
       game.publish(true);
       hooks.closePanel();
@@ -352,6 +352,9 @@ export function connect(
     game.socket = null;
     if (game.owner) hooks.passkeyStatus?.('', false);
     game.worldReady = false;
+    if (game.modal === 'shop' && [...game.actionPending.keys()].some((key) => key.startsWith('buy:'))) {
+      game.purchaseFeedback('연결이 끊겼어요. 다시 연결되면 보관함을 확인해 주세요.');
+    }
     game.actionPending.clear();
     if (game.owner || resuming) {
       game.netStatus = 'reconnecting';
@@ -381,9 +384,9 @@ export function connect(
   };
 }
 
-export function leaveWorld(game: Game): void {
+export function leaveWorld(game: Game): boolean {
   game.sync();
-  game.save();
+  if (!game.save() && !window.confirm(`${game.saveIssue}\n\n이번 변경을 저장하지 않고 나갈까요?`)) return false;
   clearTimeout(game.retryTimer);
   const ws = game.socket;
   game.socket = null;
@@ -422,6 +425,7 @@ export function leaveWorld(game: Game): void {
   game.useMap();
   game.setSlot(0);
   game.notice('');
+  return true;
 }
 
 function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
@@ -452,7 +456,8 @@ function onResult(game: Game, m: ResultMessage, hooks: NetHooks): void {
       }
     }
   }
-  if (!announced && m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
+  if (action === 'buy' && m.message) game.purchaseFeedback(m.message);
+  else if (!announced && m.message && (action !== 'rename' || game.modal !== 'profile')) game.notice(m.message);
   if (m.ok && action === 'tend' && op && index) game.tended(op, Number(index));
   if (m.ok && action === 'farm' && op && index) game.tendedFarm(op, Number(index));
   if (action === 'rename') hooks.profileChanged?.(m.message ?? '', !!m.ok);
