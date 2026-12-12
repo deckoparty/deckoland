@@ -3,7 +3,17 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 import type { AccountState, AccountWorld, SoloWorld } from '../shared/account';
 import { ROOM_PATTERN } from '../shared/content';
 import { type CloudSave, soloRequest } from '../shared/solo-cloud';
-import { cookie, digest, privateResponse, random, readJson, SESSION_SECONDS, setCookie, sha } from './auth-http';
+import {
+  cookie,
+  digest,
+  landScope,
+  privateResponse,
+  random,
+  readJson,
+  SESSION_SECONDS,
+  setCookie,
+  sha,
+} from './auth-http';
 import { deckoContext, deckoSession, passkeyRoute } from './identity';
 
 const LOGIN_SECONDS = 600;
@@ -144,7 +154,7 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
   if (url.pathname === '/api/account/solo') {
     if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return privateResponse(403);
     const session = await accountSession(request, env);
-    if (!session || request.headers.get('x-deckoland-scope') !== (await digest(`land/${session.id}`)))
+    if (!session || request.headers.get('x-deckoland-scope') !== (await landScope(session.id)))
       return privateResponse(401);
     const body = soloRequest.safeParse(await readJson(request, 512 * 1024));
     if (!body.success) return privateResponse(400);
@@ -166,7 +176,7 @@ export async function accountRoutes(request: Request, env: AccountEnv, url: URL)
         signedIn: !!session,
         ...(deckoContext(url) && { decko: true }),
         ...(session && {
-          scope: await digest(`land/${session.id}`),
+          scope: await landScope(session.id),
           provider: session.decko ? 'decko' : 'google',
           solo: await accountFor(env, session.id).soloList(),
         }),

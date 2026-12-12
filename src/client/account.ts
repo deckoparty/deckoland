@@ -15,13 +15,14 @@ export async function readAccount(): Promise<AccountState> {
 }
 
 export async function deckoSignIn(mode: PasskeyMode) {
-  const options = await fetch(`/auth/decko/${mode}`, { method: 'POST' });
+  const options = await fetch(`/auth/decko/${mode}`, { method: 'POST', signal: AbortSignal.timeout(10000) });
   if (!options.ok) throw new Error('challenge');
   const proof = await passkeyProof(mode, await options.json());
   const result = await fetch('/auth/decko/finish', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(proof),
+    signal: AbortSignal.timeout(10000),
   });
   if (!result.ok) throw new Error('proof');
 }

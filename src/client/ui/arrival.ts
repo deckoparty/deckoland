@@ -7,7 +7,7 @@ import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
 import { TERRAIN_PRESETS } from '../../shared/terrain-presets';
-import { deckoSignIn, googleSignIn, offlineAccount, readAccount } from '../account';
+import { deckoSignIn, googleSignIn, readAccount } from '../account';
 import type { Game } from '../app';
 import { ACCOUNT_CHANGED, loadCloud } from '../cloud-slot';
 import { APP_MODE } from '../desktop';
@@ -73,7 +73,7 @@ export function arrival(
   let arriveByBoat = false;
   let task: Task | null = null;
   let retryFocus: HTMLElement | null = null;
-  let account: AccountState = offlineAccount;
+  let account: AccountState = game.account;
   let accountRequest = 0;
   let arrivingInvite: string | undefined;
   let pendingAccount: Promise<void> | null = null;
@@ -312,12 +312,7 @@ export function arrival(
     const current = ++accountRequest;
     const latest = await readAccount();
     if (current !== accountRequest) return;
-    account = latest;
-    game.accountAvailable = account.available || account.signedIn;
-    game.deckoAvailable = !!account.decko;
-    game.accountScope = account.scope;
-    game.accountLabel = account.provider === 'decko' ? `Decko 계정 · ${account.scope?.slice(0, 8)}` : 'Google 계정';
-    game.accountSignedIn = account.signedIn;
+    account = game.account = latest;
     if (!busy && !library.hidden) drawAccount();
   }
 
@@ -349,7 +344,7 @@ export function arrival(
       drawAccount();
       (
         el('worlds-account').querySelector('button') ??
-        (library.querySelector('#worlds-solo button') as HTMLButtonElement | null) ??
+        library.querySelector<HTMLButtonElement>('#worlds-solo button') ??
         buttonEl(APP_MODE ? 'account-sign-out' : 'account-solo')
       ).focus();
     } catch {
@@ -370,7 +365,7 @@ export function arrival(
     if (__IOS_SOLO__ || busy) return;
     setBusy(true);
     try {
-      const response = await fetch('/auth/logout', { method: 'POST' });
+      const response = await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error('logout');
       await refreshAccount();
       setBusy(false);
@@ -802,7 +797,7 @@ export function arrival(
     const identity = { name: player, kind, color: dye.value };
     const homeStyle =
       readHomeStyle(houseChoices.querySelector<HTMLInputElement>('input:checked')?.value) ?? DEFAULT_HOME_STYLE;
-    game.library.rememberIdentity(identity);
+    if (!account.signedIn) game.library.rememberIdentity(identity);
     if (task.mode === 'solo') {
       const opened = game.openSolo(
         newWorldId(),

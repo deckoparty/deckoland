@@ -150,6 +150,7 @@ export function connect(
         color,
         homeStyle,
         account: useAccount,
+        scope: game.account.scope,
         map: conversion.map,
         carry: conversion.carry,
       } satisfies ImportVillageMessage);
@@ -172,6 +173,7 @@ export function connect(
         token: game.accountJoined ? undefined : token,
         session: game.accountJoined ? undefined : session,
         account: game.accountJoined,
+        scope: game.account.scope,
         resume: game.accountJoined ? accountResume || resuming : !!saved || resuming,
       });
     }

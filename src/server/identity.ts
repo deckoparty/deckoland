@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { GAME_ORIGIN } from '../shared/mobile';
-import { cookie, digest, privateResponse, random, readJson, SESSION_SECONDS, setCookie } from './auth-http';
+import { cookie, digest, landScope, privateResponse, random, readJson, SESSION_SECONDS, setCookie } from './auth-http';
 import {
   authenticationOptions,
   PASSKEY_TIMEOUT_MS,
@@ -105,7 +105,7 @@ export async function passkeyRoute(request: Request, env: Env, url: URL) {
     const hash = await digest(token);
     const userID = crypto.getRandomValues(new Uint8Array(32));
     const subject = await digest(`decko.party/account/${isoBase64URL.fromBuffer(userID)}`);
-    const label = (await digest(`land/${subject}`)).slice(0, 8);
+    const label = (await landScope(subject)).slice(0, 8);
     const options = url.pathname.endsWith('/register')
       ? await generateRegistrationOptions({
           rpName: 'Decko',

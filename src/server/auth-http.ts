@@ -9,6 +9,8 @@ export async function digest(value: string) {
   return Array.from(await sha(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+export const landScope = (id: string) => digest(`land/${id}`);
+
 type CookieType = 'oauth' | 'session' | 'challenge';
 
 function cookieName(url: URL, type: CookieType): string {

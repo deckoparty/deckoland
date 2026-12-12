@@ -33,12 +33,21 @@ test('Decko passkey resumes a private island and the same shared resident withou
       );
     });
     await page.reload();
+    const options = page.waitForResponse((r) => r.url().endsWith('/auth/decko/register'));
     await page.locator('#decko-register').click();
     await expect(page.locator('#account-sign-out')).toBeVisible({ timeout: 10000 });
+    expect(await (await options).json()).toMatchObject({
+      rp: { id: 'localhost' },
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    });
     await expect(page.locator('#worlds-account .world-row')).toHaveCount(0);
     await page.locator('#worlds-solo .world-row').click();
     await menu(page, '내 덱코');
+    const copied = page.waitForRequest((r) => r.url().endsWith('/api/account/solo') && r.postDataJSON().op === 'save');
     await page.getByRole('button', { name: '계정에 복사', exact: true }).click();
+    const { data } = (await copied).postDataJSON();
+    expect(data).toMatchObject({ coins: 271, harvest: 7, map: { version: 5, seed: 'a'.repeat(32) } });
+    expect(data).not.toHaveProperty('messages');
     await expect(page.locator('#profileGoogleStatus')).toHaveText('계정에 저장했어요.');
     await rename(page, '산들바람');
     await page.keyboard.press('Escape');
@@ -97,8 +106,13 @@ test('Decko passkey resumes a private island and the same shared resident withou
 
     await second.keyboard.press('Escape');
     await menu(second, '월드 나가기');
+    const session = (await phone.cookies()).find((c) => c.name === 'deckoland-session')!;
+    expect(session.httpOnly).toBe(true);
     await second.locator('#account-sign-out').click();
     await expect(second.locator('#decko-login')).toBeVisible();
+    // Even the previous fixture cookie no longer grants access after logout.
+    await phone.addCookies([session]);
+    expect((await (await second.request.get('/api/account')).json()).signedIn).toBe(false);
     await second.reload();
     await expect(second.locator('#decko-login')).toBeVisible();
     await expect(second.locator('.world-row')).toHaveCount(0);
@@ -106,4 +120,62 @@ test('Decko passkey resumes a private island and the same shared resident withou
   } finally {
     await phone.close();
   }
+});
+
+test('a new account island retries a failed save and never falls back to a guest save after logout', async ({
+  page,
+}) => {
+  await virtualPasskey(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '월드 목록 · 로그인' }).click();
+  await page.locator('#decko-register').click();
+  await page.locator('#account-solo').click();
+  await page.locator('#arrival-name').fill('찻잎');
+  await page.locator('#world-name').fill('동백섬');
+  await page.route('**/api/account/solo', (route) => route.abort(), { times: 1 });
+  await page.locator('#world-submit').click();
+  await expect(page.locator('#saveWarning')).toContainText('저장하지 못했어요');
+  await page.getByRole('button', { name: '메뉴', exact: true }).click();
+  await page.locator('#retrySave').click();
+  await expect(page.locator('#saveProblem')).toBeHidden();
+  await page.locator('#currentWorld').click();
+  const title = page.getByRole('textbox', { name: '마을 이름', exact: true });
+  await title.fill('다시 찾은 동백섬');
+  await title.press('Enter');
+  await page.locator('#worldSelect').click();
+  await expect(page.locator('#worlds-account')).toContainText('다시 찾은 동백섬');
+  await page.reload();
+  await page.locator('#title-start').click();
+  await menu(page, '내 덱코');
+  await expect(page.locator('#profileName')).toHaveValue('찻잎');
+  const elsewhere = await page.context().newPage();
+  await elsewhere.goto('/?intro');
+  await elsewhere.locator('#account-sign-out').click();
+  await expect(elsewhere.locator('#decko-login')).toBeVisible();
+  await rename(page, '미저장');
+  await expect(page.locator('#saveDetails')).toContainText('세션이 끝났어요');
+  expect(await page.evaluate(() => localStorage.getItem('deckoland-worlds'))).toBeNull();
+});
+
+test('an existing guest links only by explicit confirmation after Decko login', async ({ page }) => {
+  await virtualPasskey(page);
+  await page.goto('/?intro');
+  await page.locator('#arrival-new').click();
+  await page.locator('#world-name').fill('기존 공유섬');
+  await page.locator('#arrival-name').fill('가지');
+  await page.locator('#world-submit').click();
+  await menu(page, '내 덱코');
+  await page.locator('#profileSync').click();
+  await page.locator('#decko-register').click();
+  await expect(page.locator('#account-sign-out')).toBeVisible();
+  await expect(page.locator('#worlds-account .world-row')).toHaveCount(0);
+  await page.locator('#worlds-shared .world-row').click();
+  await menu(page, '내 덱코');
+  await expect(page.locator('#profileName')).toHaveValue('가지');
+  expect((await (await page.request.get('/api/account')).json()).worlds).toHaveLength(0);
+  await page.getByRole('button', { name: 'Decko 계정에 연결' }).click();
+  await expect(page.locator('#profileGoogleStatus')).toContainText('연결됐어요');
+  await page.keyboard.press('Escape');
+  await menu(page, '월드 나가기');
+  await expect(page.locator('#worlds-account')).toContainText('기존 공유섬');
 });

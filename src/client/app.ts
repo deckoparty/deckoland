@@ -4,7 +4,7 @@ import { gatherKind, type Resource } from '../shared/resources';
 import type { ToolGesture } from './render/held-tool-art';
 
 // Game state and rules that run in the browser: solo play, plus the client side of a shared space.
-// Rendering reads this object; only `net.ts` talks to the server.
+// Rendering reads this object. Shared state travels via net.ts and private saves via cloud-slot.ts.
 
 import { CLIMB_NPC, CLIMB_REWARD, type ClimbRun, createClimbRun } from '../shared/climb';
 import {
@@ -15,6 +15,7 @@ import {
   IDLE_WALK_HOME_MS,
   POT_PRICE,
   STARTING_COINS,
+  WORLD_TITLE_MAX_LENGTH,
 } from '../shared/content';
 import { createElevationMovement, elevationOf } from '../shared/elevation-movement';
 import { applyElevationMove } from '../shared/elevation-traversal';
@@ -82,6 +83,7 @@ import { buyItem, purchaseMessage } from '../shared/shop';
 import type { CloudSave } from '../shared/solo-cloud';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
+import { offlineAccount } from './account';
 import { Sound } from './audio';
 import { ButterflyWalk, WINGS } from './butterfly-walk';
 import { CloudSlot } from './cloud-slot';
@@ -325,11 +327,10 @@ export class Game {
   profileName = '';
   guestToken?: string;
   passkeySession?: string;
-  accountAvailable = false;
-  deckoAvailable = false;
-  accountScope?: string;
-  accountLabel = 'Google 계정';
-  accountSignedIn = false;
+  account = offlineAccount;
+  get accountLabel() {
+    return this.account.provider === 'decko' ? `Decko 계정 · ${this.account.scope?.slice(0, 8)}` : 'Google 계정';
+  }
   accountJoined = false;
   accountLinked = false;
   worldState: (WorldState & { serverNow?: number }) | null = null;
@@ -507,9 +508,10 @@ export class Game {
   }
 
   copyToAccount(): boolean {
-    if (!this.soloId || this.cloud || !this.accountScope || !this.save()) return false;
+    if (!this.soloId || this.cloud || !this.account.scope || !this.save()) return false;
     this.soloWorldId = newWorldId();
-    this.cloud = new CloudSlot(this.accountScope, this.soloWorldId);
+    this.cloud = new CloudSlot(this.account.scope, this.soloWorldId);
+    this.restoreButterflies();
     this.saveSolo = undefined;
     return this.save();
   }
@@ -518,9 +520,11 @@ export class Game {
     if (!this.cloud || this.cloud.busy) return false;
     const id = newWorldId();
     const slot = readSolo(id, 'create');
-    const title = `${Array.from(this.worldTitle).slice(0, 26).join('')} (사본)`;
+    const suffix = ' (사본)';
+    const title = `${this.worldTitle.slice(0, WORLD_TITLE_MAX_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '')}${suffix}`;
     if (!slot || slot.save(this.state, title, this.library)) return false;
     this.soloWorldId = id;
+    this.restoreButterflies();
     this.worldTitle = title;
     this.saveSolo = slot.save;
     this.cloud = undefined;
@@ -1909,6 +1913,16 @@ export class Game {
     this.autoWorking = false;
     this.homePaidAt = 0;
     this.slot = Number.isInteger(n) && villageMap.homes[n] ? n : 0;
+    this.restoreButterflies();
+    this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
+    this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
+    this.p = this.layout.walking.arrival(this.places.home!);
+    this.heading = { x: 0, y: 1 };
+    this.route = [];
+    this.target = null;
+  }
+
+  private restoreButterflies() {
     const world = this.soloId
       ? `solo:${this.soloId}`
       : this.owner && this.activeRoom
@@ -1916,12 +1930,6 @@ export class Game {
         : '';
     this.walkKey = world ? `${previewPrefix}deckoland-butterflies:${world}` : '';
     this.butterflies.restore(this.walkKey ? loadObject(this.walkKey) : {});
-    this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
-    this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
-    this.p = this.layout.walking.arrival(this.places.home!);
-    this.heading = { x: 0, y: 1 };
-    this.route = [];
-    this.target = null;
   }
 
   /** Home slots taken by the friends, drawn as houses with a decko living in each. */
