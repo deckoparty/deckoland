@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Point } from '../../src/shared/map';
+import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 
 const view = { width: 1280, height: 800 };
 
@@ -34,13 +35,25 @@ test('two residents can pass on either side of the wider bridge', async ({ brows
   const [first, second] = await Promise.all([1, 2].map(() => browser.newContext({ baseURL, viewport: view })));
   try {
     const [west, east] = await Promise.all([first!.newPage(), second!.newPage()]);
-    await west.goto('/?test&intro');
-    await west.click('#arrival-new');
-    await west.fill('#world-name', '다리섬');
-    await west.fill('#arrival-name', '노을');
-    await west.click('#world-submit');
+    await west.goto('/?test&intro&app');
+    // A random shared island need not have a bridge. Share the tidal strait.
+    await west.evaluate((map) => {
+      const id = map.seed;
+      localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { id, mode: 'solo', title: '다리섬' } }));
+      localStorage.setItem(`deckoland-solo-${id}`, JSON.stringify({ name: '노을', map }));
+    }, TERRAIN_PRESETS[0].recipe);
+    await west.reload();
+    await west.getByRole('button', { name: '다리섬', exact: true }).click();
     await expect(west.locator('#arrival')).toBeHidden();
+    await west.click('#app-village');
+    await west.locator('#menuToggle').dispatchEvent('click');
+    await west.click('#villageShare');
+    await west.click('#shareConvert');
+    await expect.poll(() => west.evaluate(() => window.deckoTest.get().netStatus)).toBe('online');
     const room = await west.evaluate(() => window.deckoTest.get().activeRoom);
+    await west.goto(`/?test&intro#space=${room}`);
+    await west.click('#arrival-join');
+    await expect(west.locator('#arrival')).toBeHidden();
     await east.goto(`/?test&intro#space=${room}`);
     await east.click('#arrival-join');
     await east.fill('#arrival-name', '바람');

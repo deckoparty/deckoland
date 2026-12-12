@@ -73,7 +73,7 @@ test('external iPhone beta only creates and resumes local villages, without mult
       const data = local && JSON.parse(localStorage.getItem(`deckoland-solo-${local.id}`) ?? '{}');
       return data && { name: data.name, version: data.map?.version, family: data.map?.family };
     }),
-  ).toEqual({ name: '오프라인 덱코', version: 5, family: 'peninsula' });
+  ).toEqual({ name: '오프라인 덱코', version: 6, family: 'peninsula' });
   await expect(page.getByText(remoteTitle, { exact: true })).toHaveCount(0);
   expect(unexpected).toEqual([]);
   const blocked = await page.evaluate(async () => {

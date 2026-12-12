@@ -6,7 +6,8 @@ test('walk uphill from the chart, rotate a slide on the high meadow and find it 
   page,
 }, info) => {
   const id = '31'.repeat(16);
-  const spot = { x: 88, y: -270 };
+  // The v6 route around the spring reserves the row at y=-234.
+  const spot = { x: 88, y: -306 };
   const index = cellAt(spot);
   const map = page.locator('#fullMap');
   const recipe = TERRAIN_PRESETS[1].recipe;
@@ -51,7 +52,7 @@ test('walk uphill from the chart, rotate a slide on the high meadow and find it 
     { x: 120, y: 240 },
     { x: 120, y: -184 },
   ];
-  // The waterfall preset's three sample coordinates are checked by terrain-v5.test.ts.
+  // The waterfall preset's three sample coordinates are checked by terrain-v6.test.ts.
   const grass = await Promise.all(
     samples.map(async (p) => {
       const pixels = await patch(p);

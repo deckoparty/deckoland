@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
+import { CELL_W, cellCenter } from '../../shared/grid';
 import type { GridTerrain } from '../../shared/grid-terrain';
 import type { Rect } from '../../shared/map';
+import type { BlueprintFall } from '../../shared/terrain-blueprint';
 
 type Mark = {
   x: number;
@@ -90,6 +92,33 @@ function makeMark(seed: number, x: number, y: number, strength: number): Mark {
   };
 }
 
+// Sample the real channel once. Leave enough room on both sides for the
+// widest plume, even where a bank bends just below the lip.
+function fallingWater(grid: GridTerrain, falls: readonly BlueprintFall[]) {
+  const strands = [];
+  for (const { upper, lower } of falls) {
+    const a = cellCenter(upper),
+      b = cellCenter(lower);
+    const y = (a.y + b.y) / 2;
+    for (let i = 0; i < 9; i++) {
+      const seed = upper * 31 + i;
+      const x = a.x + CELL_W * ((i + 0.2 + noise(seed) * 0.6) / 9 - 0.5);
+      if (
+        ![-9, 0, 10, 20, 28, 35].every((dy) => grid.river.contains(x - 6, y + dy) && grid.river.contains(x + 6, y + dy))
+      )
+        continue;
+      strands.push({
+        x,
+        y,
+        phase: noise(seed + 11),
+        period: 0.42 + noise(seed + 17) * 0.25,
+        size: 2.3 + noise(seed + 23) * 3.5,
+      });
+    }
+  }
+  return strands;
+}
+
 function pondMarks(grid: GridTerrain): Mark[] {
   const box = rectOf(grid.pond.rings);
   if (!box) return [];
@@ -153,6 +182,7 @@ function cycle(mark: Mark, seconds: number, quiet: boolean): number {
 export class AWaterMotion {
   private readonly ink: Phaser.GameObjects.Graphics;
   private readonly river: ReturnType<typeof sampleRiver>;
+  private readonly falls: ReturnType<typeof fallingWater>;
   private readonly pond: Mark[];
   private readonly bays: Mark[];
   private key = '';
@@ -160,9 +190,10 @@ export class AWaterMotion {
   private readonly pondWater: (x: number, y: number) => boolean;
   private readonly bayWater: (x: number, y: number) => boolean;
 
-  constructor(scene: Phaser.Scene, grid: GridTerrain, depth: number) {
+  constructor(scene: Phaser.Scene, grid: GridTerrain, depth: number, falls: readonly BlueprintFall[] = []) {
     this.ink = scene.add.graphics().setDepth(depth);
     this.river = sampleRiver(grid);
+    this.falls = fallingWater(grid, falls);
     this.pond = pondMarks(grid);
     this.bays = bayMarks(grid);
     this.riverWater = (x, y) => grid.river.contains(x, y);
@@ -178,12 +209,29 @@ export class AWaterMotion {
     this.key = key;
     this.ink.clear();
     const t = frame / FRAME_RATE;
+    // Let each thread accelerate over the lip and break into spreading
+    // foam. The same frozen phases are used on every reduced-motion frame.
+    for (const { x, y, phase, period, size } of this.falls) {
+      if (!overlaps(x, y, 36, box)) continue;
+      const p = (t / period + phase) % 1;
+      const drop = Math.min(1, p / 0.74);
+      const light = Math.sin(Math.PI * drop);
+      if (light > 0.01)
+        this.ink.fillStyle(0xf0ffff, 0.61 * light).fillEllipse(x, y - 4 + 25 * drop ** 1.5, size, 6 + 13 * light);
+      const foam = (p + 0.26) % 1;
+      this.ink.fillStyle(0xedffff, 0.84 * (1 - foam)).fillEllipse(x, y + 19 + 12 * foam, size + 6 * foam, 5 - 3 * foam);
+      if (size > 2.8)
+        this.ink
+          .fillStyle(0xf5ffff, 0.82 * Math.sin(Math.PI * foam))
+          .fillEllipse(x + 2, y + 20 - 7 * Math.sin(foam * Math.PI) + 5 * foam, 2.7, 2.7);
+    }
     let count = 0;
     for (const mark of this.river.marks) {
       if (count >= MAX_MARKS || mark.y - 15 > box.y + box.h) break;
       if (mark.y + mark.drift + 15 < box.y) continue;
       const p = cycle(mark, t, quiet);
       const y = mark.y + p * mark.drift;
+      if (this.falls.some((f) => Math.abs(f.y + 10 - y) < 24)) continue;
       const center = this.section(y);
       if (!center) continue;
       const [left, right] = center;

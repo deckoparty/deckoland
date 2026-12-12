@@ -83,7 +83,7 @@ export function paintMap(canvas: HTMLCanvasElement, game: Game, full: boolean): 
   c.fillRect(0, 0, width, height);
   paintOverviewTerrain(c, game.layout.terrain, view, { winter, bold: full });
   if (full) paintMapGarden(c, game, view);
-  paintOverviewBridge(c, view, full);
+  paintOverviewBridge(c, game.layout.terrain, view, full);
   // The mini-map traces the same waypoints as the ground stitches, never a straight line through water.
   if (!full && game.route.length && game.idle === 'awake') {
     c.beginPath();

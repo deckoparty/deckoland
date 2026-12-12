@@ -19,5 +19,5 @@ export function paintTerrainPreview(canvas: HTMLCanvasElement, recipe: MapRecipe
   c.fillStyle = '#74adb0';
   c.fillRect(0, 0, width, height);
   paintOverviewTerrain(c, terrain, view, { bold: !thumbnail });
-  paintOverviewBridge(c, view, !thumbnail);
+  paintOverviewBridge(c, terrain, view, !thumbnail);
 }

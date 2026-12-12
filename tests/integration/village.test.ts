@@ -812,7 +812,7 @@ test.skipIf(!!supplied)(
     const created = await connect(randomUUID().replaceAll('-', ''), '새 섬 주민', null, undefined, true).get<Welcome>(
       'welcome',
     );
-    expect(created.map).toMatchObject({ version: 5 });
+    expect(created.map).toMatchObject({ version: 6 });
     expect(created.self.pocket).toMatchObject({ seeds: 12, benches: 0, rods: 0 });
   },
   60_000,

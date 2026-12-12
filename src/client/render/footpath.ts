@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { cellAt } from '../../shared/grid';
-import { inRect } from '../../shared/map';
-import { BRIDGE_LANDING, type Point } from '../../shared/village';
+import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { distance } from '../world';
 import type { Sky } from './weather';
@@ -31,7 +30,7 @@ export class Footpath {
     const { garden, terrain } = game.layout;
     const bare = sky.season !== 'winter' && terrain.grid?.clearings?.contains(x, y);
     const kind = garden.groundKind(game.state.ground, cellAt(game.p), game.worldNow());
-    const surface: Surface = inRect(BRIDGE_LANDING, x, y)
+    const surface: Surface = game.layout.walking.onBridge(x, y)
       ? 'wood'
       : sky.weather === 'rain'
         ? 'wet'

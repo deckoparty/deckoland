@@ -12,7 +12,7 @@ const seed = 'e9553817880e93a3b5c1113df5d3a0f5';
 test('v4 retains its original family and geometry after the switch to coastal highlands', () => {
   const inlet = mapRecipeSchema.parse({ version: 4, seed, family: 'inlet' });
   if (inlet.version !== 4) throw new Error('Expected a v4 test recipe.');
-  expect(CURRENT_ISLAND_VERSION).toBe(5);
+  expect(CURRENT_ISLAND_VERSION).toBe(6);
   expect(upgradeMap({ version: 1, seed })).toEqual({ version: 2, seed, source: 'v1' });
   expect(upgradeMap(inlet)).toBe(inlet);
   const start = loadLayout(inlet);

@@ -130,5 +130,5 @@ test('legacy recipes and selected existing furniture IDs have not been opted int
     expect(cellAt(cellCenter(id))).toBe(id);
     expect(typeof garden.landAction).toBe('function');
   }
-  expect(mapRecipeSchema.safeParse({ version: 6, seed }).success).toBe(false);
+  expect(mapRecipeSchema.safeParse({ version: 7, seed }).success).toBe(false);
 });

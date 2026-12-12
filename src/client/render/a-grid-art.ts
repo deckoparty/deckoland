@@ -64,6 +64,7 @@ export function paintGridIsland(
   grid: GridTerrain,
   season: Season,
   places: Readonly<Record<string, Point>>,
+  uplands?: GridShape,
 ): void {
   const winter = season === 'winter';
   const grass = g.createPattern(tile('grass', 480, winter), 'repeat')!;
@@ -92,7 +93,7 @@ export function paintGridIsland(
   paintWater();
 
   g.lineJoin = 'round';
-  traceGrid(g, grid.land);
+  traceGrid(g, uplands ? grid.beach : grid.land);
   // The beach continues as a shallow sand shelf under water. Fade the
   // material out with depth; don't add it to the navigable land path.
   g.strokeStyle = underwaterSand;
@@ -102,6 +103,7 @@ export function paintGridIsland(
     g.stroke();
   }
   g.globalAlpha = 1;
+  traceGrid(g, grid.land);
   g.fillStyle = grass;
   g.fill('evenodd');
   g.save();
@@ -120,18 +122,26 @@ export function paintGridIsland(
     g.fillStyle = season === 'autumn' ? '#e2c8b4' : '#e6deb9';
     g.fill('evenodd');
     g.restore();
-    traceGrid(g, grid.land);
   }
-  // Let the grass fade into dry sand without outlining the vegetation edge.
-  g.strokeStyle = sand;
-  for (let width = 80; width > 63; width -= 2) {
-    g.lineWidth = width;
-    g.globalAlpha = 0.078;
+  // Older flat maps need a continuous rim. On raised islands the only
+  // sand comes from the lowland beach mask, never the whole coastline.
+  if (uplands) {
+    traceGrid(g, uplands);
+    g.rect(box.x, box.y, box.w, box.h);
+    g.clip('evenodd');
+  } else {
+    traceGrid(g, grid.land);
+    // Let the grass fade into dry sand without outlining the vegetation edge.
+    g.strokeStyle = sand;
+    for (let width = 80; width > 63; width -= 2) {
+      g.lineWidth = width;
+      g.globalAlpha = 0.078;
+      g.stroke();
+    }
+    g.lineWidth = 64;
+    g.globalAlpha = 1;
     g.stroke();
   }
-  g.lineWidth = 64;
-  g.globalAlpha = 1;
-  g.stroke();
   // An inland material boundary follows the wider sandy cells, not the coast
   // outline. The width now grows into a place to walk instead of one ring.
   traceMaterial(g, grid.beach);
@@ -183,11 +193,11 @@ export function paintGridIsland(
     glaze(g, winter ? '#d7e8d9' : '#c4d9aa', 37, 3, 3.2, 0.019);
     // The screen-facing wall has a little depth. The opposite bank stays flush
     // and fades into water, so the channel is not outlined evenly on both sides.
-    ribbon(g, shape, 0, 18, '#2d646122');
-    ribbon(g, shape, 0, 13, '#37676242');
-    ribbon(g, shape, 0, 9, winter ? '#989c95' : '#a58861');
-    ribbon(g, shape, 0, 6, winter ? '#bacac2' : '#b69a70');
-    ribbon(g, shape, 0, 1.5, winter ? '#eef6f0a0' : '#70865355');
+    ribbon(g, shape, grid.land, 18, '#2d646122');
+    ribbon(g, shape, grid.land, 13, '#37676242');
+    ribbon(g, shape, grid.land, 9, winter ? '#989c95' : '#a58861');
+    ribbon(g, shape, grid.land, 6, winter ? '#bacac2' : '#b69a70');
+    ribbon(g, shape, grid.land, 1.5, winter ? '#eef6f0a0' : '#70865355');
     g.restore();
   }
   g.restore();
@@ -215,17 +225,19 @@ function glaze(
 
 /** Project only the foreground-facing walls down into water. All strokes
  * are clipped to its exact grid contour; drawing never changes collision. */
-function ribbon(g: CanvasRenderingContext2D, shape: GridShape, top: number, bottom: number, color: string): void {
+function ribbon(g: CanvasRenderingContext2D, shape: GridShape, land: GridShape, bottom: number, color: string): void {
   g.beginPath();
   for (const ring of shape.rings) {
     for (const [i, a] of ring.entries()) {
       const b = ring[(i + 1) % ring.length]!;
-      if (b.x - a.x < 0.05) continue;
+      // A tidal inlet opens directly into the ocean: no earthen dam
+      // where a river contour ends at the island contour.
+      if (b.x - a.x < 0.05 || !land.contains(a.x, a.y - 8)) continue;
       const scale = (p: { x: number; y: number }) => 0.85 + 0.15 * Math.sin(p.x * 0.053 + p.y * 0.062);
       const sa = scale(a),
         sb = scale(b);
-      g.moveTo(a.x, a.y + top * sa);
-      g.lineTo(b.x, b.y + top * sb);
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
       g.lineTo(b.x, b.y + bottom * sb);
       g.lineTo(a.x, a.y + bottom * sa);
       g.closePath();

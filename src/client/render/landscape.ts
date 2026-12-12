@@ -396,7 +396,7 @@ export class Landscape {
       GROUND + 0.75,
       grid ? (x, y) => grid.land.contains(x, y) || grid.river.contains(x, y) : undefined,
     );
-    this.current = grid ? new AWaterMotion(scene, grid, GROUND + 1.25) : null;
+    this.current = grid ? new AWaterMotion(scene, grid, GROUND + 1.25, terrain.elevation?.blueprint.waterfalls) : null;
     const variation = this.scene.textures.createCanvas('turf-tone', 128, 128)!;
     this.drawTurfShade(variation);
     for (const [x, y, w, h] of [
@@ -427,7 +427,7 @@ export class Landscape {
     const riverBox = { x: riverLeft, y, w: riverRight - riverLeft, h };
     if (!terrain.grid) this.add('stream', riverBox, GROUND + 1, (g) => water(g, riverBox, terrain), 1);
     const deck = BRIDGE_LANDING;
-    if (grid) {
+    if (grid && (!terrain.elevation || terrain.elevation.bridge)) {
       const inset = 12;
       // Older rivers can flare inside the wider crossing. Keep both ends
       // resting on land, even when their visible edge isn't a single straight line.
@@ -446,7 +446,7 @@ export class Landscape {
       this.add('a-bridge-south', { x, y: deck.y + deck.h - 15, w: width, h: 32 }, deck.y + deck.h + 8, (g) =>
         paintABridgeRail(g, span, true),
       );
-    } else {
+    } else if (!grid) {
       this.add('bridge-deck', { ...deck, h: deck.h + 12 }, GROUND + 2, walkway);
       this.add('bridge-north', { x: deck.x, y: deck.y - 15, w: deck.w, h: 29 }, deck.y, railing);
       this.add('bridge-south', { x: deck.x, y: deck.y + deck.h - 1, w: deck.w, h: 29 }, deck.y + deck.h + 10, railing);
@@ -636,10 +636,11 @@ export class Landscape {
   private drawFloor(g: CanvasRenderingContext2D): void {
     if (this.terrain.grid) {
       const { grid, elevation } = this.terrain;
-      paintGridIsland(g, this.coast, grid, this.season, this.terrain.places);
+      paintGridIsland(g, this.coast, grid, this.season, this.terrain.places, elevation?.shelves[1]);
       if (elevation && this.terrace) {
         g.save();
         g.translate(-this.coast.x, -this.coast.y);
+        paintTerraces(g, elevation.seaCliffs, this.winter, true);
         traceGrid(g, grid.land);
         g.clip('evenodd');
         g.save();
@@ -648,7 +649,7 @@ export class Landscape {
           g.rect(this.coast.x, this.coast.y, this.coast.w, this.coast.h);
           g.clip('evenodd');
         }
-        paintTerraces(g, this.terrace, this.winter);
+        paintTerraces(g, this.terrace.faces, this.winter);
         paintTerraceLinks(g, elevation.blueprint.ramps, 'ramp', this.winter);
         g.restore();
         traceGrid(g, grid.river);

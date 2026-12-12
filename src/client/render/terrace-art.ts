@@ -55,26 +55,32 @@ export function makeTerraceArt(
 
 // The meadow is one unbroken painting. Only the cut through its root mat,
 // the exposed earth and the shadow below it reveal a change in height.
-export function paintTerraces(c: CanvasRenderingContext2D, art: TerraceArt, winter = false): void {
+export function paintTerraces(
+  c: CanvasRenderingContext2D,
+  faces: readonly Pick<TerraceFace, 'points' | 'drop'>[],
+  winter = false,
+  marine = false,
+): void {
   c.save();
   c.lineCap = c.lineJoin = 'round';
   // Average tangents on both sides of a join so neither the turf nor the
   // foot of a bank has a seam at a cell boundary.
-  const normals = new Map<Point, Point>();
-  for (const { points } of art.faces) {
+  const normals = new Map<Point, Point & { height: number }>();
+  for (const { points, drop } of faces) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!,
         b = points[i]!;
       for (const p of [a, b]) {
-        const n = normals.get(p) ?? { x: 0, y: 0 };
+        const n = normals.get(p) ?? { x: 0, y: 0, height: 0 };
+        n.height += drop / 2;
         n.x += b.y - a.y;
         n.y += a.x - b.x;
         normals.set(p, n);
       }
     }
   }
-  const banks = art.faces.map(({ points, drop }) =>
-    points.map((p) => {
+  const banks = faces.map(({ points, drop }) =>
+    points.map((p, i) => {
       const n = normals.get(p)!;
       const length = Math.hypot(n.x, n.y) || 1;
       const x = n.x / length,
@@ -82,8 +88,13 @@ export function paintTerraces(c: CanvasRenderingContext2D, art: TerraceArt, wint
       const front = Math.max(0, y);
       const wave = Math.sin(p.x * 0.065 + p.y * 0.033) + 0.6 * Math.sin(p.y * 0.08 - p.x * 0.12);
       // Fronts expose a tall wall, back edges just a line of shaded grass.
-      const dx = x * (7 + wave) * drop,
-        dy = (y * 6 + front * (16 + wave * 1.8)) * drop;
+      // Join changing cliff heights continuously at the shore; a hard
+      // switch from two storeys to one leaves a square notch in the surf.
+      const u = i / (points.length - 1);
+      const rise = marine ? normals.get(points[0]!)!.height * (1 - u) + normals.get(points.at(-1)!)!.height * u : drop;
+      const edge = marine ? 10 + wave * 0.9 : 6;
+      const dx = x * (edge + 1 + wave) * rise,
+        dy = (y * edge + front * (16 + wave * 1.8)) * rise;
       const offset = (t: number) => ({ x: p.x + dx * t, y: p.y + dy * t });
       return { p, x, y, front, wave, offset };
     }),
@@ -105,14 +116,23 @@ export function paintTerraces(c: CanvasRenderingContext2D, art: TerraceArt, wint
     c.fillStyle = ink;
     c.fill();
   }
-  band(0.5, 1.23, winter ? '#748e9624' : '#52633520');
-  band(0.5, 1.01, winter ? '#63778638' : '#52633538');
-  band(-0.31, 0.78, winter ? '#847d6e' : '#916745');
-  band(-0.22, 0.64, winter ? '#b7a995' : '#cd945e');
-  band(0.18, 0.51, winter ? '#ab9e89' : '#d8a571');
+  if (marine) {
+    // A wave-cut foot of dark rock, below the lighter strata and turf.
+    band(0.5, 1.48, '#275d694d');
+    band(0.75, 1.13, '#d0eee3a3');
+    band(-0.31, 0.94, '#545c58');
+    band(-0.22, 0.72, winter ? '#9b9c97' : '#998772');
+    band(0.12, 0.46, winter ? '#b7b7ae' : '#b6a083');
+  } else {
+    band(0.5, 1.23, winter ? '#748e9624' : '#52633520');
+    band(0.5, 1.01, winter ? '#63778638' : '#52633538');
+    band(-0.31, 0.78, winter ? '#847d6e' : '#916745');
+    band(-0.22, 0.64, winter ? '#b7a995' : '#cd945e');
+    band(0.18, 0.51, winter ? '#ab9e89' : '#d8a571');
+  }
   for (const bank of banks) {
     for (const [i, v] of bank.entries()) {
-      if (!i || v.front < 0.4) continue;
+      if (!i || (!marine && v.front < 0.4)) continue;
       const p = v.offset(0.16);
       const r = 2 + v.wave;
       dab(c, p.x, p.y, r * 1.6, 1.1, winter ? '#efebe440' : '#ffe3aa55', -0.5 * v.x);
@@ -175,12 +195,11 @@ function falls(c: CanvasRenderingContext2D, links: TerrainBlueprint['waterfalls'
       wash.addColorStop(at, ink);
     c.fillStyle = wash;
     c.fillRect(left, y - 12, right - left, 44);
+    // The moving strands and spray are painted with the river current.
     for (let x = left; x < right; x += 5.7) {
-      const t = Math.sin(x * 3.25);
-      dab(c, x, y + 8 + t * 2, 1.8, 10 + t * 3.4, '#f4ffff8f', -0.04);
-      dab(c, x, y - 4 + t, 5, 1.85, '#e7ffffba');
-      dab(c, x, y + 21 + 2 * t, 7 + t, 3.8 + t, '#ebffffc4');
-      if (t > 0.4) dab(c, x + 3, y + 27 + 3 * t, 2.2, 1.3, '#eeffffc9');
+      const t = Math.sin(x * 0.13 + y) + 0.6 * Math.sin(x * 0.43);
+      dab(c, x, y - 4 + t, 5, 1.85, '#e7ffff94');
+      dab(c, x, y + 21 + 2 * t, 7 + t, 3.8 + t, '#ebffff91');
     }
   }
 }
