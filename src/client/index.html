@@ -72,13 +72,14 @@
         </div>
       </div>
 
+      <div id="speech" aria-hidden="true"></div>
       <div class="hud">
         <div class="world-header">
-          <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
-            <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>
-            <span id="seasonLabel"></span>
-          </button>
-          <div class="world-shortcuts">
+          <div class="world-summary glass">
+            <button id="forecastButton" type="button" class="world-readout" aria-label="마을 일주일 날씨 예보 열기" aria-haspopup="dialog">
+              <span id="weatherIcon" class="wx" data-wx="clear" aria-hidden="true"></span>
+              <span id="seasonLabel"></span>
+            </button>
             <span id="coinChip" class="coin-chip">
               <svg aria-hidden="true" viewBox="0 0 32 32">
                 <g id="coinArt">
@@ -97,14 +98,16 @@
                 <svg aria-hidden="true" viewBox="0 0 32 32"><use href="#coinArt"/></svg>
               </span>
             </span>
+          </div>
+          <div class="world-shortcuts">
             <button id="chatToggle" class="world-chip" type="button" aria-controls="chat" aria-expanded="false" aria-keyshortcuts="/">
               <svg aria-hidden="true" viewBox="0 0 32 32">
-                <path d="M25 13q6 2 5 8-.2 3-3 5l1 4-6-2q-8 1-10-6Z" fill="#f7cc75" stroke="#825334" stroke-width="1.8"/>
+                <g id="chatArt"><path d="M25 13q6 2 5 8-.2 3-3 5l1 4-6-2q-8 1-10-6Z" fill="#f7cc75" stroke="#825334" stroke-width="1.8"/>
                 <path d="M14 3C6 3 1.7 7 1.7 13.5c0 3.8 1.5 6.3 5 8.2l-1.5 5.8 7.3-4.1c8.8.9 14-3 14-10S22 3 14 3Z" fill="#60be93" stroke="#325e4d" stroke-width="2"/>
                 <path d="M5 11q1-4 7-5" fill="none" stroke="#a7e9bf" stroke-linecap="round" stroke-width="2"/>
-                <g fill="#fffdf0"><circle cx="8.6" cy="14" r="1.9"/><circle cx="14.1" cy="14" r="1.9"/><circle cx="19.6" cy="14" r="1.9"/></g>
+                <g fill="#fffdf0"><circle cx="8.6" cy="14" r="1.9"/><circle cx="14.1" cy="14" r="1.9"/><circle cx="19.6" cy="14" r="1.9"/></g></g>
               </svg>
-              <span>채팅</span><kbd aria-hidden="true">/</kbd><span id="unread" aria-hidden="true" hidden></span>
+              <span>채팅</span><span id="unread" aria-hidden="true" hidden></span>
             </button>
             <button id="menuToggle" class="world-chip" type="button" aria-keyshortcuts="M" aria-haspopup="dialog">
               <svg aria-hidden="true" viewBox="0 0 32 32">
@@ -116,7 +119,7 @@
                 <path d="M7 8h10M12 17h12M7 26h7" stroke="#fff0bd" stroke-width="1.6" stroke-linecap="round"/>
                 <path d="M21 7q-1-6 4-6 2 2-1 5 2-4 7-3-1 7-10 4Z" fill="#85bc61" stroke="#466b3d" stroke-width="1.3"/>
               </svg>
-              <span>메뉴</span><kbd aria-hidden="true">M</kbd>
+              <span>메뉴</span>
             </button>
           </div>
           <div class="player-strip">
@@ -147,7 +150,7 @@
         </div>
         <section id="chat" class="glass" aria-labelledby="chat-title" hidden>
           <header>
-            <h2 id="chat-title">마을 채팅</h2>
+            <h2 id="chat-title"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#chatArt"/></svg>마을 채팅</h2>
             <button id="chatClose" type="button" aria-label="채팅 닫기">×</button>
           </header>
           <div id="log" role="log" aria-label="채팅 기록" tabindex="0"></div>
@@ -173,11 +176,22 @@
           </nav>
           <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
           <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
-            <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
-            <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
-            <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
-            <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
-            <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
+            <button id="trayToggle" type="button" aria-label="도구함" aria-controls="toolTray" aria-expanded="false">
+              <svg viewBox="0 0 32 32" aria-hidden="true" stroke-linejoin="round" stroke="#683e27" stroke-width="1.6">
+                <path fill="#dca769" d="M9 13V9Q9 5 13 5h6q4 0 4 4v4h-4V9h-6v4Z"/>
+                <path fill="#de8153" d="M3 15h26l-1 11H4Z"/>
+                <path fill="#f9b773" d="M2 18v-4l3-3h22l3 3v4Z"/>
+                <path fill="#fff2ae" d="M8 16h4v6H8zm12 0h4v6h-4Z"/>
+              </svg>
+              <span class="quick-art" aria-hidden="true"></span>
+            </button>
+            <div id="toolTray">
+              <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
+              <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
+              <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
+              <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
+              <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
+            </div>
             <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
           <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
@@ -455,12 +469,24 @@
 
           <div data-panel="mail" id="mailPanel" hidden>
             <h2 id="letterTitle">우체통</h2>
+            <div id="mailModes" class="decko-sections" role="group" aria-label="우체통" hidden>
+              <button type="button" id="mailInbox" aria-pressed="true">받은 편지</button>
+              <button type="button" id="mailCompose" aria-pressed="false">편지 쓰기</button>
+            </div>
             <p id="mailLimit" hidden></p>
             <ol id="letterList" class="letters" aria-label="받은 편지" hidden></ol>
             <form id="letterForm" class="stack" hidden>
-              <label for="letterRecipient" id="letterRecipientRow" hidden>받는 주민 <select id="letterRecipient"></select></label>
+              <section>
+                <h3 id="recipientHeading">받는 주민</h3>
+                <div id="letterRecipient" role="group" aria-labelledby="recipientHeading"></div>
+              </section>
               <label for="letterBody" id="letterBodyLabel">편지 내용</label>
-              <textarea id="letterBody" rows="4" maxlength="240" required></textarea>
+              <textarea id="letterBody" rows="3" maxlength="240"></textarea>
+              <section id="giftPicker">
+                <h3 id="giftHeading">선물</h3>
+                <div id="giftItems" role="group" aria-labelledby="giftHeading"></div>
+                <p id="giftHint" role="status"></p>
+              </section>
               <button class="hudbtn green" type="submit" id="letterSend">편지 남기기</button>
             </form>
             <p role="status" id="letterStatus"></p>
@@ -473,13 +499,20 @@
           </div>
 
           <div data-panel="shop" class="shop-panel" hidden>
-            <div class="shop-sign" aria-hidden="true"><span>덱코 상점</span></div>
-            <h2>상점</h2>
-            <p class="shop-wallet"><span id="shopReceipt" role="status"></span>가진 코인 <b id="shopCoins">0</b></p>
-            <label class="outdoor-shop-label" for="outdoorShop">매대</label>
-            <select id="outdoorShop"></select>
+            <header class="shop-sign">
+              <h2>덱코 상점</h2>
+              <span class="shop-wallet"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#coinArt"/></svg><span class="sr-only">보유 코인</span><b id="shopCoins">0</b></span>
+            </header>
+            <div id="outdoorShop" role="group" aria-label="매대"></div>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
-            <p id="shopHint" class="shop-hint"></p>
+            <section class="shop-counter" aria-labelledby="shopName">
+              <div class="shop-detail" aria-live="polite">
+                <strong id="shopName"></strong> <span id="shopOwned"></span>
+                <p id="shopNote"></p>
+              </div>
+              <button type="button" id="shopBuy" class="world-chip primary-action"></button>
+              <p id="shopReceipt" role="status"></p>
+            </section>
           </div>
 
           <div data-panel="apps" hidden>
@@ -600,43 +633,39 @@
             </section>
           </div>
 
-          <div data-panel="settings" hidden>
+          <div data-panel="settings" class="settings-panel" hidden>
             <h2>설정</h2>
-            <section class="set-group">
-              <h3>조작</h3>
-              <dl class="set-keys">
+            <div class="settings-body">
+              <section id="skySettings" aria-label="하늘 미리보기" aria-describedby="season-hint">
+                <div class="setting-row">
+                  <h3 id="timeTitle">시간</h3>
+                  <div class="game-options" id="set-time" role="group" aria-labelledby="timeTitle"></div>
+                </div>
+                <div class="setting-row">
+                  <h3 id="weatherTitle">날씨</h3>
+                  <div class="game-options" id="set-weather" role="group" aria-labelledby="weatherTitle"></div>
+                </div>
+                <div class="setting-row">
+                  <h3 id="seasonTitle">계절</h3>
+                  <div class="game-options" id="set-season" role="group" aria-labelledby="seasonTitle"></div>
+                </div>
+                <p id="season-hint"></p>
+              </section>
+              <div class="setting-row" id="cameraRangeRow" hidden>
+                <h3 id="rangeTitle">야외 시야</h3>
+                <div class="game-options" id="cameraRange" role="group" aria-labelledby="rangeTitle"></div>
+              </div>
+              <div class="setting-switches">
+                <button type="button" id="sound" aria-pressed="false">효과음</button>
+                <button type="button" id="lowMotion" aria-pressed="false" aria-description="카메라 흔들림과 날씨 효과를 줄여요.">움직임 줄이기</button>
+              </div>
+              <button type="button" id="showControls" aria-controls="controlGuide" aria-expanded="false">조작법</button>
+              <dl class="set-keys" id="controlGuide" hidden>
+                <dt>터치</dt><dd>왼쪽 아래에서 밀어 걷고, 땅을 톡 누르면 그곳까지 걸어가요.</dd>
                 <dt>키보드</dt><dd>WASD 이동 · E 행동 · N 지도 · Esc 멈추기 · Q 보관함 · / 채팅 · M 메뉴</dd>
                 <dt>게임패드</dt><dd>스틱 이동 · A 행동 · B 멈추기 · LB/RB 도구</dd>
               </dl>
-            </section>
-            <section class="set-group">
-              <h3>화면</h3>
-            <div class="selection">
-              <label>
-                시간
-                <select id="set-time"><option value="auto">자동</option><option value="dawn">새벽</option><option value="morning">아침</option><option value="day">정오</option><option value="evening">황혼</option><option value="night">밤</option><option value="midnight">심야</option></select>
-              </label>
-              <label>
-                날씨
-                <select id="set-weather"><option value="auto">자동</option><option value="clear">맑음</option><option value="rain">비</option><option value="snow">눈</option></select>
-              </label>
             </div>
-            <label id="season-setting">계절
-              <select id="set-season" aria-describedby="season-hint"><option value="auto">자동 · 마을 달력</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select>
-            </label>
-            <p class="form-status" id="season-hint">혼자 하는 마을에서 화면만 미리 볼 수 있어요.</p>
-              <label id="cameraRangeRow" hidden>야외 시야
-                <select id="cameraRange"><option value="near">가까이</option><option value="wide">넓게</option></select>
-              </label>
-              <label class="set-check">
-                <input type="checkbox" id="lowMotion" />
-                <span>움직임 줄이기<small>카메라 흔들림과 날씨 효과를 줄여요.</small></span>
-              </label>
-            </section>
-            <section class="set-group">
-              <h3>소리</h3>
-              <button class="hudbtn" id="sound" aria-pressed="false">소리 끔</button>
-            </section>
           </div>
 
           <div data-panel="share" class="stack" hidden>

@@ -188,6 +188,8 @@ export interface ActionResult {
 }
 
 export interface ChatEntry {
+  /** Server acceptance time in Unix milliseconds. Old history has no timestamp. */
+  sentAt?: number;
   type: 'chat';
   id: string;
   name: string;

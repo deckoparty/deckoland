@@ -118,10 +118,12 @@ for (const hasTouch of [false, true]) {
       const cross = async (key: 'ArrowUp' | 'ArrowDown') => {
         const up = key === 'ArrowUp';
         if (touch) {
-          const pad = (await page.locator('#joystick').boundingBox())!;
+          const x = 92,
+            y = page.viewportSize()!.height * 0.68;
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
           await touch.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height * (up ? 0.15 : 0.85) }],
+            type: 'touchMove',
+            touchPoints: [{ x, y: y + (up ? -32 : 32) }],
           });
         } else await page.keyboard.down(key);
         try {

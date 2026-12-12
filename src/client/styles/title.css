@@ -1128,14 +1128,3 @@ html.dark #arrival.setup[open] {
 #stage:not([data-weather="snow"]) .title-snow {
   display: none;
 }
-
-#season-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-#season-hint {
-  margin: 5px 0 12px;
-}

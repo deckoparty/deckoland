@@ -27,7 +27,7 @@ import { settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
 import { hasIslandFinish, type MapRecipe } from '../shared/map-recipe';
 import { canSpend, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
-import type { ActionResult, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
+import type { ActionResult, ChatEntry, HomeView, Presence, SelfState, WorldState } from '../shared/protocol';
 import { gatherKind } from '../shared/resources';
 import { buyItem, purchaseMessage } from '../shared/shop';
 import { ACTION_PLACES, HOME_SPOTS, PLOT_COUNT, POT_SPOTS, type Point } from '../shared/village';
@@ -80,7 +80,7 @@ export interface Space {
   plots: number[];
   ground: GroundState;
   profiles: Profile[];
-  messages: { type: 'chat'; id: string; name: string; text: string }[];
+  messages: ChatEntry[];
 }
 
 /** A connected, joined player: their live socket state plus the persisted profile. */

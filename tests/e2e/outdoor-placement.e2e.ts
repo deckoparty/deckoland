@@ -48,11 +48,16 @@ test('buy and place an outdoor item, reload, then pick it up on a phone-sized sc
     await walk(shop);
     await page.locator('#go').tap();
     await expect(page.getByRole('dialog', { name: '상점' })).toBeVisible();
-    await page.getByLabel('매대').selectOption('camp');
+    await expect(page.locator('.shop-panel select')).toHaveCount(0);
+    await page.getByRole('button', { name: '피크닉과 야영' }).tap();
     await expect(page.locator('#shopItems button')).toHaveCount(5);
+    await page.getByRole('button', { name: '피크닉 바구니 8코인', exact: true }).tap();
+    await expect(page.locator('#shopCoins')).toHaveText('8');
     await page.getByRole('button', { name: '피크닉 바구니 8코인에 사기' }).tap();
     await expect(page.locator('#shopCoins')).toHaveText('0');
-    await expect(page.locator('#shopItems li').filter({ hasText: '피크닉 바구니' })).toContainText('×1');
+    await expect(page.locator('#shopOwned')).toContainText('×1');
+    await expect(page.locator('#shopReceipt')).toContainText('피크닉 바구니');
+    await expect(page.locator('#shopBuy')).toBeDisabled();
     await page.locator('#closeModal').tap();
 
     const square = await page.evaluate(() => {

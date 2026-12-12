@@ -1,4 +1,4 @@
-/* Small-screen hit areas and compact dock stacking. The world's visual HUD is unchanged. */
+/* Small-screen hit areas and compact dock stacking. */
 @media (max-width: 490px), (pointer: coarse) {
   #drawer .panel-head #menuBack {
     min-inline-size: 44px;
@@ -23,12 +23,14 @@ html.app #stage:not(.in-focus) .tool-control {
   justify-content: center;
 }
 html.app #stage #appDock {
-  gap: clamp(6px, 4vw, 16px);
+  gap: 8px;
 }
 html.app #stage #appDock button {
   flex: none;
-  width: clamp(44px, 14.5vw, 58px);
-  height: clamp(44px, 14.5vw, 58px);
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  box-shadow: 0 2px #51321835;
 }
 html.app #stage #toolPick {
   position: absolute;
@@ -53,15 +55,4 @@ html.app #appSettingsPanel .app-settings-card {
 html.app #appSettingsPanel :is(#appSettingsClose, .app-tabs button) {
   min-inline-size: 44px;
   min-block-size: 44px;
-}
-
-@media (max-width: 360px) {
-  #stage .world-header .world-readout {
-    gap: 4px;
-    padding-inline: 5px 7px;
-  }
-  #stage .world-header .world-readout .wx {
-    inline-size: 23px;
-    block-size: 23px;
-  }
 }

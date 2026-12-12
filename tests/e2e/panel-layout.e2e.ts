@@ -76,10 +76,7 @@ test('village panels fit portrait and landscape and the unified Decko panel pres
     expect(await drawer.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(1);
     await close();
 
-    const slot = page.locator('#quickSlots [data-quick-slot="0"]');
-    await slot.tap();
-    await expect(slot).toHaveAttribute('aria-pressed', 'true');
-    await expect(slot).toHaveCSS('background-color', 'rgb(224, 235, 210)');
+    await expect(page.locator('#quickSlots button:visible')).toHaveCount(0);
     await expect(drawer).toBeHidden();
     await open('#islandBagButton', 'bag');
     const bounds = await page.locator('#bagSlots [data-quick-row]').evaluateAll((cells) => {

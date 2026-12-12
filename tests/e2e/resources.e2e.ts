@@ -41,8 +41,10 @@ test('buy, equip and gather two materials without removing old trees @smoke', as
   await walk(page, shop);
   await page.keyboard.press('e');
   await expect(page.locator('#shopItems')).toBeVisible();
-  await page.locator('[data-buy="axe"]').click();
-  await page.locator('[data-buy="pickaxe"]').click();
+  await page.locator('#shopItems [value="axe"]').click();
+  await page.locator('#shopBuy').click();
+  await page.locator('#shopItems [value="pickaxe"]').click();
+  await page.locator('#shopBuy').click();
   await expect(page.locator('#shopCoins')).toHaveText('0');
   await page.locator('#closeModal').click();
 

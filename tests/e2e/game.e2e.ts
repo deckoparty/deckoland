@@ -21,8 +21,8 @@ test('village forecast follows the active weather setting and returns focus to t
   await page.keyboard.press('Escape');
   await expect(page.locator('#field canvas')).toBeFocused();
   await openMenuItem(page, '#settings');
-  await page.selectOption('#set-weather', 'snow');
-  await page.selectOption('#set-time', 'dawn');
+  await page.locator('#set-weather [value="snow"]').click();
+  await page.locator('#set-time [value="dawn"]').click();
   await page.click('#closeModal');
   await page.click('#forecastButton');
   await expect(page.locator('#forecastDays li').filter({ hasText: '눈' })).toHaveCount(7);
@@ -147,7 +147,7 @@ test('solo home: enter with real input, earn by the minute and leave @smoke', as
   await expect(page.locator('#stage')).not.toHaveClass(/in-focus/);
   await expect(income).toBeHidden();
   await expect(page.locator('#appGrowth')).toBeVisible();
-  // Back in the village, the earned balance shows beside chat without opening the menu.
+  // Back in the village the earned balance stays visible without opening the menu.
   await expect(page.locator('#coinChip')).toBeVisible();
   await expect(page.locator('#coinCount')).toHaveText(String(await page.evaluate(() => window.deckoTest.get().coins)));
 });
@@ -350,12 +350,23 @@ test('shared space: two players meet, chat and see the same ground edits', async
   await b.locator('#chatInput').press('Enter');
   await expect(b.locator('#log')).toContainText('같은 마을에서 안녕');
   await expect(b.locator('#log')).not.toContainText('아직 나눈 대화가 없어요.');
+  await expect(b.locator('#log strong')).toHaveText('민트 (나)');
+  await expect(b.locator('#speech .mine')).toHaveText('같은 마을에서 안녕');
+  await expect(a.locator('#speech .speech-bubble')).toHaveText('같은 마을에서 안녕');
+  await a.screenshot({ path: testInfo.outputPath('shared-speech.png') });
+  await b.screenshot({ path: testInfo.outputPath('my-speech.png') });
   const unreadChat = a.getByRole('button', { name: '채팅, 읽지 않은 메시지 1개' });
   await expect(unreadChat.locator('#unread')).toBeVisible();
   await expect(a.locator('#menuToggle #unread')).toHaveCount(0);
   await unreadChat.click();
   await expect(a.locator('#chatInput')).toBeFocused();
   await expect(a.locator('#log')).toContainText('같은 마을에서 안녕');
+  await expect(a.locator('#log strong')).toHaveText('민트');
+  await expect(a.locator('#log time')).toHaveText(/^\d\d:\d\d$/);
+  await expect(a.locator('#log time')).toHaveAttribute(
+    'datetime',
+    (await b.locator('#log time').getAttribute('datetime'))!,
+  );
   await expect(a.locator('#unread')).toBeHidden();
   await a.keyboard.press('Escape');
 
@@ -368,9 +379,12 @@ test('shared space: two players meet, chat and see the same ground edits', async
     const { p, route } = window.deckoTest.get();
     return route === 0 && Math.hypot(p.x - door.x, p.y - door.y) < 8;
   }, shop);
+  await expect(b.locator('#speech .mine')).toHaveCount(0, { timeout: 6500 });
+  await expect(a.locator('#speech .speech-bubble')).toHaveCount(0);
   await b.keyboard.press('e');
   await expect(b.getByRole('dialog', { name: '상점' })).toBeVisible();
-  await b.locator('[data-buy="path-kit"]').click();
+  await b.locator('#shopItems [value="path-kit"]').click();
+  await b.locator('#shopBuy').click();
   await b.locator('#closeModal').click();
   await b.locator('#islandBagButton').click();
   await b.locator('#bagSlots [data-bag-cell]:has([data-item="path"])').click();
@@ -429,8 +443,8 @@ async function tapWorld(page: Page, x: number, y: number): Promise<void> {
 
 async function clearDay(page: Page): Promise<void> {
   await openMenuItem(page, '#settings');
-  await page.selectOption('#set-weather', 'clear');
-  await page.selectOption('#set-time', 'day');
+  await page.locator('#set-weather [value="clear"]').click();
+  await page.locator('#set-time [value="day"]').click();
   await page.click('#closeModal');
   await expect(page.locator('#weatherIcon')).toHaveAttribute('data-wx', 'clear');
 }
@@ -832,9 +846,15 @@ test('quick chat focuses the composer without moving or leaking shortcuts into t
   await expect(message).toHaveValue('wasd/e');
   await page.keyboard.press('Enter');
   await expect(page.locator('#log')).toContainText('wasd/e');
+  await expect(page.locator('#speech .mine')).toHaveText('wasd/e');
+  const when = (await page.locator('#log time').getAttribute('datetime'))!;
   await expect(message).toHaveValue('');
   await toggle.click();
   await expect(canvas).toBeFocused();
+  await page.reload();
+  await toggle.click();
+  await expect(page.locator('#log time')).toHaveAttribute('datetime', when);
+  await expect(page.locator('#speech .mine')).toHaveCount(0);
 });
 
 test('touch: the chat tap target and composer work in a narrow viewport', async ({ browser, baseURL }, testInfo) => {
@@ -979,7 +999,9 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
     await message.fill(`기록 ${i}`);
     await page.keyboard.press('Enter');
   }
-  await expect(log.locator('strong')).toHaveText(Array(8).fill('나'));
+  await expect(log.locator('strong')).toHaveCount(8);
+  await expect(log.locator('strong').first()).toHaveText(/나\)?$/);
+  await expect(log.locator('time')).toHaveCount(8);
   await log.focus();
   const bottom = await log.evaluate((el) => el.scrollTop);
   expect(bottom).toBeGreaterThan(0);
@@ -991,7 +1013,7 @@ test('short viewport: first arrival validation and plaza chat return keyboard fo
   await page.keyboard.press('Escape');
   const canvas = page.locator('#field canvas');
   await expect(canvas).toBeFocused();
-  await expect(canvas).toHaveCSS('outline-style', 'solid');
+  await expect(canvas).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('e');
   await close.click();
   await expect(canvas).toBeFocused();
@@ -1194,8 +1216,20 @@ test('leave an offline neighbor a private letter at their house @smoke', async (
     await expect(receiver.locator('#letterList')).toContainText('새 편지');
     await receiver.screenshot({ path: info.outputPath('letter-received.png'), animations: 'disabled' });
 
+    await receiver.locator('#mailCompose').click();
+    await receiver.getByRole('button', { name: /단풍.*번 집/ }).click();
+    const seeds = receiver.locator('#giftItems button[value="seeds"]');
+    await seeds.click();
+    await expect(seeds).toHaveAttribute('aria-pressed', 'true');
+    await receiver.locator('#letterBody').fill('씨앗을 심어 봐요!');
+    await receiver.screenshot({ path: info.outputPath('gift-ready.png') });
+    await receiver.locator('#letterSend').click();
+    await expect(receiver.locator('#letterStatus')).toHaveText('선물을 보냈어요.');
+    await expect.poll(() => receiver.evaluate(() => window.deckoTest.get().pocket.seeds)).toBe(11);
+    await expect.poll(() => sender.evaluate(() => window.deckoTest.get().pocket.seeds)).toBe(13);
     await sender.keyboard.press('/');
     await expect(sender.locator('#log')).not.toContainText('내일 다리 앞에서 만나!');
+    await expect(sender.locator('#log')).not.toContainText('씨앗을 심어 봐요!');
   } finally {
     await first.close();
     await second.close();
