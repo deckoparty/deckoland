@@ -30,8 +30,13 @@ for (const hasTouch of [false, true]) {
       await page.reload();
       await page.getByRole('button', { name: '소나무섬', exact: true }).press('Enter');
       await expect(page.locator('#arrival')).toBeHidden();
+      const fullness = page.getByRole('meter', { name: '포만감' });
+      await expect(fullness).toHaveAttribute('aria-valuenow', '40');
+      await expect(page.locator('#appDock')).toBeHidden();
       await press(page.locator('#app-village'));
+      await expect(fullness).toBeVisible();
       await press(page.locator('#dockBag'));
+      await expect(page.locator('#appGrowth')).toBeHidden();
       await expect(page.locator('.inventory-quick-label')).toBeHidden();
       const stash = (item: string) =>
         page.locator(`#bagSlots [data-bag-cell]:has([data-item${item.endsWith(':') ? '^' : ''}="${item}"])`);
@@ -41,14 +46,17 @@ for (const hasTouch of [false, true]) {
       await expect(page.locator('#itemAskButtons')).toBeHidden();
       // Fruit asks whether to eat it, and eating fills hunger.
       await press(stash('fruit'));
-      await expect(page.locator('#itemAskText')).toHaveText('과일을(를) 먹을까요?');
+      await expect(page.locator('#itemAskText')).toHaveText('과일을 먹을까요?');
       await press(page.locator('#itemAskNo'));
       await expect(page.locator('#itemAsk')).toBeHidden();
       expect(await page.evaluate(() => window.deckoTest.get().fruit)).toBe(2);
       await press(stash('fruit'));
       await press(page.locator('#itemAskYes'));
-      await expect(page.locator('#itemAskText')).toContainText('맛있게 먹었어요');
+      await expect(page.locator('#itemAskText')).toHaveText('맛있게 먹었어요. 포만감 46 / 100');
       expect(await page.evaluate(() => window.deckoTest.get().fruit)).toBe(1);
+      await press(page.locator('#closeModal'));
+      await expect(fullness).toHaveAttribute('aria-valuenow', '46');
+      await expect(page.locator('#hungerValue')).toHaveText('46');
     });
   });
 }

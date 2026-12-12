@@ -283,11 +283,20 @@ html.app .inventory-quick-label {
 /* App window: the action button floats beside its object, with a small tail pointing down at it. */
 html.app .world-actions[data-floating] {
   position: fixed;
+  flex-direction: row;
+  align-items: center;
+  width: max-content;
+  max-width: min(384px, 100vw - 16px);
   right: auto;
   bottom: auto;
   z-index: 4;
   transform: translate(-50%, -100%);
   pointer-events: none;
+}
+html.app #go {
+  min-height: 44px;
+  padding-block: 2px;
+  font-size: 14px;
 }
 html.app .world-actions[data-floating] > * {
   pointer-events: auto;
@@ -299,7 +308,7 @@ html.app .world-actions[data-floating]::after {
   bottom: -7px;
   width: 14px;
   height: 14px;
-  background: var(--forest);
+  background: #27845f;
   transform: translateX(-50%) rotate(45deg);
   border-radius: 3px;
   z-index: -1;

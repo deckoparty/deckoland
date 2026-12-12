@@ -40,95 +40,19 @@ html.app #stage:not(.app-excursion):not(:has(#focusRoom:not([hidden]))) .hud {
   right: 0;
   min-width: 190px;
 }
-/* The Decko's level is the headline: a big number, an experience bar, and the two needs. */
-.app-growth {
-  position: absolute;
-  top: var(--edge-top);
-  left: var(--edge-left);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 176px;
-  padding: 6px 12px 6px 10px;
-  color: var(--ink);
+/* Keep the wallet and progress meter clear of the two house controls. */
+html.app .in-focus .world-shortcuts {
+  margin-right: 104px;
+  max-width: calc(100% - 104px);
 }
-.app-growth[hidden] {
-  display: none;
-}
-.app-growth .lv {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  line-height: 1;
-}
-.app-growth .lv small {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  opacity: 0.7;
-}
-.app-growth .lv strong {
-  font-size: 28px;
-  font-variant-numeric: tabular-nums;
-}
-.app-growth .gauges {
-  display: grid;
-  flex: 1;
-  gap: 6px;
+html.app :is(.coin-chip, #home-income) {
   min-width: 0;
 }
-.gauge {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--recess);
-  box-shadow: inset 0 0 0 1px var(--line);
+html.app #incomeTrack {
+  width: 80px;
 }
-.gauge i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--leaf);
-  transition: width 0.4s;
-}
-.gauge.xp {
-  height: 10px;
-}
-.gauge.xp i {
-  background: #f0b429;
-}
-.gauge.love i {
-  background: #e8627c;
-}
-.gauge.hunger i {
-  background: #e58a3a;
-}
-.needs {
-  display: grid;
-  grid-template-columns: auto 1fr auto 1fr;
-  align-items: center;
-  gap: 3px;
-  font-size: 10px;
-}
-/* Coins and income sit next to the settings gear. */
-#appWallet {
-  display: grid;
-  padding: 5px 12px;
-  line-height: 1.25;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-#appWallet strong {
-  font-size: 15px;
-}
-#appWallet small {
-  font-size: 11px;
-  opacity: 0.75;
-}
-/* In the house the wallet moved to the top; the bottom keeps just the buttons. */
-html.app :is(#focusStatus, #home-wallet, #home-income) {
-  display: none;
+html.app #home-income svg {
+  flex: none;
 }
 #appSettingsButton,
 #skillButton {
@@ -317,23 +241,6 @@ html.app #app-village svg {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-html.app #appGrowth {
-  top: auto;
-  bottom: calc(var(--edge-bottom) + 6px);
-  width: calc(100% - var(--edge-left) - var(--edge-right) - 78px);
-  min-height: 70px;
-  gap: 12px;
-  padding: 8px 16px 8px 14px;
-}
-html.app #appGrowth .lv strong {
-  font-size: 34px;
-}
-html.app #appGrowth .gauge {
-  height: 10px;
-}
-html.app #appGrowth .gauge.xp {
-  height: 12px;
 }
 html.app #app-village:focus-visible {
   outline: 2px solid var(--forest);

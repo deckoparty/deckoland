@@ -14,7 +14,7 @@
 
 /* A gear island uses a grid for the web quick slots. The app has its own dock:
    opening its picker must not consume a column or move any of the four shortcuts. */
-html.app #stage .tool-control {
+html.app #stage:not(.in-focus) .tool-control {
   display: flex;
   inset-inline: var(--edge-left) var(--edge-right);
   bottom: max(22px, var(--edge-bottom));
@@ -38,7 +38,7 @@ html.app #stage #toolPick {
   justify-content: center;
 }
 /* House-only controls must not intercept the map or dock while the scene settles. */
-html.app #stage.app-excursion :is(#appSettings, #appGrowth) {
+html.app #stage.app-excursion #appSettings {
   display: none;
 }
 html.app #appSettingsPanel {
@@ -53,28 +53,6 @@ html.app #appSettingsPanel .app-settings-card {
 html.app #appSettingsPanel :is(#appSettingsClose, .app-tabs button) {
   min-inline-size: 44px;
   min-block-size: 44px;
-}
-
-/* Weather and the read-only balance share the safe top edge. A longer weather
-   label or larger wallet must not extend behind the chat/menu cluster. */
-@media (max-width: 490px) {
-  #stage .world-header {
-    position: absolute;
-    inset: var(--edge-top) var(--edge-right) auto var(--edge-left);
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  #stage .world-header :is(.world-readout, .world-shortcuts) {
-    position: static;
-  }
-  #stage .world-header .world-readout {
-    min-inline-size: 44px;
-  }
-  #stage .world-header .world-shortcuts {
-    flex: none;
-  }
 }
 
 @media (max-width: 360px) {

@@ -47,6 +47,7 @@ import {
 } from './inventory';
 import { mapClick, mapGoalAt, moveMapFocus, paintMap } from './island-map';
 import { villageMail } from './mail';
+import { houseStamp, stamp } from './map-stamps';
 import { drawFarmProduceIcon, drawFarmShopIcon, drawShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
 
@@ -92,6 +93,8 @@ export interface Hud {
 
 export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => void, enterWorld: () => void): Hud {
   const map = canvasEl('fullMap');
+  el('foodIcon').innerHTML = resourceArt('fruit');
+  el('incomeGain').textContent = `+${incomeRate()}`;
   const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-tool]')];
   let input: Input;
   let backToMenu = false;
@@ -259,7 +262,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (!item) return;
     const name = ITEM_LABEL[item];
     if (item === 'fruit' || item === 'fish' || item === 'harvest') {
-      showAsk(`${name}을(를) 먹을까요?`, () => game.eat(item));
+      showAsk(`${name}${item === 'fish' ? '를' : '을'} 먹을까요?`, () => game.eat(item));
       return;
     }
     if (item === 'chameleon') {
@@ -1323,17 +1326,23 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
   buttonEl('focus').onclick = act;
   buttonEl('go').onclick = act;
-  const elevationJump = document.createElement('button');
-  elevationJump.type = 'button';
-  elevationJump.className = 'world-chip primary-action';
-  elevationJump.textContent = '뛰어넘기';
-  elevationJump.setAttribute('aria-keyshortcuts', 'Space');
-  elevationJump.hidden = true;
+  const elevationJump = buttonEl('elevationJump');
   elevationJump.onclick = () => {
     focusCanvas();
     game.jump();
   };
-  buttonEl('go').before(elevationJump);
+
+  // Reuse the same cached drawings as the island map and bag, including the player's chosen roof.
+  const actionArt = el('actionArt');
+  let lastArt: HTMLCanvasElement | string | null = null;
+  function showActionArt(art: HTMLCanvasElement | string | null): void {
+    if (art === lastArt) return;
+    lastArt = art;
+    if (typeof art === 'string') actionArt.innerHTML = art;
+    else if (art) actionArt.replaceChildren(art);
+    else actionArt.replaceChildren();
+  }
+
   // App window: the action button floats next to the thing it acts on (the house, a bed, a stall) instead of sitting in a corner.
   const actions = buttonEl('go').parentElement!;
   function placeActionBubble(
@@ -1350,9 +1359,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     target ??= game.p;
     const at = game.screenOf({ x: target.x, y: target.y - 62 });
     const stage = el('stage').getBoundingClientRect();
-    const x = Math.min(stage.right - 70, Math.max(stage.left + 70, at.x));
-    const y = Math.min(stage.bottom - 150, Math.max(stage.top + 110, at.y));
     actions.dataset.floating = '';
+    const half = actions.offsetWidth / 2 + 8;
+    const x = Math.min(stage.right - half, Math.max(stage.left + half, at.x));
+    // Position the actual button below the village header, even on the first frame out of the house.
+    const headerBottom = el('appGrowth').getBoundingClientRect().bottom;
+    const y = Math.max(headerBottom + actions.offsetHeight + 10, Math.min(stage.bottom - 150, at.y));
     actions.style.left = `${Math.round(x)}px`;
     actions.style.top = `${Math.round(y)}px`;
   }
@@ -1622,6 +1634,29 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   }
 
   // ---- throttled readout ----
+  function drawGrowth(now: number): void {
+    const growth = el('appGrowth');
+    growth.hidden = game.arriving || !!game.modal || !!game.hut || !!game.climb;
+    if (growth.hidden) return;
+
+    // Shared snapshots already contain settled needs as of the server clock.
+    const { xp, affection, hunger } = game.owner ? game.state : viewGrowth(game.state, now);
+    const { level, into, need } = levelProgress(xp);
+    if (el('lvNum').textContent !== String(level)) el('lvNum').textContent = String(level);
+    drawGauge('xp', (into / need) * 100);
+    drawGauge('love', affection);
+    drawGauge('hunger', hunger);
+  }
+
+  function drawGauge(stat: 'xp' | 'love' | 'hunger', amount: number): void {
+    const fill = el(`${stat}Fill`);
+    const value = String(Math.round(amount));
+    if (fill.parentElement?.getAttribute('aria-valuenow') === value) return;
+    fill.parentElement?.setAttribute('aria-valuenow', value);
+    fill.style.width = `${value}%`;
+    if (stat !== 'xp') el(`${stat}Value`).textContent = value;
+  }
+
   function refresh(sky: Sky): void {
     start.ready();
     showSaveIssue();
@@ -1633,7 +1668,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('chatStatus').textContent = '';
     }
     el('wallet').textContent = String(game.state.coins);
-    el('coinCount').textContent = String(game.state.coins);
+    const balance = String(game.state.coins);
+    if (el('coinCount').textContent !== balance) el('coinCount').textContent = balance;
     // The date follows the live island clock even when previewing another season.
     const { season, day } = sky.calendar;
     const dateLabel = `${SEASON_NAMES[season]} ${day}일`;
@@ -1657,6 +1693,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const land = !game.indoors ? game.landHint() : null;
     const line = game.state.fishing;
     const now = game.worldNow();
+    drawGrowth(now);
     const phase = line && fishingPhase(line, now);
     const bite = phase === 'bite';
     const hook =
@@ -1674,11 +1711,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
             ? '낚싯대 던지기'
             : '';
     const mailbox = game.nearMailbox();
+    const seat = game.outdoorSeat();
     const mailLabel = mailbox === game.slot ? (game.unreadLetters ? '새 편지 확인' : '우체통 열기') : '편지 남기기';
     const label =
       game.tool === 'rod'
         ? hook
-        : game.outdoorSeat()
+        : seat
           ? '잠깐 쉬기'
           : mailbox !== null
             ? mailLabel
@@ -1715,11 +1753,19 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('actionKey').textContent = input.padConnected ? 'A' : 'E';
     buttonEl('go').classList.toggle('bite', !!bite);
     buttonEl('go').hidden = !liveLabel || game.indoors || game.friendChat || !!game.outdoorMode;
-    drawOutdoorControls();
-    if (APP_MODE) {
-      if (buttonEl('go').hidden) placeActionBubble(jumpTarget, undefined, null);
-      else placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
+    if (!buttonEl('go').hidden) {
+      const tool = game.tool;
+      if (farmAction) showActionArt(farmAction.op === 'reap' ? resourceArt('harvest') : stamp('farm'));
+      else if (tool === 'rod') showActionArt(bite ? resourceArt('fish') : toolArt(tool));
+      else if (seat || mailbox !== null) showActionArt(null);
+      else if (land?.op === 'fruit') showActionArt(resourceArt('fruit'));
+      else if (land?.op === 'reap') showActionArt(resourceArt('harvest'));
+      else if (tool === 'hoe' || tool === 'axe' || tool === 'pickaxe' || tool === 'path') showActionArt(toolArt(tool));
+      else if (land || !near) showActionArt(null);
+      else if (near === 'home') showActionArt(houseStamp(game, game.slot));
+      else showActionArt(near === 'pot' ? stamp('farm') : stamp(near));
     }
+    drawOutdoorControls();
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
@@ -1756,33 +1802,19 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (!game.spaceEvents.some((e) => e.expires > Date.now())) el('spaceEvent').hidden = true;
 
     el('focusRoom').hidden = !game.indoors;
-    el('appGrowth').hidden = !game.indoors || !!game.modal || game.arriving;
     el('stage').classList.toggle('in-focus', game.indoors);
-    if (APP_MODE && game.indoors) stage.classList.remove('app-excursion');
+    if (APP_MODE) {
+      if (game.indoors) stage.classList.remove('app-excursion');
+      if (buttonEl('go').hidden) placeActionBubble(jumpTarget, undefined, null);
+      else placeActionBubble(land?.index, farmAction ? game.aimCell() : undefined, near);
+    }
     el('stage').classList.toggle('low-motion', game.state.lowMotion);
-    if (game.indoors) {
-      const readout = `1분마다 ${incomeRate()}코인`;
-      if (el('home-income').textContent !== readout) el('home-income').textContent = readout;
-      const balance = `보유 ${game.state.coins}코인`;
-      if (el('home-wallet').textContent !== balance) el('home-wallet').textContent = balance;
-      if (APP_MODE) {
-        const coins = `🪙 ${game.state.coins}`;
-        if (el('appCoins').textContent !== coins) el('appCoins').textContent = coins;
-        if (el('appIncome').textContent !== readout) el('appIncome').textContent = readout;
-      }
-      const grow = viewGrowth(game.state, game.worldNow());
-      const { level, into, need } = levelProgress(grow.xp);
-      if (el('lvNum').textContent !== String(level)) el('lvNum').textContent = String(level);
-      const gauges: [string, number][] = [
-        ['xpFill', (into / need) * 100],
-        ['loveFill', grow.affection],
-        ['hungerFill', grow.hunger],
-      ];
-      for (const [id, pct] of gauges) {
-        const width = `${Math.round(pct)}%`;
-        if (el(id).style.width !== width) el(id).style.width = width;
-      }
-      el('xpFill').parentElement?.setAttribute('aria-valuenow', String(Math.round((into / need) * 100)));
+    const progress = game.homeIncomeProgress(now);
+    el('home-income').hidden = progress === null;
+    if (progress !== null && el('incomeTrack').getAttribute('aria-valuenow') !== String(progress)) {
+      el('incomeTrack').setAttribute('aria-valuenow', String(progress));
+      el('incomeTrack').setAttribute('aria-valuetext', `${progress}% · 1분마다 ${incomeRate()}코인`);
+      el('incomeFill').style.width = `${progress}%`;
     }
     if (game.toastUntil && Date.now() > game.toastUntil) {
       const note = el('note');

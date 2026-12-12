@@ -31,6 +31,11 @@ for (const height of [360, 640]) {
     await page.locator('#appSettingsClose').click();
     await page.locator('#app-village').click();
 
+    const action = await target(page.locator('#go'));
+    await expect(page.locator('#appGrowth')).toBeVisible();
+    const status = (await page.locator('#appGrowth').boundingBox())!;
+    expect(status.y + status.height).toBeLessThan(action.y);
+    expect(action.hit).toBe(true);
     const buttons = ['#dockTools', '#dockBag', '#dockMap', '#dockApps'].map((selector) => page.locator(selector));
     const before = await Promise.all(buttons.map(target));
     await page.locator('#dockTools').click();
@@ -83,6 +88,21 @@ test('the narrow forecast button never sits underneath the wallet', async ({ pag
     expect(weather.hit).toBe(true);
   };
   await assertSeparate();
+  const map = page.getByRole('button', { name: '전체 지도 열기' });
+  await expect(map).toHaveText('');
+  const preview = await target(map);
+  const action = await target(page.locator('#go'));
+  expect(preview.x + preview.width).toBeLessThan(action.x);
+  expect(preview.hit && action.hit).toBe(true);
+  const status = page.getByRole('group', { name: '내 덱코 상태' });
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(status.getByRole('meter', { name: '애정도' })).toHaveAttribute('aria-valuenow', '50');
+  await expect(status.getByRole('meter', { name: '포만감' })).toHaveAttribute('aria-valuenow', '70');
+  await expect(status.getByRole('progressbar', { name: '경험치' })).toHaveAttribute('aria-valuenow', '0');
+  const box = (await status.boundingBox())!;
+  const menu = await target(page.locator('#menuToggle'));
+  expect(box.y).toBeGreaterThan(menu.y + menu.height);
+  expect(menu.hit).toBe(true);
 
   // Keep an uncommon long wallet and the widest readout stable while the test
   // samples it, independent of the world's periodic HUD repaint.

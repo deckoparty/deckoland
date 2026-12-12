@@ -98,6 +98,8 @@ for (const hasTouch of [false, true]) {
           return { p, route, hunger };
         });
       const before = await state();
+      const fullness = page.getByRole('meter', { name: '포만감' });
+      await expect(fullness).toHaveAttribute('aria-valuenow', '80');
       await page.keyboard.press('Space');
       expect(await state()).toEqual(before);
       expect(await page.evaluate((p) => window.deckoTest.go(p), from)).toBe(true);
@@ -145,6 +147,8 @@ for (const hasTouch of [false, true]) {
       else await page.keyboard.press('Space');
       await expect.poll(async () => cellAt((await state()).p)).toBe(low);
       expect((await state()).hunger).toBe(before.hunger - 8);
+      await expect(fullness).toHaveAttribute('aria-valuenow', '72');
+      await expect(page.locator('#hungerValue')).toHaveText('72');
       await expect(jump).toBeHidden();
     });
   });

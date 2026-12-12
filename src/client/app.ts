@@ -61,7 +61,7 @@ import {
   viewGrowth,
 } from '../shared/growth';
 import { createHutRun, HUT_DOOR, HUT_REWARD, type HutRun } from '../shared/hut';
-import { retainedCareer, settleIncome } from '../shared/income';
+import { INCOME_MINUTE_MS, retainedCareer, settleIncome } from '../shared/income';
 import { HARBOR } from '../shared/island';
 import type { TimeSetting } from '../shared/island-sky';
 import { loadLayout } from '../shared/layout';
@@ -809,6 +809,13 @@ export class Game {
     return true;
   }
 
+  /** Hold at full until the next settlement arrives; the HUD never pays or predicts a new balance. */
+  homeIncomeProgress(now: number): number | null {
+    const since = this.owner ? this.onlineSelf?.homePaidAt : this.homePaidAt;
+    if (!this.autoWorking || !since) return null;
+    return Math.min(100, Math.max(0, Math.floor(((now - since) * 100) / INCOME_MINUTE_MS)));
+  }
+
   /** Syncs home income and other private state; online the server owns the clock. */
   sync(now = Date.now()): void {
     if (this.owner) {
@@ -855,10 +862,10 @@ export class Game {
       return '';
     }
     if (viewGrowth(this.state, this.worldNow()).hunger >= MAX_STAT) return '배가 불러서 더 먹을 수 없어요.';
-    const filled = eat(this.state, food, this.worldNow());
+    eat(this.state, food, this.worldNow());
     this.state[food]--;
     this.save();
-    return `맛있게 먹었어요. 배고픔 +${filled}`;
+    return `맛있게 먹었어요. 포만감 ${Math.round(this.state.hunger)} / ${MAX_STAT}`;
   }
 
   /** A tilled bed close enough to sow, or null: seeds can only be used there. */
