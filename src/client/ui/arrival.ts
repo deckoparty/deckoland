@@ -7,7 +7,7 @@ import { DEFAULT_HOME_STYLE, HOME_STYLES, type HomeStyle, readHomeStyle } from '
 import { CURRENT_ISLAND_VERSION, type MapRecipe } from '../../shared/map-recipe';
 import { GAME_ORIGIN } from '../../shared/mobile';
 import { TERRAIN_PRESETS } from '../../shared/terrain-presets';
-import { deckoSignIn, googleSignIn, readAccount } from '../account';
+import { googleSignIn, readAccount } from '../account';
 import type { Game } from '../app';
 import { ACCOUNT_CHANGED, loadCloud } from '../cloud-slot';
 import { APP_MODE } from '../desktop';
@@ -19,6 +19,7 @@ import type { PropsPainter } from '../render/props';
 import { type Identity, LEGACY_SOLO, newWorldId, type SavedWorld } from '../world-library';
 import { deckoColor } from './decko-color';
 import { buttonEl, canvasEl, el, inputEl } from './dom';
+import { emailForm } from './email-form';
 import { paintTerrainPreview } from './terrain-preview';
 import { mountTitleArt } from './title-art';
 
@@ -129,6 +130,7 @@ export function arrival(
     setBusy(false);
     game.arriving = false;
     if (location.hash.startsWith('#space=')) history.replaceState(null, '', `${location.pathname}${location.search}`);
+    email.reset();
     code.value = '';
     code.removeAttribute('aria-invalid');
     ticket.close();
@@ -254,7 +256,6 @@ export function arrival(
   }
 
   function drawAccount(): void {
-    const supported = account.decko && canUsePasskeys();
     const signed = account.signedIn;
     el('world-account').hidden = !account.available && !account.decko && !signed;
     buttonEl('arrival-resume').textContent = account.available
@@ -262,17 +263,19 @@ export function arrival(
       : account.decko
         ? '마을 패스키로 이어하기'
         : '패스키로 이어하기';
-    el('world-account-title').textContent = signed ? game.accountLabel : account.decko ? 'Decko 계정' : 'Google 계정';
+    el('world-account-title').textContent = signed
+      ? game.accountLabel
+      : account.decko
+        ? 'Decko Party 계정'
+        : 'Google 계정';
     buttonEl('account-sign-in').hidden = signed || !account.available;
-    buttonEl('decko-login').hidden = buttonEl('decko-register').hidden = signed || !supported;
+    el('arrival-email').hidden = signed || !account.decko;
     buttonEl('account-sign-out').hidden = !signed;
     buttonEl('account-solo').hidden = !signed || !account.scope || APP_MODE;
     el('account-help').textContent = !signed
-      ? supported
-        ? '다른 기기에서 이어 하려면 패스키가 필요해요. 패스키를 잃으면 계정을 복구할 수 없어요.'
-        : account.available
-          ? '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
-          : '패스키를 지원하는 브라우저에서 열어 주세요.'
+      ? account.decko
+        ? ''
+        : '다른 기기에서도 같은 마을을 이어갈 수 있어요.'
       : game.library.entries().some((entry) => entry.mode === 'solo') && !account.solo?.length
         ? '이 기기의 혼자 마을을 열고 ‘내 덱코’에서 계정에 복사하세요.'
         : !account.worlds.length && !account.solo?.length
@@ -331,34 +334,19 @@ export function arrival(
     return true;
   }
 
-  async function authenticate(mode: 'register' | 'sign-in') {
-    if (busy || !account.decko || account.signedIn || !canUsePasskeys()) return;
-    setBusy(true);
-    const help = el('account-help');
-    help.textContent = '기기에서 패스키를 확인해 주세요.';
-    try {
-      await deckoSignIn(mode);
-      await refreshAccount();
-      if (!account.signedIn) throw new Error('session');
-      setBusy(false);
-      drawAccount();
-      (
-        el('worlds-account').querySelector('button') ??
-        library.querySelector<HTMLButtonElement>('#worlds-solo button') ??
-        buttonEl(APP_MODE ? 'account-sign-out' : 'account-solo')
-      ).focus();
-    } catch {
-      setBusy(false);
-      help.textContent =
-        mode === 'register'
-          ? '계정을 만들지 못했어요. 패스키 저장을 다시 시도해 주세요.'
-          : '로그인하지 못했어요. 계정을 만들 때 저장한 패스키를 선택해 주세요.';
-      help.scrollIntoView({ block: 'nearest' });
-    }
-  }
+  const email = emailForm(setBusy, async () => {
+    await refreshAccount();
+    if (!account.signedIn) throw new Error('session');
+    setBusy(false);
+    email.reset();
+    drawAccount();
+    (
+      el('worlds-account').querySelector('button') ??
+      library.querySelector<HTMLButtonElement>('#worlds-solo button') ??
+      buttonEl(APP_MODE ? 'account-sign-out' : 'account-solo')
+    ).focus();
+  });
 
-  buttonEl('decko-login').onclick = () => authenticate('sign-in');
-  buttonEl('decko-register').onclick = () => authenticate('register');
   buttonEl('account-solo').onclick = () => configure({ mode: 'solo' });
   buttonEl('account-sign-in').onclick = () => googleSignIn(inviteCode(code.value));
   buttonEl('account-sign-out').onclick = async () => {
@@ -370,7 +358,7 @@ export function arrival(
       await refreshAccount();
       setBusy(false);
       drawAccount();
-      buttonEl(account.decko ? 'decko-login' : 'account-sign-in').focus();
+      (account.decko ? inputEl('login-email') : buttonEl('account-sign-in')).focus();
     } catch {
       setBusy(false, '로그아웃하지 못했어요. 다시 시도해 주세요.');
     }
@@ -389,9 +377,10 @@ export function arrival(
     code.removeAttribute('aria-invalid');
     buttonEl('arrival-title-back').hidden = !!game.soloId || !!game.owner;
     form.hidden = true;
+    email.reset();
     passkey.hidden = true;
     library.hidden = false;
-    buttonEl('arrival-resume').hidden = !canUsePasskeys();
+    buttonEl('arrival-resume').hidden = !canUsePasskeys() || !inviteCode(code.value);
     drawLibrary();
     // Don't leave stale account rows actionable while rechecking the session.
     el('world-account').hidden = true;
@@ -449,6 +438,7 @@ export function arrival(
     task = null;
     firstRun = false;
     linkRoom = undefined;
+    email.reset();
     ticket.close();
     hideTitle();
     showTitle();
@@ -776,6 +766,7 @@ export function arrival(
     title.setCustomValidity('');
   });
   code.addEventListener('input', () => {
+    buttonEl('arrival-resume').hidden = !canUsePasskeys() || !inviteCode(code.value);
     code.removeAttribute('aria-invalid');
     status.textContent = '';
   });

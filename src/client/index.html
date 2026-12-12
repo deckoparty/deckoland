@@ -380,14 +380,25 @@
           <div id="arrival-library" class="world-library">
             <section id="world-account" hidden aria-labelledby="world-account-title">
               <div class="account-heading">
-                <h2 id="world-account-title">Decko 계정</h2>
+                <h2 id="world-account-title">Decko Party 계정</h2>
                 <button type="button" class="textbtn" id="account-sign-out" hidden>로그아웃</button>
               </div>
               <ul id="worlds-account" class="world-list" hidden></ul>
               <p id="account-help" class="form-status" role="status"></p>
+              <form id="arrival-email" method="post" hidden>
+                <p id="email-hint"></p>
+                <div class="invite-entry">
+                  <input type="email" aria-label="이메일" id="login-email" placeholder="이메일 주소" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required />
+                  <input id="login-code" aria-label="인증번호" placeholder="인증번호 6자리" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" hidden disabled required />
+                  <button class="hudbtn green" id="email-submit">인증번호 받기</button>
+                </div>
+                <p class="form-status" role="status" id="email-status"></p>
+                <div class="account-actions" id="email-options" hidden>
+                  <button type="button" class="textbtn" id="email-change">이메일 변경</button>
+                  <button type="button" class="textbtn" id="email-resend">다시 받기</button>
+                </div>
+              </form>
               <div class="account-actions">
-                <button type="button" class="hudbtn" id="decko-login" hidden>패스키로 로그인</button>
-                <button type="button" class="textbtn" id="decko-register" hidden>계정 만들기</button>
                 <button type="button" class="hudbtn" id="account-sign-in" hidden>Google로 로그인</button>
                 <button type="button" class="hudbtn" id="account-solo" hidden>혼자 마을 만들기</button>
               </div>
