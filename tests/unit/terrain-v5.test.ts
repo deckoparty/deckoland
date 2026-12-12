@@ -9,7 +9,7 @@ import type { MapRecipe } from '../../src/shared/map-recipe';
 import { outdoorConnectorTarget } from '../../src/shared/outdoor-catalog';
 import { starterPocket } from '../../src/shared/pocket';
 import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
-import { HOME_SPOTS } from '../../src/shared/village';
+import { BRIDGE_LANDING, HOME_SPOTS } from '../../src/shared/village';
 
 function island(recipe: Extract<MapRecipe, { version: 5 }>) {
   const { terrain, walking, garden } = loadLayout(recipe);
@@ -90,6 +90,37 @@ function hasGarden(ids: Set<number>) {
 }
 
 for (const { recipe } of TERRAIN_PRESETS) {
+  test(`${recipe.family}: sand widens at both beaches and bare patches stay off the bridge approaches`, () => {
+    const { terrain, bp, walking } = island(recipe);
+    const { beach, clearings } = terrain.grid!;
+    const south = cellCenter(cellAt(terrain.places.south!));
+    const west = cellCenter(cellAt(terrain.places.west!));
+    for (let i = 1; i <= 4; i++) {
+      expect(beach.contains(south.x, south.y + i * CELL_H)).toBe(true);
+      expect(beach.contains(west.x - i * CELL_W, west.y)).toBe(true);
+    }
+    const { x, y, w, h } = BRIDGE_LANDING;
+    for (const bank of [x - 12, x + w + 12]) {
+      expect(clearings!.contains(bank, y + h / 2)).toBe(false);
+      expect(beach.contains(bank, y + h / 2)).toBe(false);
+    }
+
+    let bare = 0;
+    for (const id of bp.cellIds) {
+      const p = cellCenter(id);
+      const sand = beach.contains(p.x, p.y);
+      const earth = clearings!.contains(p.x, p.y);
+      if (!sand && !earth) continue;
+      expect(walking.waterAt(p.x, p.y)).toBeNull();
+      if (sand) expect(bp.heightAt(id)).toBe(0);
+      if (earth) {
+        expect(sand).toBe(false);
+        bare++;
+      }
+    }
+    expect(bare).toBeGreaterThan(0);
+  });
+
   test(`${recipe.family}: the woodland and pond sit on a broad upper meadow with room to build on both levels`, () => {
     // Include seeds where a bend of the coast, a ramp and starter trees
     // used to leave a one-cell pinch across the last open patch.

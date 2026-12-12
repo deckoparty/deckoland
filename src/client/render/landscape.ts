@@ -436,7 +436,7 @@ export class Landscape {
       const right = Math.max(...banks.map(([, right]) => right));
       const x = deck.x - inset;
       const width = deck.w + inset * 2;
-      const span = { left: left - x, right: right - x, width, depth: deck.h, inset };
+      const span = { left: left - x, right: right - x, depth: deck.h, inset };
       this.add('a-bridge-deck', { x, y: deck.y - inset, w: width, h: deck.h + inset * 3 }, GROUND + 2, (g) =>
         paintABridgeDeck(g, span),
       );

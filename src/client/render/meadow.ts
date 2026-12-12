@@ -40,55 +40,42 @@ export function scatterMeadow(
 ): void {
   const snow = season === 'winter';
   const autumn = season === 'autumn';
-  const wash = snow ? '#a2bdcb33' : autumn ? '#d5954140' : '#57966034';
-  const leaf = snow ? '#80a0a875' : autumn ? '#a6784195' : '#42775390';
-  const sun = snow ? '#ffffffd9' : autumn ? '#fff0a4b0' : '#e7f59899';
+  const leaf = snow ? '#80a0a855' : autumn ? '#a6784175' : '#467c506b';
+  const sun = snow ? '#ffffffb0' : autumn ? '#fff0a48a' : '#dbea9085';
   const petals = flowers[season];
   g.save();
   g.translate(-box.x, -box.y);
   // Subsequent passes are restricted by position rather than a giant, complex per-mark clip.
-  const turf = (x: number, y: number) =>
-    grid.land.contains(x, y) && !grid.beach.contains(x, y) && !grid.pond.contains(x, y) && !grid.river.contains(x, y);
-  for (let y = box.y; y < box.y + box.h; y += 69) {
-    for (let x = box.x; x < box.x + box.w; x += 88) {
+  const dry = (x: number, y: number) =>
+    grid.land.contains(x, y) && !grid.pond.contains(x, y) && !grid.river.contains(x, y);
+  const bare = (x: number, y: number) => grid.beach.contains(x, y) || (!snow && grid.clearings?.contains(x, y));
+  const turf = (x: number, y: number) => dry(x, y) && !bare(x, y);
+  // The turf tile already has blades. Leave open stretches between small groups
+  // of leaves, with only the occasional bloom away from the butterfly gardens.
+  for (let y = box.y; y < box.y + box.h; y += 117) {
+    for (let x = box.x; x < box.x + box.w; x += 154) {
       const seed = x * 197 + y * 937;
-      const u = x + grain(seed) * 88;
-      const v = y + grain(seed + 1) * 69;
-      if (!turf(u, v)) continue;
+      const u = x + grain(seed) * 154;
+      const v = y + grain(seed + 1) * 117;
       const size = grain(seed + 2);
-      const rich = size > 0.63;
-      const radius = 14 + size * 25;
-      if (rich && turf(u - radius, v) && turf(u + radius, v) && turf(u, v - 17) && turf(u, v + 17)) {
-        // Overlapping low scallops, lighter towards the sun. Leave gaps for the eye to rest.
-        for (let i = -1; i <= 1; i++) {
-          dab(
-            g,
-            u + i * radius * 0.48,
-            v + grain(seed + 5 + i) * 6 - 3,
-            radius * 0.54,
-            6 + grain(seed + 9 + i) * 7,
-            i === 1 ? wash : '#ffffc51a',
-            -0.09,
-          );
-        }
+      if (bare(u, v) && dry(u, v)) {
+        // Keep these much smaller and flatter than the usable rocks.
+        const s = 0.6 + size * 0.6;
+        dab(g, u, v, 4.6 * s, 1.8 * s, '#926e4847');
+        dab(g, u - 0.6, v - 1.1, 3.8 * s, 1.6 * s, '#fff4ceaa');
+        if (size > 0.4) dab(g, u + (grain(seed + 3) > 0.5 ? 8 : -8), v + 2, 2.4, 1.1, '#ae865553');
+        continue;
       }
-      for (let i = 0; i < (rich ? 8 : 3); i++) {
+      const bloom = size > (snow ? 0.96 : 0.76);
+      for (let i = 0; i < (size > 0.5 ? 4 : 2); i++) {
         const j = seed + 23 * i + 12;
-        const px = u + (grain(j) - 0.5) * radius * 2;
-        const py = v + (grain(j + 1) - 0.5) * radius;
+        const px = u + (grain(j) - 0.5) * 52;
+        const py = v + (grain(j + 1) - 0.5) * 24;
         if (!turf(px, py)) continue;
-        const s = 0.55 + grain(j + 2) * 0.64;
-        if (i > 3 || !rich) {
-          dab(g, px, py, 3.1 * s, 1.3 * s, i % 2 ? sun : leaf, grain(j + 3) - 0.52);
-          if (i % 2) dab(g, px + 5 * s, py - 2, 2.2 * s, 1.1 * s, sun, -0.85);
-        } else {
-          dab(g, px + 1, py + 1, 6 * s, 1.7 * s, wash);
-          dab(g, px - 2 * s, py - 2 * s, 3.6 * s, 1.7 * s, leaf, 0.61);
-          dab(g, px + 3 * s, py - 3 * s, 4.4 * s, 1.9 * s, leaf, -0.74);
-          if (size > 0.84 && (!snow || size > 0.975)) {
-            daisy(g, px, py - 5 * s, 3.65 * s, petals[Math.floor(grain(seed + 33) * 4)]!);
-          } else dab(g, px, py - 3 * s, 3.7 * s, 1.6 * s, sun, -1.36);
-        }
+        const s = 0.65 + grain(j + 2) * 0.52;
+        dab(g, px - 2 * s, py, 3.5 * s, 1.45 * s, leaf, 0.55);
+        dab(g, px + 3 * s, py - s, 3.9 * s, 1.6 * s, sun, -0.74);
+        if (bloom && i < 2) daisy(g, px, py - 3 * s, 3.5 * s, petals[Math.floor(grain(seed + 33) * 4)]!);
       }
     }
   }
@@ -96,14 +83,16 @@ export function scatterMeadow(
   // keep the blooms under the gardening layer, never on top of a player's paths or crops.
   for (const [index, wing] of WINGS.entries()) {
     const p = places[wing.place]!;
-    for (let n = 0; n < 28; n++) {
+    // Sea lavender can grow on the dunes, even when the grass line recedes.
+    const soil = wing.place === 'south' ? dry : turf;
+    for (let n = 0; n < 16; n++) {
       const seed = index * 5501 + n * 17;
       const a = grain(seed + 1) * 6.28;
       const r = 54 + grain(seed + 2) ** 2 * 134;
       const x = p.x + r * Math.cos(a),
         y = p.y + r * Math.sin(a) * 0.67;
-      if (!turf(x, y) || !turf(x - 21, y) || !turf(x + 21, y) || !turf(x, y + 14) || !turf(x, y - 20)) continue;
-      dab(g, x, y, 19, 6, snow ? '#a9bbc64a' : '#4f924626', -0.17);
+      if (Math.hypot(p.x - x, p.y - 35 - y) < 39) continue;
+      if (!soil(x, y) || !soil(x - 21, y) || !soil(x + 21, y) || !soil(x, y + 14) || !soil(x, y - 20)) continue;
       for (let i = 0; i < 3; i++) {
         const sx = x + i * 13 - 13 + grain(seed + 17 + i) * 7,
           sy = y + grain(seed + 3 + i) * 14 - 7;

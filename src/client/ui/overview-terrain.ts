@@ -13,7 +13,10 @@ export function overviewFit(w: number, h: number) {
   return { scale, x: (w - bounds.w * scale) / 2 - bounds.x * scale, y: (h - bounds.h * scale) / 2 - bounds.y * scale };
 }
 
-const caches = new WeakMap<Terrain, { land: Path2D; beach: Path2D; river: Path2D; pond: Path2D; shelves: Path2D[] }>();
+const caches = new WeakMap<
+  Terrain,
+  { land: Path2D; beach: Path2D; clearings: Path2D; river: Path2D; pond: Path2D; shelves: Path2D[] }
+>();
 
 // Simplify to chart scale before rounding. The maximum displacement is
 // under one logical tile, leaving broad channels, coves and islands intact.
@@ -101,6 +104,7 @@ function paths(terrain: Terrain) {
   const next = {
     land: contour(grid?.land.rings ?? [shore]),
     beach: contour(realBeaches ?? []),
+    clearings: contour(grid?.clearings?.rings ?? []),
     river: contour(grid?.river.rings ?? [river]),
     pond: grid ? contour(grid.pond.rings) : lake,
     shelves: terrain.elevation
@@ -131,7 +135,13 @@ export function paintOverviewTerrain(
   c.fillStyle = winter ? '#dbe5d7' : '#a5be7d';
   c.fill(shape.land, 'evenodd');
   c.clip(shape.land, 'evenodd');
-  // One meadow fill above. Only draw the shadows of the exposed banks.
+  if (!winter) {
+    c.fillStyle = '#d1bb83';
+    c.fill(shape.clearings, 'evenodd');
+  }
+  c.fillStyle = winter ? '#eee4cc' : '#ebd7a0';
+  c.fill(shape.beach, 'evenodd');
+  // Keep the exposed banks and stair markers above both ground materials.
   c.strokeStyle = winter ? '#909a957c' : '#6d673e80';
   c.lineWidth = width(bold ? 1.5 : 0.6);
   for (const shelf of shape.shelves) c.stroke(shelf);
@@ -149,8 +159,6 @@ export function paintOverviewTerrain(
       c.restore();
     }
   }
-  c.fillStyle = winter ? '#eee4cc' : '#ebd7a0';
-  c.fill(shape.beach, 'evenodd');
   for (const path of [shape.river, shape.pond]) {
     c.strokeStyle = shallows;
     c.lineWidth = width(bold ? 3.5 : 1.5);

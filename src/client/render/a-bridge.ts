@@ -1,7 +1,6 @@
 export interface BridgeArtSpan {
   left: number;
   right: number;
-  width: number;
   depth: number;
   inset: number;
 }
@@ -25,30 +24,9 @@ function bow(span: BridgeArtSpan, x: number): number {
 }
 
 export function paintABridgeDeck(g: CanvasRenderingContext2D, span: BridgeArtSpan): void {
-  const { left, right, width, depth, inset } = span;
+  const { left, right, depth, inset } = span;
   const top = inset;
   const front = top + depth;
-  // Low dirt aprons sit on the dry landing; they are not placed path objects.
-  for (const [from, to] of [
-    [0, left + 12],
-    [right - 12, width],
-  ] as const) {
-    const edge = from < 1 ? to : from;
-    const end = from < 1 ? from + 4 : to - 4;
-    g.fillStyle = '#b39e6b82';
-    g.beginPath();
-    g.moveTo(edge, top - 1);
-    g.quadraticCurveTo(end, top - 4, end, top + depth * 0.47);
-    g.quadraticCurveTo(end - (from < 1 ? 1 : -1), front + 5, edge, front + 1);
-    g.fill();
-    g.fillStyle = '#d8bf88';
-    g.beginPath();
-    g.moveTo(edge, top + 2);
-    g.quadraticCurveTo(end + (from < 1 ? 5 : -5), top + 1, end + (from < 1 ? 5 : -5), top + depth * 0.47);
-    g.quadraticCurveTo(end + (from < 1 ? 4 : -4), front, edge, front - 2);
-    g.fill();
-  }
-
   // Shadow only where the span actually has water under it.
   shape(g, '#365f5a40', [left + 3, front - 5], [right, front - 8], [right + 2, front + 11], [left + 5, front + 13]);
   for (const x of [left + 1, right - 11]) {

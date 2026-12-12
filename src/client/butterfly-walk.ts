@@ -4,7 +4,7 @@ import { distance } from './world';
 export const WINGS = [
   { place: 'farm', name: '유채나비', wing: '#ffd253', edge: '#a25228', mark: '#fffbcb' },
   { place: 'trail', name: '꽃잎나비', wing: '#ff8a9b', edge: '#943950', mark: '#fff3cf' },
-  { place: 'south', name: '물결나비', wing: '#7fedee', edge: '#345490', mark: '#fffdeb' },
+  { place: 'south', name: '물결나비', wing: '#86e4e7', edge: '#488f9c', mark: '#f4fff6' },
 ] as const;
 
 export const LANDING_SECONDS = 1.6;

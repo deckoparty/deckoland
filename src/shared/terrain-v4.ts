@@ -2,7 +2,7 @@ import { CELL_H, CELL_W, cellAt, cellCenter } from './grid';
 import { type GridArc, type GridShape, type GridTerrain, gridShape } from './grid-terrain';
 import { HARBOR } from './island';
 import { inRect } from './map';
-import type { MapRecipe } from './map-recipe';
+import { type MapRecipe, seededRandom } from './map-recipe';
 import { scenery } from './scenery';
 import type { Terrain } from './terrain';
 import { createTerrainBlueprint, type HeightTier, type TerrainBlueprint } from './terrain-blueprint';
@@ -27,6 +27,70 @@ export interface TerrainElevation {
   /** Null on actual rounded water. Active traversal is integrated separately. */
   heightAt(x: number, y: number): HeightTier | null;
   starterReserved(x: number, y: number): boolean;
+}
+
+// Surface colour only: neither the shore cells nor the tiers in a saved recipe move.
+function beachCells(blueprint: TerrainBlueprint) {
+  const sand = new Set<number>();
+  for (const id of blueprint.cellIds) {
+    const tile = blueprint.tileAt(id);
+    if (tile?.surface !== 'ground' || tile.tier !== 0) continue;
+    const { x, y } = cellCenter(id);
+    if (Math.hypot(x - HARBOR.x, y - HARBOR.y) < 88) sand.add(id);
+    // Some coasts end at the grid limit, with no sea cell on the far side.
+    if (!tile.shore && !CARDINAL.some(([dx, dy]) => cellAt({ x: x + dx, y: y + dy }) < 0)) continue;
+    // Sweep overlapping fans inland. Wide bays at the ferry and south beach
+    // taper into narrower headlands instead of tracing the coast at a fixed offset.
+    const west = Math.max(0, 1 - Math.hypot(x - HARBOR.x, y - HARBOR.y) / 510);
+    const south = Math.max(0, 1 - Math.hypot(x - 420, y - 1400) / 990);
+    const depth = 2.1 + 0.8 * Math.sin(x / 155 + y / 129) + 3.8 * Math.max(west, south);
+    const reach = Math.floor(depth);
+    for (let dy = -reach; dy <= reach; dy++)
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (dx * dx + dy * dy > depth * depth) continue;
+        const next = cellAt({ x: x + dx * CELL_W, y: y + dy * CELL_H });
+        const target = blueprint.tileAt(next);
+        if (target?.surface === 'ground' && target.tier === 0) sand.add(next);
+      }
+  }
+  return sand;
+}
+
+function groundCover(blueprint: TerrainBlueprint) {
+  const sand = beachCells(blueprint);
+  const beach = gridShape((x, y) => sand.has(cellAt({ x, y })), { smooth: true });
+  const phase = seededRandom(blueprint.seed, 'dry-meadows')() * Math.PI * 2;
+  const open = new Set<number>();
+  const { x: left, y: top, w, h } = BRIDGE_LANDING;
+  for (const id of blueprint.cellIds) {
+    if (blueprint.tileAt(id)?.surface !== 'ground' || sand.has(id)) continue;
+    const { x, y } = cellCenter(id);
+    if (x >= left - CELL_W && x <= left + w + CELL_W && y >= top - CELL_H && y <= top + h + CELL_H) continue;
+    if (CARDINAL.some(([dx, dy]) => sand.has(cellAt({ x: x + dx, y: y + dy })))) continue;
+    // Vary the broad patches and their finer edges independently of the layout seed stream.
+    const u = x + 54 * Math.sin(y / 105 + phase) + 25 * Math.cos(x / 91 - y / 126);
+    const v = y + 22 * Math.sin(x / 64 - phase);
+    const field =
+      Math.cos(u / 213 + v / 99) +
+      Math.sin(v / 81 - u / 308 + phase) +
+      0.68 * Math.sin(u / 98 + v / 119) +
+      0.47 * Math.cos(v / 173 - u / 130 + phase);
+    if (field > 1.68) open.add(id);
+  }
+  // Keep only patches at least two cells across in both directions.
+  const clearing = new Set<number>();
+  for (const id of open) {
+    const { x, y } = cellCenter(id);
+    const square = [
+      id,
+      cellAt({ x: x + CELL_W, y }),
+      cellAt({ x, y: y + CELL_H }),
+      cellAt({ x: x + CELL_W, y: y + CELL_H }),
+    ];
+    if (square.every((cell) => open.has(cell))) for (const cell of square) clearing.add(cell);
+  }
+  const clearings = gridShape((x, y) => clearing.has(cellAt({ x, y })), { smooth: true });
+  return { beach, clearings };
 }
 
 /** Reconstruct v4's original masks or v5's shared rendering and traversal curves. */
@@ -67,15 +131,7 @@ export function createElevatedTerrain(recipe: ElevatedIsland): Terrain {
       return here?.surface === 'river' || (here?.surface === 'bridge' && here.below === 'river');
     }),
     pond: shape((x, y) => tile(x, y)?.surface === 'pond'),
-    beach: shape((x, y) => {
-      const here = tile(x, y);
-      if (here?.surface !== 'ground' || here.tier !== 0) return false;
-      if (here.shore || Math.hypot(x - HARBOR.x, y - HARBOR.y) < 88) return true;
-      return CARDINAL.some(([dx, dy]) => {
-        const next = tile(x + dx, y + dy);
-        return next?.surface === 'ground' && next.shore && next.tier === 0;
-      });
-    }),
+    ...groundCover(blueprint),
     garden: gridShape((x, y) => ground(x, y) && !starterReserved(x, y)),
   };
   const cliffs: GridArc[] | undefined = smooth ? [] : undefined;

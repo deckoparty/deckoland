@@ -28,15 +28,16 @@ export class Footpath {
 
   private step(game: Game, sky: Sky, quiet: boolean): void {
     const { x, y } = game.p;
-    const garden = game.layout.garden;
+    const { garden, terrain } = game.layout;
+    const bare = sky.season !== 'winter' && terrain.grid?.clearings?.contains(x, y);
     const kind = garden.groundKind(game.state.ground, cellAt(game.p), game.worldNow());
     const surface: Surface = inRect(BRIDGE_LANDING, x, y)
       ? 'wood'
       : sky.weather === 'rain'
         ? 'wet'
-        : game.layout.terrain.grid?.beach.contains(x, y)
+        : terrain.grid?.beach.contains(x, y)
           ? 'sand'
-          : kind !== 'weed' && kind !== 'grass'
+          : bare || (kind !== 'weed' && kind !== 'grass')
             ? 'earth'
             : sky.season === 'winter'
               ? 'snow'

@@ -15,8 +15,8 @@ export function traceGrid(g: CanvasRenderingContext2D, shape: GridShape): void {
   }
 }
 
-// Vary the grass/sand seam without moving the physics contour.
-function traceSand(g: CanvasRenderingContext2D, shape: GridShape): void {
+// Vary ground cover without moving the physics contour.
+function traceMaterial(g: CanvasRenderingContext2D, shape: GridShape): void {
   g.beginPath();
   for (const ring of shape.rings) {
     const samples = ring.flatMap((a, i) => {
@@ -110,6 +110,18 @@ export function paintGridIsland(
     g.fillStyle = season === 'autumn' ? '#eabb5869' : '#2798703b';
     g.fillRect(box.x, box.y, box.w, box.h);
   }
+  if (!winter && grid.clearings) {
+    traceMaterial(g, grid.clearings);
+    glaze(g, '#d7bd82', 18, 2, 2, 0.062);
+    g.fillStyle = sand;
+    g.fill('evenodd');
+    g.save();
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = season === 'autumn' ? '#e2c8b4' : '#e6deb9';
+    g.fill('evenodd');
+    g.restore();
+    traceGrid(g, grid.land);
+  }
   // Let the grass fade into dry sand without outlining the vegetation edge.
   g.strokeStyle = sand;
   for (let width = 80; width > 63; width -= 2) {
@@ -122,7 +134,7 @@ export function paintGridIsland(
   g.stroke();
   // An inland material boundary follows the wider sandy cells, not the coast
   // outline. The width now grows into a place to walk instead of one ring.
-  traceSand(g, grid.beach);
+  traceMaterial(g, grid.beach);
   g.strokeStyle = sand;
   for (let width = 16; width > 2; width -= 2) {
     g.lineWidth = width;
