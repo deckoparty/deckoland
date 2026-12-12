@@ -138,7 +138,8 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
     expect(before).toHaveLength(5);
     expect(before.every((text) => text && !/비어 있음|카멜레온/.test(text))).toBe(true);
     const tray = page.locator('#trayToggle');
-    const bagBox = await page.locator('#islandBagButton').boundingBox();
+    const anchor = await tray.boundingBox();
+    await expect(page.locator('#islandBagButton')).toBeHidden();
     await expect(quick(page, 0)).toBeHidden();
     await tray.tap();
     await expect(page.locator('#quickSlots button:visible')).toHaveCount(5);
@@ -146,10 +147,11 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
     await quick(page, 0).tap();
     await expect(tray).toHaveAccessibleName('도구함 (괭이)');
     await expect(quick(page, 0)).toBeHidden();
-    expect(await page.locator('#islandBagButton').boundingBox()).toEqual(bagBox);
+    expect(await tray.boundingBox()).toEqual(anchor);
     await tray.tap();
     await quick(page, 0).tap();
     await expect(tray).toHaveAccessibleName('도구함');
+    await tray.tap();
     await page.locator('#islandBagButton').tap();
     await expect(page.locator('#bagPetAction')).toBeHidden();
     const bagPet = page.getByRole('button', { name: /가방 \d+: 아기 카멜레온/ });
@@ -157,6 +159,7 @@ test('a bought pet stays reachable from the touch bag with five filled shortcuts
     expect(await page.evaluate(() => window.deckoTest.get().pet)).toBe(true);
     await page.getByRole('button', { name: '가방에서 쉬기' }).tap();
     await expect.poll(() => petColor(page)).toBeNull();
+    await tray.tap();
     await page.locator('#islandBagButton').tap();
     await bagPet.focus();
     await page.keyboard.press('Enter');

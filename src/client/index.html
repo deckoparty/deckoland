@@ -8,6 +8,33 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <svg class="panel-art" width="0" height="0" aria-hidden="true">
+      <defs>
+        <g id="closeArt">
+          <rect x="3" y="2" width="34" height="36" rx="17" fill="#bf5941" stroke="#8b472e" stroke-width="2"/>
+          <circle cx="20" cy="18.5" r="16" fill="#ed7959"/>
+          <path d="M8 12q4-8 14-7" fill="none" stroke="#ffbd8d" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="m14.5 13 11 11m0-11-11 11" fill="none" stroke="#fff9e6" stroke-width="4.5" stroke-linecap="round"/>
+        </g>
+        <g id="bagArt" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></g>
+        <g id="mapArt" stroke-linejoin="round">
+          <path d="M3 10 13 6l10 4 10-4v21l-10 4-10-4-10 4Z" fill="#fff0bb"/>
+          <path d="M13 6v21l10 4V10Z" fill="#edcb89"/>
+          <path d="m4 11 8-3v7l-4 3-4-2Zm20 13 8-5v7l-8 3Z" fill="#8dbb71"/>
+          <path d="M4 25q7-7 13-3t15-8" fill="none" stroke="#59aebd" stroke-width="3"/>
+          <path d="M13 7v19m10-15v19" stroke="#a07843" stroke-width="1.4" opacity=".7"/>
+          <path d="M3 10 13 6l10 4 10-4v21l-10 4-10-4-10 4Z" fill="none" stroke="#714827" stroke-width="2.2"/>
+          <path d="M22 19c-2-2-6-6-6-10a6 6 0 0 1 12 0c0 4-4 8-6 10Z" fill="#ef704b" stroke="#893e28" stroke-width="1.7"/>
+          <circle cx="22" cy="9" r="2.4" fill="#fff7d9"/>
+        </g>
+        <g id="letterArt" stroke="#79482e" stroke-width="1.8" stroke-linejoin="round">
+          <rect x="2" y="7" width="28" height="20" rx="4" fill="#efbe72"/>
+          <path d="m4 25 12-10 12 10" fill="#ffdc93"/>
+          <path d="M3 9q1-2 3-2h20q2 0 3 2L16 19Z" fill="#fff2c7"/>
+          <circle cx="16" cy="18" r="3.5" fill="#ef805a"/>
+        </g>
+      </defs>
+    </svg>
     <header id="appTitlebar" class="app-titlebar" data-window-drag-region hidden>
       <span class="tb-brand" data-window-drag-region>
         <img src="data:image/png;base64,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" alt="" width="28" height="20" />
@@ -151,7 +178,7 @@
         <section id="chat" class="glass" aria-labelledby="chat-title" hidden>
           <header>
             <h2 id="chat-title"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#chatArt"/></svg>마을 채팅</h2>
-            <button id="chatClose" type="button" aria-label="채팅 닫기">×</button>
+            <button id="chatClose" class="panel-key" type="button" aria-label="채팅 닫기"><svg aria-hidden="true" viewBox="0 0 40 40"><use href="#closeArt"/></svg></button>
           </header>
           <div id="log" role="log" aria-label="채팅 기록" tabindex="0"></div>
           <p id="chatStatus" role="status"></p>
@@ -164,6 +191,7 @@
         <div id="joystick" aria-hidden="true"><i id="joystickNub"></i></div>
         <button id="mapButton" type="button" class="mini-map" aria-label="전체 지도 열기" aria-keyshortcuts="N" aria-haspopup="dialog">
           <canvas id="miniMap" width="216" height="148" aria-hidden="true"></canvas>
+          <svg aria-hidden="true" viewBox="0 0 36 36"><use href="#mapArt"/></svg>
         </button>
         <div class="tool-control">
           <span id="equipped">맨손</span>
@@ -175,26 +203,26 @@
             <button id="dockApps" type="button" aria-label="마을 앱" title="마을 앱"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
           </nav>
           <button id="farmCancel" class="held-farm" type="button" aria-keyshortcuts="Escape" hidden></button>
-          <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
-            <button id="trayToggle" type="button" aria-label="도구함" aria-controls="toolTray" aria-expanded="false">
-              <svg viewBox="0 0 32 32" aria-hidden="true" stroke-linejoin="round" stroke="#683e27" stroke-width="1.6">
-                <path fill="#dca769" d="M9 13V9Q9 5 13 5h6q4 0 4 4v4h-4V9h-6v4Z"/>
-                <path fill="#de8153" d="M3 15h26l-1 11H4Z"/>
-                <path fill="#f9b773" d="M2 18v-4l3-3h22l3 3v4Z"/>
-                <path fill="#fff2ae" d="M8 16h4v6H8zm12 0h4v6h-4Z"/>
-              </svg>
-              <span class="quick-art" aria-hidden="true"></span>
-            </button>
-            <div id="toolTray">
+          <button id="trayToggle" type="button" aria-label="도구함" aria-controls="toolTray" aria-expanded="false">
+            <svg viewBox="0 0 32 32" aria-hidden="true" stroke-linejoin="round" stroke="#683e27" stroke-width="1.6">
+              <path fill="#dca769" d="M9 13V9Q9 5 13 5h6q4 0 4 4v4h-4V9h-6v4Z"/>
+              <path fill="#de8153" d="M3 15h26l-1 11H4Z"/>
+              <path fill="#f9b773" d="M2 18v-4l3-3h22l3 3v4Z"/>
+              <path fill="#fff2ae" d="M8 16h4v6H8zm12 0h4v6h-4Z"/>
+            </svg>
+            <span class="quick-art" aria-hidden="true"></span>
+          </button>
+          <div id="toolTray">
+            <nav id="toolBar" class="tool-bar" aria-label="도구 슬롯">
               <button type="button" data-tool="hand" aria-label="맨손" aria-keyshortcuts="1" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12V6a1.4 1.4 0 0 1 2.8 0v5-7a1.4 1.4 0 0 1 2.8 0v7-5a1.4 1.4 0 0 1 2.8 0v7-3a1.4 1.4 0 0 1 2.8 0v5a6 6 0 0 1-6 6h-2c-2 0-3-1-4-3l-3-4a1.5 1.5 0 0 1 2.2-2z"/></svg><kbd aria-hidden="true">1</kbd></button>
               <button type="button" data-tool="hoe" aria-label="괭이" aria-keyshortcuts="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4 6 20M14 6l6 4-3 3-5-4"/></svg><kbd aria-hidden="true">2</kbd></button>
               <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
               <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
               <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
-            </div>
-            <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
-          </nav>
-          <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
+              <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#bagArt"/></svg><kbd aria-hidden="true">Q</kbd></button>
+            </nav>
+            <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#bagArt"/></svg><kbd aria-hidden="true">Q</kbd></button>
+          </div>
         </div>
 
         <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
@@ -238,7 +266,7 @@
           <div class="app-settings-card glass" role="dialog" aria-modal="true" aria-labelledby="appSettingsTitle">
             <header>
               <h2 id="appSettingsTitle">설정</h2>
-              <button id="appSettingsClose" type="button" aria-label="닫기">×</button>
+              <button id="appSettingsClose" class="panel-key" type="button" aria-label="닫기"><svg aria-hidden="true" viewBox="0 0 40 40"><use href="#closeArt"/></svg></button>
             </header>
             <div class="app-tabs" role="tablist">
               <button type="button" role="tab" id="tab-general" data-tab="general" aria-selected="true">일반</button>
@@ -280,7 +308,7 @@
         <header class="skill-map-head">
           <h2 id="skillTitle">성장 지도</h2>
           <p id="skillKeys" class="sr-only">방향키로 아이디어를 찾고 Enter로 설명을 확인할 수 있어요.</p>
-          <button id="skillClose" type="button" aria-label="성장 지도 닫기">×</button>
+          <button id="skillClose" class="panel-key" type="button" aria-label="성장 지도 닫기"><svg aria-hidden="true" viewBox="0 0 40 40"><use href="#closeArt"/></svg></button>
         </header>
         <div class="skill-map-art" role="group" aria-label="성장 아이디어">
           <svg class="skill-map-land" viewBox="0 0 640 318" preserveAspectRatio="none" aria-hidden="true">
@@ -430,32 +458,104 @@
       </dialog>
 
       <dialog id="drawer" aria-label="마을 메뉴">
-        <div class="panel">
-          <div class="panel-head">
-            <button id="menuBack" class="textbtn" type="button" hidden>← 메뉴</button>
-            <button id="closeModal" aria-label="메뉴 닫기">×</button>
+        <header class="panel-head">
+          <button id="menuBack" class="panel-key" type="button" aria-label="메뉴로 돌아가기" hidden>
+            <svg aria-hidden="true" viewBox="0 0 40 40">
+              <rect x="3" y="2" width="34" height="36" rx="17" fill="#d6a35c" stroke="#9a6436" stroke-width="2"/>
+              <circle cx="20" cy="18.5" r="16" fill="#ffe3a4"/>
+              <path d="m19 11-8 8 8 8m-7-8h16" stroke="#79482e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+          </button>
+          <h2 data-heading="menu" data-label="마을 메뉴" hidden>
+            <button id="currentWorld" type="button" class="world-name" title="눌러서 마을 이름 바꾸기"><span id="worldNameText">마을 메뉴</span>
+              <svg class="edit-name" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m4 15 12-12q2-2 5 1l1 2L9 19l-6 2Z" fill="#ffcc6c" stroke="#885531" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="m5 15 4 4-6 2Zm9-10 5 5" fill="#805136" stroke="#885531" stroke-width="1.6"/>
+              </svg>
+            </button>
+          </h2>
+          <h2 data-heading="map" hidden><svg aria-hidden="true" viewBox="0 0 36 36"><use href="#mapArt"/></svg>섬 지도</h2>
+          <h2 data-heading="bag" hidden><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#bagArt"/></svg>보관함</h2>
+          <h2 data-heading="journal" hidden>낚시 수첩</h2>
+          <h2 data-heading="mail" hidden><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#letterArt"/></svg><span id="letterTitle">우체통</span></h2>
+          <h2 data-heading="forecast" hidden>
+            <svg aria-hidden="true" viewBox="0 0 32 32">
+              <path d="M13 2v4m0 17v4M1 14h4m16 0h4M4 5l3 3m12 12 3 3M4 23l3-3M19 8l3-3" stroke="#e68b30" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="13" cy="14" r="7.2" fill="#ffd954" stroke="#c77721" stroke-width="1.8"/>
+              <path d="M15 27a5 5 0 0 1 0-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 0 9Z" fill="#fffdf4" stroke="#6a97a0" stroke-width="2"/>
+            </svg>마을 일주일 날씨
+          </h2>
+          <h2 data-heading="harbor" hidden>다른 마을로 가기</h2>
+          <h2 data-heading="apps" hidden>마을 앱</h2>
+          <h2 data-heading="dex" hidden>도감</h2>
+          <h2 data-heading="profile" hidden>내 덱코</h2>
+          <h2 data-heading="settings" hidden>설정</h2>
+          <h2 data-heading="share" hidden>마을 공유</h2>
+          <h2 data-heading="residents" data-label="마을 주민" hidden>마을 주민 <small id="residentCapacity" class="resident-capacity"></small></h2>
+          <div data-heading="shop" data-label="상점" class="shop-sign" hidden>
+            <h2>덱코 상점</h2>
+            <span class="shop-wallet"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#coinArt"/></svg><span class="sr-only">보유 코인</span><b id="shopCoins">0</b></span>
           </div>
-
+          <button id="fishingJournal" class="panel-key" type="button" aria-label="낚시 수첩" title="낚시 수첩" hidden>
+            <svg aria-hidden="true" viewBox="0 0 40 40" stroke="#335960" stroke-linejoin="round" stroke-width="2">
+              <rect x="5" y="5" width="29" height="32" rx="5" fill="#ffeab9"/>
+              <path d="M11 5h22v27H10q-4 0-5 3V11q0-6 6-6Z" fill="#55aca6"/>
+              <path d="M10 6v25M13 9h15" stroke="#b7e1c4" stroke-width="1.6"/>
+              <path d="M25 32v6l3-2 3 2v-6" fill="#ed8c54" stroke="#96532c" stroke-width="1.2"/>
+              <path d="M13 20q6-9 13-2l4-3v10l-4-3q-7 7-13-2Z" fill="#fff4bb" stroke-width="1.5"/>
+              <circle cx="18" cy="19.5" r="1.3" fill="#335960" stroke="none"/>
+            </svg>
+          </button>
+          <button id="closeModal" class="panel-key" type="button" aria-label="메뉴 닫기"><svg aria-hidden="true" viewBox="0 0 40 40"><use href="#closeArt"/></svg></button>
+        </header>
+        <div class="panel" id="panelBody">
           <div data-panel="menu" hidden>
-            <h2><button id="currentWorld" type="button" class="world-name" title="눌러서 마을 이름 바꾸기">마을 메뉴</button></h2>
-            <div class="menu-summary"><span id="netState">혼자 월드</span><span>코인 <b id="wallet">8</b></span></div>
+            <div class="menu-summary">
+              <span id="netState">혼자 월드</span>
+              <span><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#coinArt"/></svg><span class="sr-only">코인</span><b id="wallet">8</b></span>
+            </div>
             <p id="worldNameStatus" class="form-status" role="status"></p>
             <div class="menu-actions">
-              <button id="villageShare" type="button">마을 공유</button>
-              <button id="residents" hidden>주민 <span id="spaceCount"></span></button>
-              <button id="worldSelect">월드 나가기</button>
-              <button id="myDecko">내 덱코</button>
-              <button id="settings">설정</button>
+              <button id="myDecko" type="button">
+                <svg aria-hidden="true" viewBox="0 0 32 32">
+                  <path d="M6 14Q4 6 10 6l3 3q3-1 6 0l3-3q6 0 4 8c7 12-2 14-10 14S-1 26 6 14Z" fill="#ec795c" stroke="#8b472e" stroke-width="1.9"/>
+                  <path d="M12 17v3m8-3v3" stroke="#5e3525" stroke-linecap="round" stroke-width="2.6"/>
+                  <path d="M7 22h2m14 0h2" stroke="#ffb588" stroke-linecap="round" stroke-width="2.6"/>
+                </svg>내 덱코
+              </button>
+              <button id="settings" type="button">
+                <svg aria-hidden="true" viewBox="0 0 32 32">
+                  <path d="m13 3 6 0 1 4 3 1 4-1 3 5-3 3v3l3 3-3 5-4-1-3 1-1 4h-6l-1-4-3-1-4 1-3-5 3-3v-3l-3-3 3-5 4 1 3-1Z" fill="#90c6ce" stroke="#45616b" stroke-width="1.8" stroke-linejoin="round"/>
+                  <circle cx="16" cy="16.5" r="6" fill="#ffe4a3" stroke="#45616b" stroke-width="2"/>
+                  <path d="M9 13q2-5 8-5" fill="none" stroke="#d4f4ef" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>설정
+              </button>
+              <button id="residents" type="button" hidden>
+                <svg aria-hidden="true" viewBox="0 0 32 32" stroke-linejoin="round" stroke-width="1.8">
+                  <path d="M16 10h13v15H16z" fill="#ffe1a3" stroke="#895235"/>
+                  <path d="m11 13 10-9 10 9Z" fill="#8bc779" stroke="#476238"/>
+                  <path d="M4 16h17v12H4Z" stroke="#895235" fill="#fff0b5"/>
+                  <path d="M1 18 12 8l12 10Z" stroke="#895235" fill="#f08a5c"/>
+                  <path d="M10 28v-7h5v7" fill="#c3804f" stroke="#895235"/>
+                </svg>주민 <span id="spaceCount"></span>
+              </button>
+              <button id="villageShare" type="button"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#letterArt"/></svg>마을 공유</button>
+              <button id="worldSelect" type="button">
+                <svg aria-hidden="true" viewBox="0 0 32 32" stroke-linejoin="round" stroke="#75462a" stroke-width="1.8">
+                  <path d="M5 28V9q0-6 8-6t8 6v19Z" fill="#ce884f"/>
+                  <path d="M9 28V10a4 4 0 0 1 8 0v18Z" fill="#75462a"/>
+                  <path d="M14 14h9v-4l8 7-8 7v-4h-9Z" fill="#ffdb70"/>
+                  <path d="M2 29h22" stroke-linecap="round"/>
+                </svg><span id="worldSelectLabel">월드 나가기</span>
+              </button>
             </div>
           </div>
 
           <div data-panel="map" class="map-panel" hidden>
-            <h2>섬 지도</h2>
             <canvas id="fullMap" width="670" height="408" tabindex="0" role="group" aria-label="섬 지도. 방향키로 장소를 고르고 Enter로 걸어가세요." aria-live="polite"></canvas>
           </div>
 
           <div data-panel="harbor" hidden>
-            <h2>다른 마을로 가기</h2>
             <p>최근 방문한 마을을 고르거나 초대 링크를 입력해 주세요.</p>
             <ul id="harborVisits" class="world-list" aria-label="최근 방문한 마을"></ul>
             <p id="harborEmpty" hidden>아직 방문한 마을이 없어요.</p>
@@ -468,7 +568,6 @@
           </div>
 
           <div data-panel="mail" id="mailPanel" hidden>
-            <h2 id="letterTitle">우체통</h2>
             <div id="mailModes" class="decko-sections" role="group" aria-label="우체통" hidden>
               <button type="button" id="mailInbox" aria-pressed="true">받은 편지</button>
               <button type="button" id="mailCompose" aria-pressed="false">편지 쓰기</button>
@@ -493,16 +592,11 @@
           </div>
 
           <div data-panel="forecast" hidden>
-            <h2>마을 일주일 날씨</h2>
             <p id="forecastNote"></p>
             <ul id="forecastDays" class="forecast-days" aria-label="오늘부터 7일간의 마을 날씨"></ul>
           </div>
 
           <div data-panel="shop" class="shop-panel" hidden>
-            <header class="shop-sign">
-              <h2>덱코 상점</h2>
-              <span class="shop-wallet"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#coinArt"/></svg><span class="sr-only">보유 코인</span><b id="shopCoins">0</b></span>
-            </header>
             <div id="outdoorShop" role="group" aria-label="매대"></div>
             <ul id="shopItems" class="shop-items" aria-label="파는 물건"></ul>
             <section class="shop-counter" aria-labelledby="shopName">
@@ -516,7 +610,6 @@
           </div>
 
           <div data-panel="apps" hidden>
-            <h2>마을 앱</h2>
             <div class="app-grid" role="group" aria-label="마을 앱">
               <button id="tileBuild" type="button" class="app-icon" disabled><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20v-6a7 7 0 0 1 14 0v6M12 7v-2M9 20v-4h6v4"/></svg></i><span>건축모드</span><small>준비 중</small></button>
               <button id="tileDex" type="button" class="app-icon"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/></svg></i><span>도감</span></button>
@@ -526,12 +619,10 @@
           </div>
 
           <div data-panel="dex" hidden>
-            <h2>도감</h2>
             <div id="dexBadges" class="dex-badges" role="list" aria-label="잡은 물고기 뱃지"></div>
           </div>
 
           <div data-panel="bag" hidden>
-            <h2>보관함</h2>
             <div id="bagSlots" class="inventory-grid" role="group" aria-label="인벤토리, 첫 줄은 빠른 슬롯" hidden></div>
             <p id="inventoryHint" class="inventory-hint" aria-live="polite" hidden></p>
             <button id="bagPetAction" class="hudbtn green bag-pet-action" type="button" hidden></button>
@@ -568,15 +659,31 @@
               </dl>
             </div>
             <button id="outdoorLift" type="button" hidden>놓아 둔 물건 거두기</button>
-            <details id="fishingJournal" class="fishing-journal">
-              <summary><span>낚시 수첩</span><span id="fishingJournalCount"></span></summary>
-              <p id="fishingJournalTip">잡은 물고기는 이름과 물가별로 여기에 기록돼요.</p>
-              <ul id="fishingCatches" aria-label="잡은 물고기"></ul>
-            </details>
+          </div>
+
+          <div data-panel="journal" hidden>
+            <div class="journal-note">
+              <b id="fishingJournalCount"></b>
+              <p id="fishingJournalTip"></p>
+            </div>
+            <ul id="fishingCatches" aria-label="잡은 물고기"></ul>
+            <svg id="emptyPond" aria-hidden="true" viewBox="0 0 260 116">
+              <ellipse cx="130" cy="70" rx="120" ry="39" fill="#a0d5d0"/>
+              <ellipse cx="130" cy="70" rx="108" ry="31" fill="#7cbfc4"/>
+              <path d="M34 69h32m-20 8h30m112-12h37m-50 17h22M95 95h28" fill="none" stroke="#d9f2de" stroke-width="3" stroke-linecap="round"/>
+              <path d="M215 85q13-17 25-3l10-6v17l-10-6q-12 12-25-2Z" fill="#458596" opacity=".65"/>
+              <g fill="none" stroke="#fff8d9" stroke-width="2">
+                <ellipse cx="133" cy="57" rx="42" ry="9"/>
+                <ellipse cx="133" cy="57" rx="28" ry="5"/>
+              </g>
+              <path d="M45 4q72 1 88 40" fill="none" stroke="#866040" stroke-width="1.6"/>
+              <path d="M133 30v16" stroke="#704532" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="133" cy="48" r="11" fill="#fff7d6" stroke="#805033" stroke-width="2"/>
+              <path d="M123 48a10 10 0 0 1 20 0Z" fill="#e9754f"/>
+            </svg>
           </div>
 
           <section id="deckoPanelHeading" hidden>
-            <h2>내 덱코</h2>
             <div class="decko-sections" role="group" aria-label="내 덱코 보기">
               <button id="deckoIdentityTab" type="button" aria-pressed="true" aria-controls="deckoIdentityPanel">이름과 계정</button>
               <button id="deckoStyleTab" type="button" aria-pressed="false" aria-controls="deckoStylePanel">꾸미기</button>
@@ -587,25 +694,13 @@
               <figure><canvas id="portrait" width="160" height="125" aria-hidden="true"></canvas><figcaption>내 덱코</figcaption></figure>
               <figure><canvas id="housePreview" width="240" height="150" aria-hidden="true"></canvas><figcaption>우리 집 앞</figcaption></figure>
             </div>
-            <div class="selection">
-              <label>
-                형태
-                <select id="kind"><option value="red">둥근형</option><option value="yellow">물결형</option><option value="blue">긴형</option><option value="green">납작형</option></select>
-              </label>
-              <label>
-                소품
-                <select id="accessory"><option value="none">없음</option><option value="leaf">새싹</option><option value="flower">꽃</option><option value="glasses">안경</option></select>
-              </label>
-              <label>
-                지붕
-                <select id="roof"><option value="original">기본</option><option value="coral">벽돌색</option><option value="mint">녹회색</option><option value="blue">청회색</option><option value="plum">회보라</option></select>
-              </label>
-              <label>
-                집 앞
-                <select id="decor"><option value="none">기본</option><option value="lamp">작은 등</option><option value="planter">꽃화분</option></select>
-              </label>
+            <div class="style-options">
+              <div id="kind" class="game-options" role="group" aria-label="형태"></div>
+              <div id="accessory" class="game-options" role="group" aria-label="소품"></div>
+              <div id="avatarColor"></div>
+              <div id="roof" class="game-options" role="group" aria-label="지붕"></div>
+              <div id="decor" class="game-options" role="group" aria-label="집 앞"></div>
             </div>
-            <div id="avatarColor"></div>
             <button class="hudbtn green" id="saveStyle">꾸미기 적용</button>
           </div>
 
@@ -634,7 +729,6 @@
           </div>
 
           <div data-panel="settings" class="settings-panel" hidden>
-            <h2>설정</h2>
             <div class="settings-body">
               <section id="skySettings" aria-label="하늘 미리보기" aria-describedby="season-hint">
                 <div class="setting-row">
@@ -669,7 +763,6 @@
           </div>
 
           <div data-panel="share" class="stack" hidden>
-            <h2>마을 공유</h2>
             <p id="shareVillageName" hidden></p>
             <p id="shareHelp"></p>
             <button type="button" class="hudbtn" id="shareWorlds" hidden>월드 목록으로 나가기</button>
@@ -683,7 +776,6 @@
           </div>
 
           <div data-panel="residents" hidden>
-            <h2>마을 주민 <small id="residentCapacity" class="resident-capacity"></small></h2>
             <ul id="residentList" class="resident-list" aria-label="마을 주민"></ul>
             <button type="button" class="hudbtn" id="shareFromResidents">마을 공유</button>
           </div>

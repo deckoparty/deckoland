@@ -156,10 +156,12 @@ test('touch: tapping the cart in the quick row rides it on a narrow phone', asyn
     await page.getByRole('button', { name: '좁은 마을' }).click();
     const slot = quick(page, 0);
     await expect(slot).toHaveAttribute('aria-label', '슬롯 1: 도토리 수레');
+    await page.locator('#trayToggle').tap();
     await expect(slot).toBeInViewport({ ratio: 1 });
     await slot.tap();
     await expect(slot).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate(() => window.deckoTest.get().riding)).toBe(true);
+    await page.locator('#trayToggle').tap();
     await slot.tap();
     await expect(slot).toHaveAttribute('aria-pressed', 'false');
   } finally {

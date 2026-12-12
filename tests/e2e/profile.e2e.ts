@@ -31,7 +31,7 @@ test('renames an existing resident and resumes the same house with a passkey on 
     await expect(first.locator('#arrival')).toBeHidden();
     await menu(first, '내 덱코');
     await first.locator('#deckoStyleTab').click();
-    await first.selectOption('#roof', 'mint');
+    await first.getByRole('button', { name: '녹회색' }).click();
     await first.click('#saveStyle');
     await expect(first.locator('#drawer')).toBeHidden();
     await menu(first, '내 덱코');
@@ -79,8 +79,8 @@ test('renames an existing resident and resumes the same house with a passkey on 
     await second.keyboard.press('Escape');
     await menu(second, '내 덱코');
     await second.locator('#deckoStyleTab').click();
-    await expect(second.locator('#kind')).toHaveValue('blue');
-    await expect(second.locator('#roof')).toHaveValue('mint');
+    await expect(second.getByRole('button', { name: '긴형' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(second.getByRole('button', { name: '녹회색' })).toHaveAttribute('aria-pressed', 'true');
     expect(await second.evaluate(() => window.deckoTest.get().slot)).toBe(0);
     expect(await second.evaluate(() => localStorage.getItem('deckoland-worlds'))).not.toContain('"token"');
     await second.keyboard.press('Escape');

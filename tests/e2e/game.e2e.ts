@@ -116,8 +116,8 @@ test('solo home: enter with real input, earn by the minute and leave @smoke', as
   // Restyle through the drawer.
   await openMenuItem(page, '#myDecko');
   await page.locator('#deckoStyleTab').click();
-  await page.selectOption('#kind', 'blue');
-  await page.selectOption('#accessory', 'leaf');
+  await page.getByRole('button', { name: '긴형' }).click();
+  await page.getByRole('button', { name: '새싹' }).click();
   await page.click('#saveStyle');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().kind)).toBe('blue');
   await expect(page.locator('#drawer')).toBeHidden();
@@ -555,7 +555,10 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   await expect(page.locator('#note[data-catch]')).toHaveText('흰동가리 한 마리를 잡았어요!');
   await page.keyboard.press('q');
   await expect(page.locator('#bagFish')).toHaveText('5');
-  await page.locator('#fishingJournal summary').click();
+  await page.getByRole('button', { name: '낚시 수첩' }).click();
+  await expect(page.getByRole('dialog', { name: '낚시 수첩' })).toBeVisible();
+  await expect(page.locator('[data-panel="bag"]')).toBeHidden();
+  await expect(page.locator('#emptyPond')).toBeHidden();
   await expect(page.locator('#fishingCatches li').nth(0)).toHaveText('흰동가리 · 바다1마리');
   await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
   await expect(page.locator('#fishingCatches')).toContainText('예전에 잡은 물고기2마리');
@@ -564,7 +567,7 @@ test('the minimap opens the island map, and shore fishing adds a saved fish to t
   await page.waitForFunction(() => window.deckoTest && document.getElementById('loading')!.hidden);
   await page.click('#bagButton');
   await expect(page.locator('#bagFish')).toHaveText('5');
-  await page.locator('#fishingJournal summary').click();
+  await page.getByRole('button', { name: '낚시 수첩' }).click();
   await expect(page.locator('#fishingCatches')).toContainText('흰동가리 · 바다1마리');
   await expect(page.locator('#fishingCatches')).toContainText('피라미 · 강2마리');
 });
@@ -578,7 +581,7 @@ test('shape changes preserve the dye, and dragging a Decko squishes its body wit
   await page.locator('#deckoStyleTab').click();
   await expect(page.locator('#avatarColor-custom')).toBeVisible();
   await page.locator('#avatarColor-custom').fill('#a64caf');
-  await page.selectOption('#kind', 'green');
+  await page.getByRole('button', { name: '납작형' }).click();
   await expect(page.locator('#avatarColor-custom')).toHaveValue('#a64caf');
   await page.click('#saveStyle');
   await expect

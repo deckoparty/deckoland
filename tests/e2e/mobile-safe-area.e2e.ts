@@ -125,6 +125,9 @@ test('slow boot, title, animated crossing and mobile controls respect simulated 
     await expect(page.locator('#toolTray button:visible')).toHaveCount(0);
     await tray.tap();
     await inside(page.locator('#toolTray'), view);
+    await inside(page.locator('#bagButton'), view);
+    await expect(page.locator('#miniMap')).toBeHidden();
+    await expect(page.locator('#mapButton svg')).toBeVisible();
     await page.locator('#toolTray [data-tool="hoe"]').tap();
     await expect(tray).toHaveAccessibleName('도구함 (괭이)');
     await tray.tap();

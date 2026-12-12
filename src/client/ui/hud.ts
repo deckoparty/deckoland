@@ -3,7 +3,7 @@
 import { avatarColor } from '../../shared/avatar';
 import { MAX_PLAYERS, WORLD_TITLE_MAX_LENGTH } from '../../shared/content';
 import { CROPS, type CropId } from '../../shared/farming';
-import { FISH, FISH_IDS, fishingPhase, waterLabels } from '../../shared/fishing';
+import { fishingPhase } from '../../shared/fishing';
 import { cellCenter, type Tool } from '../../shared/gardening';
 import { isGear } from '../../shared/gear';
 import { levelProgress, viewGrowth } from '../../shared/growth';
@@ -28,9 +28,8 @@ import { SAVE_CONFLICT } from '../solo-save';
 import { loadObject, storeObject } from '../world-library';
 import { setupAppDock } from './app-dock';
 import { arrival, inviteCode, inviteLink } from './arrival';
-import { deckoColor } from './decko-color';
-import { drawDex } from './dex';
-import { buttonEl, canvasEl, el, inputEl, selectEl } from './dom';
+import { drawDex, drawJournal } from './dex';
+import { buttonEl, canvasEl, el, inputEl } from './dom';
 import { Input } from './input';
 import {
   arrangeBag,
@@ -52,6 +51,7 @@ import { mountSettings } from './settings';
 import { mountShop } from './shop';
 import { drawFarmProduceIcon, drawFarmShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
+import { mountWardrobe } from './wardrobe';
 
 const VILLAGE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.4 3.2 14.6 0 18M12 3c-3.2 3.4-3.2 14.6 0 18"/></svg>';
@@ -95,6 +95,7 @@ export interface Hud {
 
 export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => void, enterWorld: () => void): Hud {
   const map = canvasEl('fullMap');
+  const miniMap = canvasEl('miniMap');
   el('foodIcon').innerHTML = resourceArt('fruit');
   el('incomeGain').textContent = `+${incomeRate()}`;
   const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-tool]')];
@@ -103,11 +104,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   let passkeyWait = 0;
   let passkeyPending = false;
   const drawer = document.querySelector<HTMLDialogElement>('#drawer')!;
-  const dye = deckoColor(el('avatarColor'), (color) => {
-    if (!game.draft) return;
-    game.draft.color = color;
-    drawStyle();
-  });
+  const openWardrobe = mountWardrobe(game, painter);
   const chat = el('chat');
   const chatToggle = buttonEl('chatToggle');
   const chatInput = inputEl('chatInput');
@@ -141,11 +138,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const bagButton = buttonEl('islandBagButton');
   const inventoryHint = el('inventoryHint');
   const bagPetAction = buttonEl('bagPetAction');
-  const quickRowLabel = document.createElement('span');
-  quickRowLabel.className = 'inventory-quick-label';
-  quickRowLabel.textContent = '빠른 슬롯';
-  quickRowLabel.setAttribute('aria-hidden', 'true');
-  slotsPicker.append(quickRowLabel);
   const legacyBarButtons = toolButtons.filter((b) => b.closest('#toolBar'));
   const legacyBag = document.querySelector<HTMLElement>('.bag-legacy')!;
   let slots = decodeBag(undefined);
@@ -481,13 +473,9 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     buttonEl('bagButton').hidden = show;
     el('equipped').hidden = show && game.tool === 'hand';
     if (show) readSlots();
-    // Preserve direct access to a short loadout, but don't leave a full belt over the walking area.
-    trayToggle.hidden = show && slots.slice(0, QUICK_COUNT).filter(Boolean).length <= 2;
-    if (trayToggle.hidden || game.modal || game.indoors || game.friendChat) closeTray();
-    if (!trayToggle.hidden) {
-      drawSlotArt(heldArt, game.tool === 'hand' ? null : game.tool);
-      trayToggle.setAttribute('aria-label', game.tool === 'hand' ? '도구함' : `도구함 (${TOOL_LABEL[game.tool]})`);
-    }
+    if (game.modal || game.indoors || game.friendChat) closeTray();
+    drawSlotArt(heldArt, game.tool === 'hand' ? null : game.tool);
+    trayToggle.setAttribute('aria-label', game.tool === 'hand' ? '도구함' : `도구함 (${TOOL_LABEL[game.tool]})`);
     if (!show) {
       bagPetAction.hidden = true;
       return;
@@ -514,7 +502,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     else if (!picked && !slots.slice(0, QUICK_COUNT).some(Boolean)) {
       hint = slots.every((item) => !item || item === 'seeds')
         ? '지도에서 상점을 골라 보세요. 괭이를 사면 밭을 일굴 수 있어요.'
-        : '물건을 누르고 맨 위의 빈칸을 누르면 빠른 슬롯에 들어가요.';
+        : '물건을 고른 다음 맨 윗줄에 놓으면 바로 꺼내 쓸 수 있어요.';
     }
     inventoryHint.hidden = !hint;
     if (inventoryHint.textContent !== hint) inventoryHint.textContent = hint;
@@ -610,19 +598,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
   }
 
-  function drawStyle(): void {
-    const draft = game.draft;
-    if (!draft) return;
-    painter.portrait(canvasEl('portrait'), draft.kind, draft.accessory, draft.color);
-    painter.housePreview(canvasEl('housePreview'), game.slot, draft.roof, draft.decor, game.homeStyleAt(game.slot));
-  }
-
-  let catchSignature = '';
-  drawDex(game.state.catches);
-  buttonEl('tileDex').onclick = () => {
-    drawDex(game.state.catches);
-    openPanel('dex');
-  };
+  buttonEl('tileDex').onclick = () => openPanel('dex');
+  buttonEl('fishingJournal').onclick = () => openPanel('journal');
   buttonEl('farmCancel').onclick = () => {
     game.farmSelection = null;
     focusCanvas();
@@ -659,46 +636,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       const value = el(id);
       if (value.textContent !== String(count)) value.textContent = String(count);
     }
-    const { catches } = game.state;
-    const latest = game.latestCatch;
-    const signature = JSON.stringify([fish, latest, ...FISH_IDS.map((id) => catches[id])]);
-    if (signature !== catchSignature) {
-      catchSignature = signature;
-      const entries = FISH_IDS.filter((id) => (catches[id] ?? 0) > 0);
-      if (latest && entries.includes(latest)) {
-        entries.splice(entries.indexOf(latest), 1);
-        entries.unshift(latest);
-      }
-      el('fishingJournalTip').textContent =
-        latest && entries.includes(latest)
-          ? `최근에 잡은 물고기: ${FISH[latest].name}`
-          : fish
-            ? '물가, 날씨, 시간에 따라 다른 물고기가 나타나요.'
-            : '아직 잡은 물고기가 없어요. 낚싯대를 들고 물가에 가 보세요.';
-      el('fishingJournalCount').textContent = `${entries.length} / ${FISH_IDS.length}종`;
-      const list = el('fishingCatches');
-      list.replaceChildren();
-      const add = (label: string, count: number, color?: string) => {
-        const row = document.createElement('li');
-        const dot = document.createElement('i');
-        dot.style.backgroundColor = color ?? '#c6ad8b';
-        dot.setAttribute('aria-hidden', 'true');
-        const text = document.createElement('span');
-        text.textContent = label;
-        const qty = document.createElement('b');
-        qty.textContent = `${count}마리`;
-        row.append(dot, text, qty);
-        list.append(row);
-      };
-      for (const id of entries) {
-        const species = FISH[id];
-        add(`${species.name} · ${waterLabels[species.water]}`, catches[id] ?? 0, species.color);
-      }
-      const old = fish - entries.reduce((sum, id) => sum + (catches[id] ?? 0), 0);
-      if (old > 0) add('예전에 잡은 물고기', old);
-      drawDex(catches);
-    }
-
     drawSlots();
   }
 
@@ -904,23 +841,29 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (game.friendChat) toggleChat();
     backToMenu = name !== 'menu' && (backToMenu || game.modal === 'menu');
     game.modal = name;
-    const title = {
-      map: '섬 지도',
-      bag: '보관함',
-      apps: '마을 앱',
-      settings: '설정',
-      dex: '도감',
-      profile: '내 덱코',
-      style: '내 덱코',
-      residents: '마을 주민',
-      share: '마을 공유',
-      forecast: '마을 일주일 날씨',
-      harbor: '다른 마을로 가기',
-      shop: '상점',
-      mail: el('letterTitle').textContent || '우체통',
+    const section = name === 'style' ? 'profile' : name;
+    for (const heading of drawer.querySelectorAll<HTMLElement>('[data-heading]')) {
+      heading.hidden = heading.dataset.heading !== section;
+      if (heading.hidden) continue;
+      const title = heading.dataset.label ?? heading.textContent.trim();
+      drawer.setAttribute('aria-label', title);
+      buttonEl('closeModal').setAttribute('aria-label', `${title} 닫기`);
+    }
+    const back = buttonEl('menuBack');
+    const parent = name === 'journal' ? 'bag' : name === 'dex' ? 'apps' : 'menu';
+    back.hidden = parent === 'menu' && !backToMenu;
+    back.setAttribute(
+      'aria-label',
+      parent === 'bag' ? '보관함으로 돌아가기' : parent === 'apps' ? '마을 앱으로 돌아가기' : '메뉴로 돌아가기',
+    );
+    back.onclick = () => {
+      openPanel(parent);
+      if (parent === 'bag') buttonEl('fishingJournal').focus();
+      if (parent === 'apps') buttonEl('tileDex').focus();
     };
-    drawer.setAttribute('aria-label', name in title ? title[name as keyof typeof title] : '마을 메뉴');
-    buttonEl('menuBack').hidden = !backToMenu;
+    buttonEl('fishingJournal').hidden = name !== 'bag' || APP_MODE;
+    if (name === 'journal') drawJournal(game.state, game.latestCatch);
+    if (name === 'dex') drawDex(game.state.catches);
     for (const p of document.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== name;
     el('deckoPanelHeading').hidden = name !== 'profile' && name !== 'style';
     buttonEl('deckoIdentityTab').setAttribute('aria-pressed', String(name === 'profile'));
@@ -994,9 +937,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
         roof: game.state.roof,
         decor: game.state.decor,
       };
-      for (const k of ['kind', 'accessory', 'roof', 'decor'] as const) selectEl(k).value = game.draft[k];
-      dye.reset(game.draft.color);
-      drawStyle();
+      openWardrobe();
     }
     if (name === 'profile') {
       inputEl('profileName').value = game.state.name;
@@ -1008,7 +949,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     closeAsk();
     if (name === 'menu') {
-      worldName.textContent = game.worldTitle || '마을 메뉴';
+      worldNameText.textContent = game.worldTitle || '마을 메뉴';
       worldName.disabled = !game.soloId;
       worldName.title = game.soloId ? '눌러서 마을 이름 바꾸기' : '';
       el('worldNameStatus').textContent = '';
@@ -1022,6 +963,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     if (name === 'settings') openSettings();
     if (!drawer.open) drawer.showModal();
+    el('panelBody').scrollTop = 0;
     (name === 'map' ? map : buttonEl('closeModal')).focus();
   }
 
@@ -1288,7 +1230,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     } else if (moveMapFocus(map, game, e.key)) e.preventDefault();
   };
   buttonEl('menuToggle').onclick = () => openPanel('menu');
-  buttonEl('menuBack').onclick = () => openPanel('menu');
   if (APP_MODE) {
     // The walk has no visible button: the Decko is dragged out of the house window. The hidden button stays for screen readers.
     buttonEl('focus').setAttribute('aria-label', '산책가기');
@@ -1361,18 +1302,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   };
   buttonEl('worldSelect').onclick = buttonEl('shareWorlds').onclick = () => exitToLibrary();
   // Other villages are reached from the village itself, never from inside the house.
-  if (APP_MODE) buttonEl('worldSelect').textContent = '다른 마을 가기';
+  if (APP_MODE) el('worldSelectLabel').textContent = '다른 마을 가기';
   buttonEl('closeModal').onclick = closePanel;
   chatToggle.onclick = () => toggleChat(true);
   buttonEl('chatClose').onclick = () => toggleChat();
 
-  for (const k of ['kind', 'accessory', 'roof', 'decor'] as const) {
-    selectEl(k).onchange = () => {
-      if (!game.draft) return;
-      game.draft[k] = selectEl(k).value;
-      drawStyle();
-    };
-  }
   buttonEl('saveStyle').onclick = () => {
     if (!game.draft) return;
     if (game.owner) {
@@ -1387,6 +1321,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   buttonEl('myDecko').onclick = () => openPanel('profile');
   // Only a solo village can be renamed. The resident's name belongs in the profile.
   const worldName = buttonEl('currentWorld');
+  const worldNameText = el('worldNameText');
   worldName.onclick = () => {
     if (game.netStatus !== 'solo' || !game.soloId) return;
     const soloId = game.soloId;
@@ -1411,7 +1346,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
           game.worldTitle = value;
         else status.textContent = '마을 이름을 저장하지 못해 원래 이름을 유지했어요.';
       }
-      worldName.textContent = game.worldTitle || '마을 메뉴';
+      worldNameText.textContent = game.worldTitle || '마을 메뉴';
       worldName.hidden = false;
       input.remove();
     };
@@ -1596,7 +1531,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       el('profileGoogleStatus').textContent = '';
       drawPasskey();
     }
-    worldName.textContent = game.worldTitle;
+    worldNameText.textContent = game.worldTitle;
     game.notice('이 기기에 사본을 저장했어요. 이제 사본에서 계속해요.');
   };
   window.addEventListener('beforeunload', confirmUnsaved);
@@ -1757,7 +1692,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       game.indoors ||
       game.t - game.target.started < 0.34;
     if (!stop.hidden) el('walkingTo').textContent = game.target?.goal.label ?? '걷는 중';
-    paintMap(canvasEl('miniMap'), game, false);
+    if (miniMap.offsetWidth) paintMap(miniMap, game, false);
     if (game.modal === 'map') paintMap(map, game, true);
     if (game.modal === 'bag') {
       drawBag();

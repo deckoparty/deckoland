@@ -32,11 +32,24 @@ dialog[open] {
     animation: none;
   }
 }
+/* The paper stays still: only its contents scroll, never the title or the controls. */
 #drawer {
+  --card-gutter: clamp(12px, 4vw, 20px);
+  --head-space: 10px;
   inset: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   width: min(456px, var(--safe-width));
-  overflow: auto;
-  overflow-x: hidden;
+  border: var(--rim);
+  box-shadow:
+    var(--shadow),
+    0 18px 46px #37261438;
+  overflow: hidden;
+}
+#drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+#drawer::backdrop {
+  background: #2f31275c;
 }
 #focusRoom {
   left: var(--edge-left);
@@ -47,40 +60,89 @@ dialog[open] {
 }
 .panel {
   position: relative;
-  padding: var(--card-gutter);
+  padding: var(--head-space) var(--card-gutter) var(--card-gutter);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-soft) transparent;
 }
 .panel-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  min-height: 44px;
-  margin-bottom: 8px;
+  flex: none;
+  gap: 6px;
+  padding: 6px 8px 6px var(--card-gutter);
+  background: var(--paper-2);
+  box-shadow: inset 0 -2px var(--line);
 }
-.panel-head:has(#menuBack[hidden]) {
-  position: absolute;
-  top: calc(var(--card-gutter) - 4px);
-  right: var(--card-gutter);
-  margin-bottom: 0;
-  z-index: 1;
-}
-.panel-head:has(#menuBack[hidden]) ~ :is([data-panel], #deckoPanelHeading) > h2 {
+.panel-head > h2 {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  column-gap: 8px;
-  min-height: 40px;
-  padding-right: 52px;
-}
-#closeModal {
-  margin-left: auto;
-}
-.panel h2 {
-  margin: 0 0 var(--card-space);
-  font-size: 22px;
-  line-height: 1.2;
-  font-weight: 820;
-  letter-spacing: -0.043em;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
   color: var(--ink);
+  font-size: clamp(18px, 5.5vw, 21px);
+  line-height: 1.25;
+  font-weight: 810;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.panel-head > h2 > svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.panel-head:has(#menuBack:not([hidden])) {
+  padding-left: 8px;
+}
+#menuBack:not([hidden]) ~ h2 {
+  justify-content: center;
+}
+.panel-art {
+  position: absolute;
+  pointer-events: none;
+}
+.panel-key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+.panel-key svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+}
+.panel-key:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -1px;
+}
+@media (hover: hover) {
+  .panel-key:hover svg {
+    filter: brightness(1.08);
+  }
+}
+.panel-key:active svg {
+  transform: translateY(2px) scale(0.95);
+}
+@media (max-height: 440px) {
+  #drawer {
+    --head-space: 8px;
+    --card-gutter: 12px;
+  }
+  .panel-head {
+    padding-block: 3px;
+  }
 }
 .panel p {
   margin: 8px 0;
@@ -90,57 +152,75 @@ dialog[open] {
 }
 .menu-summary {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 13px;
-  padding-bottom: 14px;
+  gap: 6px;
+  padding: 0 3px;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.menu-summary > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.menu-summary svg {
+  width: 22px;
 }
 .menu-summary b {
   color: var(--ink);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .menu-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 9px;
-}
-.menu-actions {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: var(--card-space);
+  gap: 10px 8px;
+  margin-top: 10px;
 }
 .menu-actions button {
-  text-align: left;
-  min-height: 44px;
-  border: 0;
-  border-radius: 10px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  background: transparent;
-  padding: 6px 9px;
+  gap: 7px;
+  padding: 8px clamp(6px, 2vw, 13px);
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--line);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 750;
+  text-align: left;
+  word-break: keep-all;
 }
-.menu-actions button {
-  background: #fcf6e3;
+.menu-actions svg {
+  width: clamp(26px, 8vw, 32px);
+  flex: none;
 }
-#villageShare {
-  color: #2d5440;
-  background: #e4ebd6;
+.menu-actions #spaceCount {
+  font-size: 13px;
+  margin-inline-start: auto;
 }
-#villageShare {
+.menu-actions:has(#residents:not([hidden]), #villageShare[hidden]) #worldSelect {
   grid-column: 1 / -1;
+  justify-content: center;
+}
+.menu-actions button:hover {
+  background: var(--selection-leaf);
+}
+.menu-actions button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px var(--line);
 }
 #shareVillageName {
-  color: #365742;
+  color: var(--ink);
   font-weight: 750;
 }
 #visibleInvite {
   width: 100%;
-}
-.menu-actions button:hover {
-  background: var(--paper-2);
 }
 .hudbtn {
   min-height: 44px;
@@ -173,7 +253,6 @@ dialog[open] {
   gap: 10px 12px;
   margin: 10px 0 var(--card-space);
 }
-.selection label,
 .stack label {
   display: grid;
   gap: 4px;
@@ -196,28 +275,71 @@ input[type="checkbox"] {
 .style-preview {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
-  margin: 0 0 var(--card-space);
-  background: #e5e8d0;
-  border-radius: 14px;
+  margin-bottom: 8px;
+  background: var(--paper);
 }
 .style-preview figure {
   display: grid;
   justify-items: center;
   margin: 0;
-  padding: 4px 2px 8px;
+  padding: 2px 2px 6px;
   min-width: 0;
+  background: var(--selection-leaf);
 }
-.style-preview figure + figure {
-  border-left: 1px solid #c9d0b0;
+.style-preview figure:first-child {
+  border-radius: 14px 0 0 14px;
+}
+.style-preview figure:last-child {
+  border-radius: 0 14px 14px 0;
 }
 .style-preview canvas {
   width: min(100%, 150px);
-  height: 87px;
+  height: 76px;
   object-fit: contain;
 }
 .style-preview figcaption {
   font-size: 12px;
   font-weight: 700;
+}
+.style-options {
+  display: grid;
+  gap: 9px;
+}
+.style-options .game-options {
+  gap: 4px;
+}
+.style-options .game-options button {
+  min-width: 0;
+  gap: 0;
+  padding: 0 0 5px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.style-options .game-options canvas {
+  display: block;
+  width: 100%;
+  height: 36px;
+  object-fit: contain;
+}
+#avatarColor {
+  padding: 8px 0 4px;
+  border-block: 1px dashed var(--line);
+}
+#saveStyle {
+  width: 100%;
+}
+@media (min-height: 540px) {
+  .panel:has(#deckoStylePanel:not([hidden])) {
+    scroll-padding-top: 112px;
+  }
+  .style-preview {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    box-shadow:
+      0 -12px var(--paper),
+      0 5px var(--paper);
+  }
 }
 .textbtn {
   background: transparent;
@@ -252,6 +374,8 @@ input[type="checkbox"] {
   pointer-events: none;
 }
 #saveProblem {
+  max-height: 40dvh;
+  overflow: auto;
   padding: 0 var(--card-gutter) 8px;
 }
 #retrySave {

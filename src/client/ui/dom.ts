@@ -13,10 +13,6 @@ export function inputEl(id: string): HTMLInputElement {
   return el<HTMLInputElement>(id);
 }
 
-export function selectEl(id: string): HTMLSelectElement {
-  return el<HTMLSelectElement>(id);
-}
-
 export function buttonEl(id: string): HTMLButtonElement {
   return el<HTMLButtonElement>(id);
 }

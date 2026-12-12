@@ -71,6 +71,5 @@ export function mountSettings(game: Game) {
     sound.setAttribute('aria-pressed', String(game.sound.enabled));
     guide.hidden = true;
     controls.setAttribute('aria-expanded', 'false');
-    el('skySettings').parentElement!.scrollTop = 0;
   };
 }

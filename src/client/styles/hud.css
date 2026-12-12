@@ -145,131 +145,51 @@
 .world-readout .wx[data-wx="moon"]::before {
   content: "🌙";
 }
+/* One seven-day list, not seven raised buttons. */
 .forecast-days {
   list-style: none;
   padding: 0;
-  display: grid;
-  gap: 8px;
+  margin: 0;
 }
 .forecast-days li {
-  position: relative;
   display: grid;
-  grid-template-columns: 62px 44px 1fr;
+  grid-template-columns: 1fr 36px 3em;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px 8px 8px;
-  border-radius: 22px;
-  background: #fffdf3;
-  border: 3px solid var(--paper-2);
-  box-shadow: 0 3px 0 var(--line);
-  color: var(--ink);
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 15px;
 }
-.forecast-days li strong {
-  font-size: 17px;
-  font-weight: 800;
+.forecast-days li:not(.today) + li {
+  border-top: 1px dashed var(--line);
 }
 .fc-when {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  padding: 5px 0 4px;
-  border-radius: 16px;
-  background: var(--paper-2);
-  line-height: 1.1;
-}
-.fc-when b {
-  font-size: 15px;
-  font-weight: 800;
-}
-.fc-when small {
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--ink-soft);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 10px;
   font-variant-numeric: tabular-nums;
 }
-.forecast-days li.sat .fc-when b {
-  color: #3c7fb5;
+.fc-when b {
+  width: 2.5em;
 }
-.forecast-days li.sun .fc-when b {
-  color: #d1623f;
-}
-.forecast-days .fc-icon {
-  grid-row: auto;
-  width: 44px;
-  height: 44px;
-  font-size: 26px;
-  border: 3px solid #fffdf6;
-  box-shadow: 0 2px 0 #00000014;
-}
-.forecast-days li.today {
-  background: #e7f5da;
-  border-color: var(--leaf);
-  box-shadow: 0 3px 0 #9fcf9a;
-}
-.forecast-days li.today .fc-when {
-  background: var(--leaf);
-  color: #fff;
-}
-.forecast-days li.today .fc-when b,
-.forecast-days li.today .fc-when small {
-  color: #fff;
-}
-.forecast-days li.today::after {
-  content: "🍃";
-  position: absolute;
-  top: -9px;
-  right: 12px;
-  font-size: 18px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .forecast-days .fc-icon[data-wx="clear"] {
-    animation: fc-bob 2.6s ease-in-out infinite;
-  }
-  .forecast-days .fc-icon[data-wx="rain"],
-  .forecast-days .fc-icon[data-wx="snow"] {
-    animation: fc-sway 3.2s ease-in-out infinite;
-  }
-}
-@keyframes fc-bob {
-  50% {
-    transform: translateY(-3px);
-  }
-}
-@keyframes fc-sway {
-  50% {
-    transform: rotate(6deg);
-  }
-}
-/* A villager's speech bubble instead of a plain caption. */
-[data-panel="forecast"] > h2 {
-  display: inline-block;
-  margin-block: 0 12px;
-  padding: 6px 20px;
-  border-radius: 999px;
-  background: var(--leaf);
-  color: #fff;
-  border: var(--rim);
-  box-shadow: 0 3px 0 #2a8a63;
-  font-size: 18px;
-}
-#forecastNote {
-  position: relative;
-  margin: 0 0 14px;
-  padding: 10px 14px;
-  border-radius: 18px;
-  background: var(--paper-2);
+.fc-when small {
   font-size: 13px;
-  font-weight: 650;
   color: var(--ink-soft);
 }
-#forecastNote::before {
-  content: "";
-  position: absolute;
-  left: 24px;
-  bottom: -8px;
-  border: 8px solid transparent;
-  border-top-color: var(--paper-2);
-  border-bottom: 0;
+.forecast-days .fc-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+}
+.forecast-days .today {
+  border-radius: 12px;
+  background: var(--selection-leaf);
+}
+#forecastNote {
+  margin: 2px 4px 10px;
+  font-weight: 600;
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
 }
 .world-chip {
   display: inline-flex;
@@ -572,6 +492,9 @@
   width: 108px;
   border-radius: 12px;
 }
+.mini-map svg {
+  display: none;
+}
 .mini-map:active {
   box-shadow: none;
   transform: translateY(2px);
@@ -624,9 +547,6 @@
 }
 #drawer:has(.map-panel:not([hidden])) {
   width: min(724px, var(--safe-width), calc((100dvh - var(--edge-top) - var(--edge-bottom) - 86px) * 1.64));
-}
-#drawer:has(.map-panel:not([hidden])) .panel {
-  padding: clamp(10px, 2.6vw, 18px);
 }
 .map-panel #fullMap {
   display: block;
@@ -958,7 +878,8 @@
     clip-path: inset(50%);
   }
   .world-shortcuts svg,
-  .mini-map canvas {
+  .mini-map svg {
+    display: block;
     width: 30px;
     height: 30px;
     filter: drop-shadow(0 1px 1px #47301470) drop-shadow(0 0 2px #fff8de);
@@ -970,10 +891,7 @@
     bottom: auto;
   }
   .mini-map canvas {
-    width: 35px;
-    height: 27px;
-    border: 2px solid var(--paper);
-    border-radius: 7px;
+    display: none;
   }
   .hud:has(#chatToggle[hidden]) .mini-map {
     right: calc(var(--edge-right) + 45px);
@@ -1020,69 +938,80 @@
     max-width: min(var(--safe-width), 320px);
     word-break: keep-all;
   }
+  /* The anchor stays under the right thumb. Only the row to its left unfolds. */
   html:not(.app) .hud .tool-control {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    height: 50px;
     margin-right: 0;
-    gap: 0 6px;
+    gap: 6px;
+  }
+  html:not(.app) #trayToggle {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    height: 46px;
+    padding: 0;
+    border: 2px solid #fffdf6;
+    border-radius: 15px;
+    background: var(--paper);
+    box-shadow: 0 2px 0 #b49568;
+    pointer-events: auto;
+  }
+  html:not(.app) #trayToggle[aria-expanded="true"] {
+    background: var(--selection-leaf);
+  }
+  #trayToggle > svg {
+    width: 31px;
+    height: 31px;
+  }
+  #trayToggle:has(.quick-art:not(:empty)) > svg,
+  #trayToggle .quick-art:empty,
+  #trayToggle[aria-expanded="false"] + #toolTray {
+    display: none;
+  }
+  #trayToggle[aria-expanded="true"] + #toolTray {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding: 3px;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 2px 0 #b49568;
+    pointer-events: auto;
   }
   html:not(.app) #toolBar {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
     gap: 3px;
     padding: 0;
     box-shadow: none;
     background: none;
     border: 0;
-    pointer-events: none;
   }
-  html:not(.app) #toolBar :is(button, .quick-item) {
+  #toolTray #toolBar button,
+  #toolTray #islandBagButton:not([hidden]) {
+    flex: none;
     width: 44px;
     height: 44px;
-    pointer-events: auto;
   }
-  html:not(.app) #toolBar .quick-item[data-empty] {
+  #toolTray #toolBar .quick-item[data-empty] {
     display: none;
   }
-  html:not(.app) #islandBagButton:not([hidden]) {
-    width: 46px;
-    height: 46px;
-    background: var(--paper);
-    border-color: #fffdf6;
-    box-shadow: 0 2px 0 #b49568;
+  #toolTray #islandBagButton:not([hidden]),
+  #toolTray #bagButton {
+    border: 0;
+    border-radius: 13px;
+    background: var(--paper-2);
+    box-shadow: none;
   }
-  #toolBar #bagButton,
-  #toolBar #trayToggle:not([hidden]) {
-    display: grid;
-    border-radius: 15px;
-    background: var(--paper);
-    box-shadow: 0 2px 0 #b49568;
-  }
-  #toolBar #bagButton svg {
+  #bagButton svg {
     width: 29px;
     height: 29px;
     stroke: #654229;
-  }
-  #toolBar #trayToggle > svg {
-    width: 31px;
-    height: 31px;
-    stroke: #683e27;
-  }
-  #toolBar #trayToggle:has(.quick-art:not(:empty)) > svg,
-  #toolBar #trayToggle .quick-art:empty,
-  #trayToggle:not([hidden])[aria-expanded="false"] + #toolTray {
-    display: none;
-  }
-  #trayToggle[aria-expanded="true"]:not([hidden]) + #toolTray {
-    display: flex;
-    gap: 4px;
-    position: absolute;
-    bottom: calc(100% + 10px);
-    right: 0;
-    padding: 6px;
-    border-radius: 18px;
-    background: var(--paper);
-    box-shadow: var(--shadow);
-    pointer-events: auto;
-  }
-  .hud:has(#trayToggle[aria-expanded="true"]) :is(.world-actions, .held-farm) {
-    visibility: hidden;
   }
   html:not(.app) .hud:has(#go:not([hidden])) .held-farm {
     bottom: calc(100% + 66px);
@@ -1095,6 +1024,37 @@
   .hud #equipped {
     position: absolute;
     clip-path: inset(50%);
+  }
+}
+/* At 320px the seven 44px targets fit without shrinking or making a second row. */
+@media (max-width: 370px) {
+  html:not(.app) .hud .tool-control {
+    left: max(6px, var(--safe-left));
+    right: max(6px, var(--safe-right));
+    max-width: calc(100% - max(6px, var(--safe-left)) - max(6px, var(--safe-right)));
+    gap: 0;
+  }
+  html:not(.app) #trayToggle {
+    flex-basis: 44px;
+  }
+  #trayToggle[aria-expanded="true"] + #toolTray {
+    padding-inline: 0;
+  }
+  #quickSlots {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #stage:not(.low-motion) #trayToggle[aria-expanded="true"] + #toolTray {
+    animation: unfold-tools 130ms ease-out;
+  }
+}
+@keyframes unfold-tools {
+  from {
+    clip-path: inset(0 0 0 100% round 15px);
+  }
+  to {
+    clip-path: inset(0 0 -4px 0 round 15px);
   }
 }
 @media (max-height: 530px) and (max-width: 960px), (max-height: 530px) and (pointer: coarse) {
@@ -1356,21 +1316,6 @@ body:is([data-hut], [data-climb]) #speech,
   min-width: 0;
   flex: 1;
 }
-#chatClose,
-#closeModal {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--paper-2);
-  color: var(--ink);
-  font-size: 20px;
-}
-#chatClose:hover,
-#closeModal:hover {
-  background: #fbe9bd;
-}
-
 #focusRoom {
   position: absolute;
   bottom: calc(var(--edge-bottom) + 6px);
