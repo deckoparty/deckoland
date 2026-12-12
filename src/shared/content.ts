@@ -27,6 +27,7 @@ export const PENDING_JOIN_MS = 6_500;
 export const TOKEN_BUCKET = 30;
 export const TOKEN_REFILL_PER_MS = 0.015;
 export const MAX_MESSAGE_BYTES = 2048;
+export const MAX_MOVE_TURNS = 32;
 export const CHAT_COOLDOWN_MS = 450;
 export const CHAT_MAX_LENGTH = 140;
 export const NAME_MAX_LENGTH = 24;

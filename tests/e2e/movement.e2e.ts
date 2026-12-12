@@ -1,7 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
-async function approachHouse(page: Page): Promise<{ wall: number; approach: { x: number; y: number } }> {
-  await page.goto('/?test');
+async function approachHouse(page: Page, shared = false) {
+  if (shared) {
+    await page.goto('/?test&intro');
+    await page.click('#arrival-new');
+    await page.fill('#world-name', '모퉁이');
+    await page.fill('#arrival-name', '두리');
+    await page.click('#world-submit');
+    await expect(page.locator('#arrival')).toBeHidden();
+  } else await page.goto('/?test');
   await expect(page.locator('#loading')).toBeHidden();
   // The first rendered frame can precede solo arrival and its house collision.
   await page.waitForFunction(() => window.deckoTest.get().visibleHomes.includes(0));
@@ -85,6 +92,35 @@ test('a house contact settles without clipping, slides on diagonal input and rel
   } finally {
     await page.keyboard.up('ArrowRight');
   }
+});
+
+test('holding a diagonal around a shared house corner does not rewind the walker', async ({ page }) => {
+  const corrections: unknown[] = [];
+  page.on('websocket', (socket) => {
+    socket.on('framereceived', ({ payload }) => {
+      const message = JSON.parse(String(payload));
+      if (message.type === 'elevation-position') corrections.push(message);
+    });
+  });
+  const { wall } = await approachHouse(page, true);
+  await page.keyboard.down('ArrowLeft');
+  try {
+    await page.waitForFunction(() => window.deckoTest.avatar()?.contact);
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(
+      (wall) => {
+        const { p } = window.deckoTest.get();
+        return p.x < wall - 24 && p.y > window.deckoTest.places.home!.y;
+      },
+      wall,
+      { timeout: 5000 },
+    );
+  } finally {
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('ArrowLeft');
+  }
+  expect(await page.evaluate(() => window.deckoTest.get().netStatus)).toBe('online');
+  expect(corrections).toEqual([]);
 });
 
 test('a touch stick glides along the same wall without decorative motion in reduced-motion mode', async ({

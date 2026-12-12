@@ -87,6 +87,7 @@ import { offlineAccount } from './account';
 import { Sound } from './audio';
 import { ButterflyWalk, WINGS } from './butterfly-walk';
 import { CloudSlot } from './cloud-slot';
+import { movementPoint, movementTurns } from './movement';
 import { previewPrefix } from './preview-mode';
 import { readSolo, type SoloSave } from './solo-save';
 import { el } from './ui/dom';
@@ -283,6 +284,7 @@ export class Game {
   queued = 0;
   sentAt = 0;
   lastPacket = '';
+  moveTrail: Point[] = [];
   draft: StyleDraft | null = null;
   modal: ModalName | null = null;
   composing = false;
@@ -1749,6 +1751,7 @@ export class Game {
   }
 
   resetElevationConnection(): void {
+    this.moveTrail = [];
     this.elevationSequence = 0;
     this.jumpPending = false;
     this.hopVisual = undefined;
@@ -1758,6 +1761,8 @@ export class Game {
   correctElevationPosition(x: number, y: number): void {
     if (!elevationOf(this.layout.terrain) || !Number.isFinite(x) || !Number.isFinite(y)) return;
     this.p = { x, y };
+    this.moveTrail = [{ x, y }];
+    this.lastPacket = '';
     this.route = [];
     this.target = null;
     this.vx = this.vy = 0;
@@ -1838,22 +1843,31 @@ export class Game {
   /** Shares my position and look; packets are throttled and deduplicated. */
   publish(force = false): void {
     if (!this.owner || this.indoors || this.jumpPending) return;
-    const coordinate = elevationOf(this.layout.terrain) ? (n: number) => Math.round(n * 10) / 10 : Math.round;
-    const packet = JSON.stringify({
+    if (!force && Date.now() - this.sentAt < 95) return;
+    const elevated = elevationOf(this.layout.terrain);
+    const point = elevated
+      ? movementPoint(this.p, (x, y) => this.isClear(x, y))
+      : { x: Math.round(this.p.x), y: Math.round(this.p.y) };
+    const packet = {
       type: 'move',
-      x: coordinate(this.p.x),
-      y: coordinate(this.p.y),
+      ...point,
       ...(this.idle === 'sleeping' ? { sleeping: true } : {}),
       ...(this.riding ? { riding: true } : {}),
       ...(this.petShown ? { pet: true } : {}),
       ...(this.climb
         ? { climb: { x: Math.round(this.climb.x * 100) / 100, y: Math.round(this.climb.y * 100) / 100 } }
         : {}),
-    });
-    if (!force && (packet === this.lastPacket || Date.now() - this.sentAt < 95)) return;
+    };
+    // Deduplicate the destination and state, never the transient path to it.
+    const key = JSON.stringify(packet);
+    const trail = this.moveTrail;
+    this.moveTrail = elevated ? [point] : [];
+    if (!force && key === this.lastPacket) return;
+    const movement = trail.length > 1 && this.elevationMovement();
+    const via = movement && movementTurns(trail, point, movement.segment);
     this.sentAt = Date.now();
-    this.lastPacket = packet;
-    if (this.socket?.readyState === 1) this.socket.send(packet);
+    this.lastPacket = key;
+    if (this.socket?.readyState === 1) this.socket.send(via ? JSON.stringify({ ...packet, via }) : key);
   }
 
   send(message: unknown): void {
