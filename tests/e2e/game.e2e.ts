@@ -684,7 +684,7 @@ test('first arrivals choose a Decko, create a space and join from its invitation
   }
 });
 
-test('one owned village leaves invited villages available', async ({ browser, baseURL }) => {
+test('boat travel lands new and returning residents at the harbor', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const owner = await browser.newContext({ baseURL });
   const visitor = await browser.newContext({ baseURL });
@@ -734,8 +734,8 @@ test('one owned village leaves invited villages available', async ({ browser, ba
     await other.keyboard.press('e');
     await other.fill('#harborCode', room);
     await other.locator('#harborInvite button').click();
-    await expect(other.locator('#arrival')).toBeHidden({ timeout: 12_000 });
-    expect(await other.evaluate(() => window.deckoTest.get().activeRoom)).toBe(room);
+    await expect(other.getByRole('button', { name: '주민으로 참가' })).toBeVisible();
+    expect(await enterShared(other, '달', 'red')).toBe(room);
     expect(await other.evaluate(() => window.deckoTest.get().p)).toEqual({ ...HARBOR });
   } finally {
     await owner.close();
