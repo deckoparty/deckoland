@@ -1118,6 +1118,7 @@ export class VillageScene extends Phaser.Scene {
       down,
       (a, b) => game.isClear(a, b),
       next || guide ? elevation?.walkSegment : elevation?.manualStep,
+      game.owner && elevation && !next ? game.moveTrail : undefined,
     );
     game.p.x = position.x;
     game.p.y = position.y;

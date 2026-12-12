@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { AVATAR_COLOR_PATTERN } from './avatar';
 import { carrySchema } from './carry';
-import { ACTION_ID_PATTERN, PLAYABLE_DECKOS } from './content';
+import { ACTION_ID_PATTERN, MAX_MOVE_TURNS, PLAYABLE_DECKOS } from './content';
 import type { Catches, Fishing } from './fishing';
 import type { GroundState } from './gardening';
 import { HOME_STYLES, type HomeStyle } from './house-style';
@@ -15,6 +15,11 @@ import type { Pocket } from './pocket';
 export const moveFields = z.object({
   x: z.number(),
   y: z.number(),
+  /** Intermediate footpoints only when a straight move would cut a corner. */
+  via: z
+    .array(z.object({ x: z.number(), y: z.number() }))
+    .max(MAX_MOVE_TURNS)
+    .optional(),
   sleeping: z.boolean().optional(),
   riding: z.boolean().optional(),
   pet: z.boolean().optional(),

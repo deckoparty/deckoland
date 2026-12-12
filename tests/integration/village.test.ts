@@ -1013,7 +1013,7 @@ test.skipIf(!!supplied)('a solo import is all or nothing and keeps a local recov
   expect(reopened.self.pocket).toEqual(imported.self.pocket);
 });
 
-test('shared hops keep their approach line and cost four each way even with a retry', async () => {
+async function sharedHillside() {
   await start();
   const room = randomUUID().replaceAll('-', '');
   const initial = {
@@ -1043,6 +1043,32 @@ test('shared hops keep their approach line and cost four each way even with a re
   } satisfies ImportVillageMessage;
   const player = connect(room, initial.name, null, undefined, false, undefined, { initial });
   await player.get('welcome');
+  return { room, player };
+}
+
+test('a shared turn around the house must clear every leg within one move budget', async () => {
+  const { room, player } = await sharedHillside();
+  const neighbor = connect(room, '이웃', null);
+  await neighbor.get('welcome');
+  player.move(504, 438);
+  const wall = { x: 498, y: 416.7 };
+  player.move(wall.x, wall.y);
+  const move = { type: 'move', x: 494.9, y: 432.5 };
+  player.send(move);
+  expect(await player.get('elevation-position')).toMatchObject(wall);
+  // A valid first leg must not commit if the next one cuts the wall.
+  player.send({ ...move, via: [{ x: 498, y: 421 }] });
+  expect(await player.get('elevation-position')).toMatchObject(wall);
+  const corner = { x: 498, y: 429 };
+  player.send({ ...move, via: [{ x: 498, y: 280 }, corner] });
+  expect(await player.get('elevation-position')).toMatchObject(wall);
+  player.send({ ...move, via: [corner] });
+  const seen = await neighbor.get('presence', (m) => m.x === move.x && m.y === move.y);
+  expect(seen).not.toHaveProperty('via');
+});
+
+test('shared hops keep their approach line and cost four each way even with a retry', async () => {
+  const { player } = await sharedHillside();
   // Walk around the house, then stop 28px below the curved grass lip.
   player.move(504, 438);
   player.move(491, 205);
