@@ -27,6 +27,20 @@ test('A island gives seeds but no free shop furniture; normalizing old saves kee
   expect(pocketSchema.parse(starterPocket()).benches).toBe(3);
 });
 
+test('the first quick row is empty even after buying a tool; saved slots survive a reload', () => {
+  const state = { pocket: starterPocket(true), coins: 8, harvest: 0, fruit: 0, fish: 0, bought: false, potted: false };
+  const load = (raw: unknown) => arrangeBag(decodeBag(raw), (key) => itemCount(state, key));
+  const emptyRow = Array(QUICK_COUNT).fill(null);
+  expect(load(undefined).slice(0, QUICK_COUNT)).toEqual(emptyRow);
+  expect(buyItem(state, 'rod', true).ok).toBe(true);
+  const bag = load(undefined);
+  expect(bag.slice(0, QUICK_COUNT)).toEqual(emptyRow);
+  expect(bag.slice(QUICK_COUNT)).toContain('rod');
+  const saved = [...emptyRow];
+  saved[QUICK_COUNT - 1] = 'rod';
+  expect(load(saved).slice(0, QUICK_COUNT)).toEqual(saved);
+});
+
 test('purchased gear and harvest both use the same fixed bag and keep saved cells', () => {
   const state = { pocket: starterPocket(true), harvest: 2, fruit: 0, fish: 0, bought: false, potted: false };
   state.pocket.rods = 1;
