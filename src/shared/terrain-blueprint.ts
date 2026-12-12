@@ -1,4 +1,4 @@
-// V4 and v5 share anchor coordinates and cell IDs. Never regrade a saved island.
+// All versions share village coordinates and cell IDs. Never regrade a saved island.
 import { CELL_H, CELL_W, COLS, cellAt, cellCenter, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { crossings, raiseHeadlands } from './headlands';
 import { HARBOR } from './island';
@@ -8,6 +8,7 @@ import { seededRandom, TERRAIN_FAMILIES, type TerrainFamily } from './map-recipe
 export { TERRAIN_FAMILIES, type TerrainFamily } from './map-recipe';
 
 import { HOME_SPOTS, villageMap } from './village';
+import { watershed } from './watershed';
 
 export type HeightTier = 0 | 1 | 2;
 type Water = 'sea' | 'river' | 'pond';
@@ -49,7 +50,8 @@ function adjacent(id: number): readonly number[] {
 }
 
 export interface TerrainBlueprint {
-  readonly version: 4 | 5;
+  readonly version: 4 | 5 | 6;
+  readonly hasBridge: boolean;
   readonly seed: string;
   readonly family: TerrainFamily;
   // Stable across insertion order/browser engines. Diagnostic only, not a security hash.
@@ -207,7 +209,11 @@ function anchorIds(): Record<string, number> {
   ]);
 }
 
-export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, version: 4 | 5 = 4): TerrainBlueprint {
+export function createTerrainBlueprint(
+  seed: string,
+  selected?: TerrainFamily,
+  version: TerrainBlueprint['version'] = 4,
+): TerrainBlueprint {
   if (!RECIPE_SEED.test(seed)) throw new Error('Expected a 32-character lower-case island seed.');
   const family =
     selected ?? TERRAIN_FAMILIES[Math.floor(seededRandom(seed, 'terrain-v4-family')() * TERRAIN_FAMILIES.length)]!;
@@ -219,13 +225,26 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
   const move = ([x, y, rx, ry]: Oval, h: number, v: number): Oval => [x + h, y + v, rx, ry];
   const ponds = plan.ponds.map((oval) => move(oval, dx, dy));
   const high = plan.high.map((oval) => move(oval, tx, ty));
+  const basin = version === 6 ? watershed(seed, family) : undefined;
   const anchors = anchorIds();
+  if (basin && family !== 'inlet') {
+    delete anchors['bridge-west'];
+    delete anchors['bridge-east'];
+  }
   const protectedGround = new Set(
     Object.values(anchors).flatMap((id) => {
       const [x, y] = coords(cellCenter(id));
       return [id, ...DIRS.map(([a, b]) => cell(x + a, y + b))];
     }),
   );
+  // A cross around a door can leave a coastal house reachable only
+  // through its own walls. Leave room to walk around the footprint.
+  if (basin)
+    for (const door of HOME_SPOTS) {
+      const [x, y] = coords(door);
+      for (let dx = -3; dx <= 3; dx++)
+        for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 10) protectedGround.add(cell(x + dx, y + dy));
+    }
   // The pond lookout is on a short dry access spur, not a protected
   // cross isolated in the middle of a seed-shifted pond.
   const [lookoutX, lookoutY] = coords(cellCenter(anchors.pond!));
@@ -243,18 +262,22 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
   }
   // Widen the wooded side of the headland without closing the inlets.
   const cape: Oval = family === 'inlet' || family === 'wetlands' ? [47, -5, 12, 6] : [10, -6, 11, 6];
-  const shore = version === 5 ? [...plan.shore, cape] : plan.shore;
+  const shore = version >= 5 ? [...plan.shore, cape] : plan.shore;
   const drafts = new Map<number, Draft>();
   for (let y = -NORTH_ROWS; y < SOUTH_ROWS; y++) {
     for (let x = -WEST_COLS; x < COLS; x++) {
       const id = cell(x, y);
       const northCoast = -12 + Math.round(1.35 * Math.sin(x * 0.28 + wiggle) + 0.55 * Math.cos(x * 0.56 + tx));
       const island =
-        (version === 4 || y >= northCoast) &&
-        shore.some((oval) => distance(x, y, move(oval, dx * 0.43, dy * 0.5)) < 1) &&
-        !plan.cuts.some((oval) => distance(x, y, move(oval, dx * 0.5, dy * 0.5)) < 1);
+        basin?.headland(x, y) ||
+        ((version === 4 || y >= northCoast) &&
+          shore.some((oval) => distance(x, y, move(oval, dx * 0.43, dy * 0.5)) < 1) &&
+          !plan.cuts.some((oval) => distance(x, y, move(oval, dx * 0.5, dy * 0.5)) < 1));
       let land: Draft = { surface: island ? 'ground' : 'sea', tier: 0 };
-      if (island) {
+      if (island && basin) {
+        if (basin.channel(x, y)) land.surface = 'river';
+        else if (ponds.some((oval) => distance(x, y, oval) < 1)) land.surface = 'pond';
+      } else if (island) {
         const nearBridge = y >= 11 && y <= 17;
         // Ease into the bridge abutments. A one-row shift of several columns
         // used to split narrow rivers into a chain of disconnected pools.
@@ -277,14 +300,49 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
         else if (inPond) land = { surface: 'pond', tier: 0 };
       }
       if (protectedGround.has(id)) land = { surface: 'ground', tier: 0 };
-      if (land.surface === 'river' && x >= 47 && x <= 51 && y >= 13 && y <= 14) {
+      if (!basin && land.surface === 'river' && x >= 47 && x <= 51 && y >= 13 && y <= 14) {
         land = { surface: 'bridge', tier: 0, below: 'river' };
       }
       drafts.set(id, land);
     }
   }
-  const dryNodes = tree(anchors.plaza!, (id) => adjacent(id).filter((next) => walkable(drafts.get(next))));
-  const routes = Object.fromEntries(Object.entries(anchors).map(([name, id]) => [name, trace(dryNodes, id)]));
+  if (basin) {
+    // A meander can clip a second tip of land after reaching open water.
+    // Only the continuous channel belongs to the river. Keep pond banks intact.
+    const stream = tree(cell(basin.midstream.x, basin.midstream.y), (id) =>
+      adjacent(id).filter((n) => drafts.get(n)?.surface === 'river'),
+    );
+    const bank = (id: number) => {
+      const near = adjacent(id);
+      return (
+        near.length < 4 ||
+        near.some((n) => {
+          const surface = drafts.get(n)?.surface;
+          return surface === 'sea' || surface === 'river';
+        })
+      );
+    };
+    for (const [id, tile] of drafts) {
+      if (tile.surface === 'river' && !stream.has(id)) tile.surface = 'sea';
+      if (tile.surface === 'pond' && (bank(id) || adjacent(id).some(bank))) tile.surface = 'ground';
+    }
+  }
+  const flood = () => tree(anchors.plaza!, (id) => adjacent(id).filter((next) => walkable(drafts.get(next))));
+  let dryNodes = flood();
+  // A short walk around either end of a stream beats a bridge. Only span
+  // the channel if the village really occupies two separate land masses.
+  const hasBridge = !basin || !dryNodes.has(anchors.farm!);
+  if (basin && hasBridge) {
+    for (let y = 13; y <= 14; y++)
+      for (let x = 47; x <= 51; x++) {
+        const id = cell(x, y);
+        if (drafts.get(id)?.surface === 'river') drafts.set(id, { surface: 'bridge', tier: 0, below: 'river' });
+      }
+    dryNodes = flood();
+  }
+  const paths = (parents: ReadonlyMap<number, number>) =>
+    Object.fromEntries(Object.entries(anchors).map(([name, id]) => [name, trace(parents, id)]));
+  let routes = paths(dryNodes);
   const disconnected = Object.entries(routes)
     .filter(([, route]) => !route.length)
     .map(([name]) => name);
@@ -292,7 +350,8 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
     throw new Error(`Disconnected starter anchor in ${family}:${seed}: ${disconnected.join(', ')}`);
   const starter = new Set(Object.values(routes).flat());
   // The clear belt can host fences/scenery later without consuming the only route.
-  const reserved = new Set([...starter].flatMap((id) => [id, ...adjacent(id)]));
+  const belt = (cells: Set<number>) => new Set([...cells].flatMap((id) => [id, ...adjacent(id)]));
+  let reserved = belt(starter);
   function nearRaisedRiver(id: number, minimum: HeightTier, radius: 1 | 2): boolean {
     if (family !== 'waterfall') return false;
     const near = adjacent(id);
@@ -318,7 +377,7 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
       tile.tier = 1;
   }
   let submerged: ReadonlyMap<number, HeightTier> | undefined;
-  if (version === 5) submerged = raiseHeadlands(seed, family, drafts, adjacent);
+  if (version >= 5) submerged = raiseHeadlands(seed, family, drafts, adjacent, basin);
   else {
     const plateau = [...drafts].filter(([id, tile]) => {
       if (tile.surface !== 'ground' || tile.tier !== 1) return false;
@@ -335,6 +394,17 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
     for (const [, tile] of plateau) tile.tier = 2;
   }
 
+  // A stair needs shoulders, not just two dry endpoints. Check diagonals
+  // too, including edges at the limit of the addressable grid.
+  function inland(id: number) {
+    const [x, y] = coords(cellCenter(id));
+    for (let a = x - 1; a <= x + 1; a++)
+      for (let b = y - 1; b <= y + 1; b++) {
+        const land = drafts.get(cell(a, b));
+        if (land?.surface !== 'ground') return false;
+      }
+    return true;
+  }
   const ramps: BlueprintRamp[] = [];
   const rampKeys = new Set<string>();
   const edgeKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`;
@@ -353,8 +423,9 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
           if (land?.surface === 'ground' && land.tier === tier - 1) choices.push({ lower, upper });
         }
       }
-      if (version === 5) {
-        for (const ramp of crossings(choices, starter)) {
+      if (version >= 5) {
+        const sites = basin ? choices.filter(({ upper, lower }) => inland(upper) && inland(lower)) : choices;
+        for (const ramp of crossings(sites, starter, !!basin)) {
           ramps.push(Object.freeze(ramp));
           rampKeys.add(edgeKey(ramp.lower, ramp.upper));
         }
@@ -384,13 +455,20 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
       });
     });
     const inaccessible = [...drafts].find(([id, tile]) => walkable(tile) && !reached.has(id));
-    if (!inaccessible) break;
+    if (!inaccessible) {
+      if (basin) {
+        routes = paths(reached);
+        reserved = belt(new Set(Object.values(routes).flat()));
+      }
+      break;
+    }
     let connection: BlueprintRamp | undefined;
     for (const [from, here] of drafts) {
       if (!reached.has(from) || here.surface !== 'ground') continue;
       for (const to of adjacent(from)) {
         const next = drafts.get(to)!;
         if (reached.has(to) || next.surface !== 'ground' || Math.abs(here.tier - next.tier) !== 1) continue;
+        if (basin && (!inland(from) || !inland(to))) continue;
         connection = here.tier < next.tier ? { lower: from, upper: to } : { lower: to, upper: from };
         break;
       }
@@ -454,6 +532,7 @@ export function createTerrainBlueprint(seed: string, selected?: TerrainFamily, v
   for (let i = 0; i < canonical.length; i++) checksum = Math.imul(checksum ^ canonical.charCodeAt(i), 16777619);
   return Object.freeze({
     version,
+    hasBridge,
     seed,
     family,
     checksum: (checksum >>> 0).toString(16).padStart(8, '0'),

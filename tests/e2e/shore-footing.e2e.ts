@@ -3,11 +3,17 @@ import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 
 test('walking stops below the painted bank and slides with both feet on the river path', async ({ page }, info) => {
   await page.goto('/?test&intro');
-  await page.evaluate((map) => {
-    const id = map.seed;
-    localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { mode: 'solo', id, title: '물가' } }));
-    localStorage.setItem(`deckoland-solo-${id}`, JSON.stringify({ name: '덱코', map, time: 'day', weather: 'clear' }));
-  }, TERRAIN_PRESETS[0].recipe);
+  await page.evaluate(
+    (map) => {
+      const id = map.seed;
+      localStorage.setItem('deckoland-worlds', JSON.stringify({ [id]: { mode: 'solo', id, title: '물가' } }));
+      localStorage.setItem(
+        `deckoland-solo-${id}`,
+        JSON.stringify({ name: '덱코', map, time: 'day', weather: 'clear' }),
+      );
+    },
+    { ...TERRAIN_PRESETS[0].recipe, version: 5 },
+  ); // Known straight bank at x=858 in this save.
   await page.reload();
   await page.getByRole('button', { name: '물가', exact: true }).click();
   await expect(page.locator('#arrival')).toBeHidden();

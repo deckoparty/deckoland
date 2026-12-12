@@ -1,6 +1,7 @@
 import { CELL_H, CELL_W, cellCenter, X0 } from './grid';
 import { seededRandom, type TerrainFamily } from './map-recipe';
 import type { BlueprintRamp, HeightTier } from './terrain-blueprint';
+import type { watershed } from './watershed';
 
 // V5: two open divides running across the island, not enclosed hills. Each
 // knot is [column, lowland edge, upland edge] in garden cells (south is +y).
@@ -65,6 +66,7 @@ export function raiseHeadlands(
   family: TerrainFamily,
   land: ReadonlyMap<number, Land>,
   neighbors: Neighbors,
+  basin?: ReturnType<typeof watershed>,
 ): ReadonlyMap<number, HeightTier> {
   const random = seededRandom(seed, 'headlands-v5');
   const phases = Array.from({ length: 4 }, () => random() * Math.PI * 2);
@@ -114,9 +116,10 @@ export function raiseHeadlands(
     const x = Math.floor((p.x - X0) / CELL_W),
       y = Math.floor(p.y / CELL_H);
     // Hold each waterfall across the entire channel, not one fall per meander.
-    const fall = family === 'waterfall' && x >= 43 && x <= 53;
+    const fall = !basin && family === 'waterfall' && x >= 43 && x <= 53;
     const [front, ridge] = fall ? [5, -3] : divide(x);
-    const grade = y < ridge ? 2 : y < front ? 1 : 0;
+    const hillside = y < ridge ? 2 : y < front ? 1 : 0;
+    const grade = basin ? basin.grade(x, y, hillside) : hillside;
     if (tile.surface !== 'ground') submerged.set(id, grade);
     if (tile.surface === 'sea' || tile.surface === 'bridge') continue;
     // Closed ponds are level. Only the lake at the lookout is on high ground.
@@ -125,7 +128,7 @@ export function raiseHeadlands(
   }
   // A cove, lake or river can clip off the tip of a divide. Keep only
   // districts large enough to build a neighborhood, never offshore knobs.
-  for (const tier of [2, 1] as const) {
+  for (const tier of basin ? ([0, 2, 1] as const) : ([2, 1] as const)) {
     const rest = new Set<number>();
     for (const [id, t] of land) if (t.surface === 'ground' && t.tier === tier) rest.add(id);
     for (const id of rest) {
@@ -133,9 +136,22 @@ export function raiseHeadlands(
       rest.delete(id);
       for (let i = 0; i < region.length; i++) for (const n of neighbors(region[i]!)) if (rest.delete(n)) region.push(n);
       if (region.length >= 72) continue;
+      // Fill detached slivers of beach at the foot of a bluff instead
+      // of requiring an extra stair on the waterline to reach them.
+      if (tier === 0) {
+        for (const n of region) land.get(n)!.tier = 1;
+        continue;
+      }
       const joinsTop =
         tier === 1 &&
         region.some((id) => neighbors(id).some((n) => land.get(n)?.surface === 'ground' && land.get(n)?.tier === 2));
+      if (
+        basin &&
+        joinsTop &&
+        !region.some((id) => neighbors(id).some((n) => land.get(n)?.surface === 'ground' && land.get(n)?.tier === 0))
+      ) {
+        for (const n of region) land.get(n)!.tier = 2;
+      }
       if (!joinsTop) for (const n of region) land.get(n)!.tier = tier === 2 ? 1 : 0;
     }
   }
@@ -144,8 +160,23 @@ export function raiseHeadlands(
 
 // Give long fronts several spaced approaches. Prefer a straight landing
 // with room to walk on and off it; leave the rest for residents to build on.
-export function crossings(choices: BlueprintRamp[], paths: ReadonlySet<number>): BlueprintRamp[] {
-  const selected = choices.filter(({ upper, lower }) => paths.has(upper) && paths.has(lower));
+export function crossings(choices: BlueprintRamp[], paths: ReadonlySet<number>, spaceRoutes = false): BlueprintRamp[] {
+  const selected: BlueprintRamp[] = [];
+  for (const site of choices) {
+    if (!paths.has(site.upper) || !paths.has(site.lower)) continue;
+    // Several provisional paths may cross the same bend in a hillside.
+    // In v6 they can share one stair; the final routes use the actual links.
+    const p = cellCenter(site.upper);
+    if (
+      spaceRoutes &&
+      selected.some(({ upper }) => {
+        const q = cellCenter(upper);
+        return Math.hypot(q.x - p.x, q.y - p.y) < CELL_W * 6;
+      })
+    )
+      continue;
+    selected.push(site);
+  }
   const south = choices.filter(({ upper, lower }) => cellCenter(lower).y > cellCenter(upper).y);
   // Start in the interior, not on the first dry cell on a beach.
   const candidates = (south.length ? south : choices).sort(

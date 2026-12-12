@@ -169,7 +169,13 @@ export function paintOverviewTerrain(
   c.restore();
 }
 
-export function paintOverviewBridge(c: CanvasRenderingContext2D, view: ReturnType<typeof overviewFit>, bold: boolean) {
+export function paintOverviewBridge(
+  c: CanvasRenderingContext2D,
+  terrain: Terrain,
+  view: ReturnType<typeof overviewFit>,
+  bold: boolean,
+) {
+  if (terrain.elevation && !terrain.elevation.bridge) return;
   const { x, y, w, h } = BRIDGE_LANDING;
   const depth = Math.max(h * view.scale, bold ? 4 : 2);
   const left = view.x + x * view.scale;
