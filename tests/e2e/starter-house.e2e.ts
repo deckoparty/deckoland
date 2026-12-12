@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+async function startFromTitle(page: Page): Promise<void> {
+  await expect(page.locator('#title-start')).toBeFocused();
+  await page.keyboard.press('Enter');
+}
 
 test('a narrow new solo arrival can choose a permanent house and a returning resident skips the setup', async ({
   page,
@@ -6,7 +11,7 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?test&title');
-  await page.locator('#title-start').press('Enter');
+  await startFromTitle(page);
   await expect(page.locator('#starter-house-field')).toBeHidden();
   await page.locator('#arrival-name').fill('솔잎');
   await page.locator('#arrival-next').click();
@@ -28,7 +33,7 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
   expect(await savedStyle()).toBe('porch');
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-porch-/);
   await page.reload();
-  await page.locator('#title-start').press('Enter');
+  await startFromTitle(page);
   await expect(page.locator('#arrival')).toBeHidden();
   await expect(page.locator('#starter-house-field')).toBeHidden();
   expect(await savedStyle()).toBe('porch');
@@ -38,7 +43,7 @@ test('a narrow new solo arrival can choose a permanent house and a returning res
 test('leaving the starter choice untouched saves and renders the gable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?test&title');
-  await page.locator('#title-start').press('Enter');
+  await startFromTitle(page);
   await page.locator('#arrival-name').fill('기본집 주민');
   await page.locator('#arrival-next').click();
   await expect(page.getByRole('radio', { name: '뾰족 지붕집' })).toBeChecked();
@@ -51,7 +56,7 @@ test('leaving the starter choice untouched saves and renders the gable', async (
   });
   expect(persisted).toBe('gable');
   await page.reload();
-  await page.locator('#title-start').press('Enter');
+  await startFromTitle(page);
   await expect(page.locator('#arrival')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.deckoTest.get().visibleHomeTextures[0])).toMatch(/^home-gable-/);
 });

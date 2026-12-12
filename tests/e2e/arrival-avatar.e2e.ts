@@ -125,7 +125,8 @@ test('gamepad can select a color, advance, and return without losing the selecti
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?test&title');
-  await page.locator('#title-start').press('Enter');
+  await expect(page.locator('#title-start')).toBeFocused();
+  await page.keyboard.press('Enter');
   const avatar = page.locator('#arrival[data-setup-step="avatar"]');
   await avatar.locator('#arrival-name').fill('하늬');
   const color = avatar.getByRole('radio', { name: '바다', exact: true });

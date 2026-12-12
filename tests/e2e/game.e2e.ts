@@ -104,7 +104,7 @@ async function createSolo(page: Page, title: string, name: string): Promise<void
   await expect(page.locator('#arrival')).toBeHidden();
 }
 
-test('solo home: enter with real input, earn by the minute, train and leave @smoke', async ({ page }, testInfo) => {
+test('solo home: enter with real input, earn by the minute and leave @smoke', async ({ page }, testInfo) => {
   await page.clock.install();
   await boot(page, '/?test');
   // Record the renderer used for the visual evidence.
@@ -551,7 +551,7 @@ test('shape changes preserve the dye, and dragging a Decko squishes its body wit
   await clearDay(page);
   await openMenuItem(page, '#myDecko');
   await page.locator('#deckoStyleTab').click();
-  await page.locator('#avatarColor summary').click();
+  await expect(page.locator('#avatarColor-custom')).toBeVisible();
   await page.locator('#avatarColor-custom').fill('#a64caf');
   await page.selectOption('#kind', 'green');
   await expect(page.locator('#avatarColor-custom')).toHaveValue('#a64caf');
