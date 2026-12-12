@@ -1694,12 +1694,6 @@ export class Game {
     );
   }
 
-  // Only a drop needs a button. Uphill hops come from live walking input.
-  jumpTarget(): number | undefined {
-    if (!this.canJump) return;
-    return this.elevationMovement()?.jumpTarget(this.p, this.heading.x, this.heading.y, 'down');
-  }
-
   resetElevationConnection(): void {
     this.elevationSequence = 0;
     this.jumpPending = false;
@@ -1736,8 +1730,8 @@ export class Game {
     this.state.growthAt = this.worldNow();
   }
 
-  jump(to = this.jumpTarget(), movement = this.elevationMovement()): void {
-    if (to === undefined || !movement || !this.canJump) return;
+  jump(to: number, movement: ReturnType<typeof createElevationMovement>): void {
+    if (!this.canJump) return;
     const from = cellAt(this.p);
     const landing = movement.jumpLanding(this.p, from, to);
     if (!landing) return;

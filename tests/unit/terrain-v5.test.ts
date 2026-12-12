@@ -25,12 +25,12 @@ test('inlet: a curved bank leaves room for take-off and the wide stair guides fe
   const move = movement();
   for (const x of [450, 484]) {
     const p = { x, y: 246 };
-    while (p.y > 150 && move.jumpTarget(p, 0, -1, 'up') === undefined) {
+    while (p.y > 150 && move.jumpTarget(p, 0, -1) === undefined) {
       const next = { x, y: p.y - 1 };
       expect(move.manualStep(p, next)).toBe(true);
       p.y--;
     }
-    const to = move.jumpTarget(p, 0, -1, 'up')!;
+    const to = move.jumpTarget(p, 0, -1)!;
     expect(elevation.heightAt(x, p.y - 24)).toBe(0);
     const landing = move.jumpLanding(p, cellAt(p), to)!;
     expect(landing.x).toBe(x);
@@ -40,7 +40,7 @@ test('inlet: a curved bank leaves room for take-off and the wide stair guides fe
     let p = { x, y: 230 };
     while (p.y > 150) {
       const guide = move.stairGuide(p, 0, -1);
-      if (!guide) expect(move.jumpTarget(p, 0, -1, 'up')).toBeUndefined();
+      if (!guide) expect(move.jumpTarget(p, 0, -1)).toBeUndefined();
       const next = { x: p.x + (guide?.x ?? 0), y: p.y + (guide?.y ?? -1) };
       expect(move.segment(p, next)).toBe(true);
       p = next;
@@ -70,7 +70,7 @@ test('the river supports both feet and a click below a cliff finishes beyond the
   expect(route.every((p, i) => move.walkSegment(route[i - 1] ?? from, p))).toBe(true);
 
   const lip = { x: 535, y: 165 };
-  const to = move.jumpTarget(lip, 0, 1, 'down')!;
+  const to = move.jumpTarget(lip, 0, 1)!;
   const landing = move.jumpLanding(lip, cellAt(lip), to)!;
   expect(cellAt(landing)).toBe(to);
   expect(landing.x).toBe(lip.x);
