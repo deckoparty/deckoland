@@ -91,7 +91,7 @@ test('the picker offers a new shared village after the first one is saved @smoke
     await expect(page.locator('#arrival')).toBeHidden();
     await page.getByRole('button', { name: '메뉴', exact: true }).click();
     await page.getByRole('button', { name: '월드 나가기', exact: true }).click();
-    await expect(page.getByRole('button', { name: `${title} 내가 만든 월드` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `${title} 내가 만든 마을 · 점박이` })).toBeVisible();
   }
   await expect(page.locator('#worlds-shared .world-row')).toHaveCount(2);
 });

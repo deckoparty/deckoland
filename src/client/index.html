@@ -10,6 +10,11 @@
   <body>
     <svg class="panel-art" width="0" height="0" aria-hidden="true">
       <defs>
+        <g id="backArt">
+          <rect x="3" y="2" width="34" height="36" rx="17" fill="#d6a35c" stroke="#9a6436" stroke-width="2"/>
+          <circle cx="20" cy="18.5" r="16" fill="#ffe3a4"/>
+          <path d="m19 11-8 8 8 8m-7-8h16" stroke="#79482e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </g>
         <g id="closeArt">
           <rect x="3" y="2" width="34" height="36" rx="17" fill="#bf5941" stroke="#8b472e" stroke-width="2"/>
           <circle cx="20" cy="18.5" r="16" fill="#ed7959"/>
@@ -63,8 +68,11 @@
         <div class="title-side">
           <h1 aria-label="DECKOLAND"><span style="--i:0">D</span><span style="--i:1">E</span><span style="--i:2">C</span><span style="--i:3">K</span><span style="--i:4">O</span><span style="--i:5">L</span><span style="--i:6">A</span><span style="--i:7">N</span><span style="--i:8">D</span></h1>
           <div class="title-actions">
-            <button id="title-start" type="button" class="title-tap" aria-label="시작하기">시작하기</button>
-            <button id="title-worlds" type="button">월드 목록</button>
+            <button id="title-start" type="button" class="title-tap">
+              <span id="title-action">시작하기</span><small id="title-destination" hidden></small>
+            </button>
+            <button id="title-worlds" type="button">마을 선택</button>
+            <button id="title-login" type="button" hidden>로그인</button>
           </div>
         </div>
       </div>
@@ -369,63 +377,72 @@
           <div class="sp-hero"><canvas id="sp-hero" width="480" height="344"></canvas></div>
           <p id="setup-caption" class="setup-caption"></p>
         </div>
-        <div class="arrival-title-art" aria-hidden="true">
-          <svg viewBox="0 0 80 43" width="67" height="36"><path d="M3 32c10-4 16 4 25 0s16-4 25 0 15 3 24 0M17 40c6-3 12 3 18 0m14 0c6-3 12 3 18 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M24 28c-3-5 0-11 6-13 2-8 8-11 13-9 6 1 8 7 13 7 4 0 7-4 5-8 8 7 3 15-5 15v8z" fill="currentColor"/><path d="M32 21v1m12-1v1" stroke="#314238" stroke-width="3" stroke-linecap="round"/></svg>
-          <span>DECKOLAND</span>
-        </div>
         <div class="arrival-content">
-          <button type="button" class="textbtn" id="arrival-title-back">← 처음 화면</button>
-          <h1 id="arrival-title" tabindex="-1">내 월드</h1>
+          <header class="arrival-heading">
+            <button type="button" class="panel-key" id="arrival-title-back" aria-label="처음 화면으로 돌아가기">
+              <svg aria-hidden="true" viewBox="0 0 40 40"><use href="#backArt"/></svg>
+            </button>
+            <h1 id="arrival-title" tabindex="-1">마을 선택</h1>
+            <button type="button" class="textbtn" id="library-login" hidden>로그인</button>
+          </header>
           <p id="arrival-step" class="arrival-step" hidden></p>
           <div id="arrival-library" class="world-library">
-            <section id="world-account" hidden aria-labelledby="world-account-title">
-              <div class="account-heading">
-                <h2 id="world-account-title">Decko Party 계정</h2>
-                <button type="button" class="textbtn" id="account-sign-out" hidden>로그아웃</button>
-              </div>
-              <ul id="worlds-account" class="world-list" hidden></ul>
-              <p id="account-help" class="form-status" role="status"></p>
-              <form id="arrival-email" method="post" hidden>
-                <p id="email-hint"></p>
-                <div class="invite-entry">
-                  <input type="email" aria-label="이메일" id="login-email" placeholder="이메일 주소" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required />
-                  <input id="login-code" aria-label="인증번호" placeholder="인증번호 6자리" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" hidden disabled required />
-                  <button class="hudbtn green" id="email-submit">인증번호 받기</button>
+            <div id="village-picker">
+              <section id="world-account" hidden aria-labelledby="world-account-title">
+                <div class="account-heading">
+                  <h2 id="world-account-title"></h2>
+                  <button type="button" class="textbtn" id="account-sign-out">로그아웃</button>
                 </div>
+                <ul id="worlds-account" class="world-list" hidden></ul>
+                <p id="account-help" class="form-status" role="status"></p>
+              </section>
+              <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
+                <h2 id="worlds-solo-title">이 기기 · 혼자 마을</h2>
+                <ul id="worlds-solo" class="world-list" hidden></ul>
+              </section>
+              <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
+                <h2 id="worlds-shared-title">이 기기 · 공유 마을</h2>
+                <ul id="worlds-shared" class="world-list" hidden></ul>
+              </section>
+              <div class="village-actions">
+                <button type="button" id="arrival-solo">혼자 마을 만들기</button>
+                <button type="button" id="account-solo" hidden>혼자 마을 만들기</button>
+                <button type="button" id="arrival-new">
+                  <svg aria-hidden="true" viewBox="0 0 36 36"><use href="#mapArt"/></svg>공유 마을 만들기
+                </button>
+                <button type="button" id="open-invite">
+                  <svg aria-hidden="true" viewBox="0 0 32 32"><use href="#letterArt"/></svg>초대로 참가하기
+                </button>
+              </div>
+            </div>
+            <div id="arrival-login" hidden>
+              <form id="arrival-email" method="post" hidden>
+                <label id="login-label" for="login-email">이메일</label>
+                <input type="email" id="login-email" placeholder="이메일 주소" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required />
+                <input id="login-code" placeholder="인증번호 6자리" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" hidden disabled required />
+                <p id="email-hint"></p>
+                <button class="arrival-confirm" id="email-submit">인증번호 받기</button>
                 <p class="form-status" role="status" id="email-status"></p>
-                <div class="account-actions" id="email-options" hidden>
+                <div id="email-options" hidden>
                   <button type="button" class="textbtn" id="email-change">이메일 변경</button>
                   <button type="button" class="textbtn" id="email-resend">다시 받기</button>
                 </div>
               </form>
-              <div class="account-actions">
-                <button type="button" class="hudbtn" id="account-sign-in" hidden>Google로 로그인</button>
-                <button type="button" class="hudbtn" id="account-solo" hidden>혼자 마을 만들기</button>
-              </div>
-            </section>
-            <section id="worlds-solo-section" aria-labelledby="worlds-solo-title">
-              <h2 id="worlds-solo-title">저장된 혼자 마을</h2>
-              <ul id="worlds-solo" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn green" id="arrival-solo">혼자 마을 만들기</button>
-            </section>
-            <section id="worlds-shared-section" aria-labelledby="worlds-shared-title">
-              <h2 id="worlds-shared-title">이 기기에 저장된 공유 마을</h2>
-              <ul id="worlds-shared" class="world-list" hidden></ul>
-              <button type="button" class="hudbtn green" id="arrival-new">공유 마을 만들기</button>
-              <form id="arrival-invite">
-                <label for="arrival-code">초대 링크 또는 마을 코드</label>
-                <div class="invite-entry"><input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" aria-describedby="arrival-status" />
-                  <button class="hudbtn" id="arrival-join">방문</button></div>
-              </form>
+              <button type="button" class="hudbtn" id="account-sign-in" hidden>Google로 로그인</button>
+            </div>
+            <form id="arrival-invite" hidden>
+              <label for="arrival-code">초대 링크 또는 마을 코드</label>
+              <input id="arrival-code" autocomplete="off" maxlength="280" autocapitalize="none" spellcheck="false" aria-describedby="arrival-status" />
+              <button class="arrival-confirm" id="arrival-join">마을에 들어가기</button>
               <button type="button" class="textbtn" id="arrival-resume" hidden>패스키로 이어하기</button>
-            </section>
+            </form>
           </div>
           <form class="stack" id="arrival-passkey" hidden>
             <label id="arrival-resume-room" for="arrival-resume-code">초대 링크 또는 마을 코드</label>
             <input id="arrival-resume-code" maxlength="280" autocomplete="off" autocapitalize="none" />
             <button class="hudbtn green" id="arrival-sign-in">패스키로 입장</button>
             <p id="arrival-resume-status" class="form-status" role="status"></p>
-            <button type="button" class="textbtn" id="arrival-resume-back">← 월드 목록</button>
+            <button type="button" class="textbtn" id="arrival-resume-back">← 마을 선택</button>
           </form>
           <form class="stack" id="arrival-identity" aria-describedby="arrival-status" hidden>
             <label id="world-title-field" class="arrival-nameplate" for="world-name">마을 이름 <input id="world-name" required autocomplete="off" placeholder="예: 포근한 마을" /></label>
@@ -451,7 +468,7 @@
             </fieldset>
             <div class="arrival-actions">
               <button type="button" class="textbtn" id="arrival-avatar-back" hidden>← 덱코</button>
-              <button type="button" class="textbtn" id="arrival-back">← 월드 목록</button>
+              <button type="button" class="textbtn" id="arrival-back">← 마을 선택</button>
               <button type="button" class="arrival-confirm" id="arrival-next" hidden>마을 정하기 <span aria-hidden="true">›</span></button>
               <button type="submit" class="arrival-confirm" id="world-submit">마을 만들기</button>
             </div>
@@ -472,9 +489,7 @@
         <header class="panel-head">
           <button id="menuBack" class="panel-key" type="button" aria-label="메뉴로 돌아가기" hidden>
             <svg aria-hidden="true" viewBox="0 0 40 40">
-              <rect x="3" y="2" width="34" height="36" rx="17" fill="#d6a35c" stroke="#9a6436" stroke-width="2"/>
-              <circle cx="20" cy="18.5" r="16" fill="#ffe3a4"/>
-              <path d="m19 11-8 8 8 8m-7-8h16" stroke="#79482e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <use href="#backArt"/>
             </svg>
           </button>
           <h2 data-heading="menu" data-label="마을 메뉴" hidden>

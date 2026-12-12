@@ -350,11 +350,6 @@ input[type="checkbox"] {
   color: var(--forest);
   font-size: 13px;
 }
-#arrival-title-back {
-  float: right;
-  margin-top: -6px;
-  padding-inline: 6px;
-}
 #saveWarning,
 #saveProblem {
   color: #803824;
@@ -416,15 +411,15 @@ input[type="checkbox"] {
 }
 #arrival-resume {
   display: block;
-  margin: -10px 0 6px;
+  margin: 0;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#arrival-code[aria-invalid="true"] {
+#arrival:not(.setup) #arrival-code[aria-invalid="true"] {
   border-color: #773e30;
 }
 
-/* The running village fills the title screen. Only the ticket needs a paper background. */
+/* Keep the house in view while the player chooses a village. */
 #arrival {
   inset: 0;
   width: 100%;
@@ -442,10 +437,9 @@ input[type="checkbox"] {
 }
 #arrival[open] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(290px, 364px);
-  gap: 32px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1.35fr) minmax(340px, 1fr);
   align-items: center;
-  padding: var(--edge-top) max(var(--edge-right), 6vw) var(--edge-bottom) max(var(--edge-left), 7vw);
+  padding: var(--edge-top) max(var(--edge-right), 3vw) var(--edge-bottom) max(var(--edge-left), 2vw);
   animation: none;
 }
 .low-motion .crossing-mark :is(.ferry, .wake),
@@ -459,66 +453,126 @@ input[type="checkbox"] {
 #arrival[open]:has(#crossing:not([hidden])) {
   overflow: hidden;
 }
-.arrival-title-art {
-  align-self: end;
-  margin-bottom: clamp(30px, 11vh, 140px);
-  color: #ffedbb;
-  text-shadow:
-    0 3px #26473a,
-    0 2px 24px #182f26;
-  pointer-events: none;
-}
-.arrival-title-art span {
-  display: block;
-  font-size: clamp(48px, 8.3vw, 135px);
-  font-weight: 900;
-  letter-spacing: -0.09em;
-  line-height: 1.05;
-}
-.arrival-title-art svg {
-  display: block;
-  filter: drop-shadow(0 2px #284135);
-}
 .arrival-content {
-  align-self: center;
-  padding: var(--card-gutter);
-  background: #f8efd8;
-  border: 2px solid #fffdf6;
+  grid-column: 2;
+  justify-self: center;
+  width: min(100%, 420px);
+  max-height: 100%;
+  min-width: 0;
+  padding: 12px var(--card-gutter) 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  background: var(--paper);
+  border: var(--rim);
   border-radius: 20px;
-  box-shadow: 0 6px #344c3c65;
+  box-shadow: var(--shadow);
 }
-.arrival-content h1 {
-  margin: 0 0 var(--card-space);
-  font-size: 26px;
-  line-height: 1.2;
-  letter-spacing: -0.045em;
+#arrival.setup .arrival-content {
+  grid-column: auto;
 }
-.world-library > section:not([hidden]) ~ section {
-  margin-top: 16px;
-  padding-top: 4px;
-}
-.world-library h2 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-.world-library > section > button:not(.textbtn) {
-  width: 100%;
-}
+.arrival-heading,
 .account-heading,
-.account-actions {
+#email-options {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-.account-heading {
   justify-content: space-between;
+  gap: 8px;
 }
-.account-heading h2 {
+#arrival:not(.setup) .arrival-heading {
+  position: sticky;
+  top: -12px;
+  margin: -12px calc(-1 * var(--card-gutter)) 16px;
+  padding: 8px 16px 8px 8px;
+  background: var(--paper-2);
+  border-bottom: 2px solid var(--line);
+  z-index: 1;
+}
+.arrival-content h1 {
   margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(20px, 5vw, 24px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
 }
-#email-options {
-  justify-content: space-between;
+#arrival:not(.setup) .textbtn {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+#library-login {
+  min-width: 52px;
+  text-align: center;
+}
+#arrival:not(.setup) :is(.textbtn:hover, .textbtn:focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.world-library h2 {
+  font-size: 14px;
+  font-weight: 680;
+  color: var(--ink-soft);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#village-picker {
+  display: grid;
+  gap: 18px;
+}
+.village-actions {
+  display: grid;
+  gap: 10px;
+}
+.village-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.village-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+  box-shadow: 0 2px var(--line);
+  font-weight: 750;
+}
+.village-actions svg {
+  width: 28px;
+  height: 28px;
+}
+.village-actions button:hover,
+.village-actions button:focus-visible {
+  background: var(--selection-leaf);
+}
+.village-actions button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+#arrival-login,
+#arrival-email,
+#arrival-invite {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#arrival-login .hudbtn,
+#arrival:not(.setup) input {
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--line);
+}
+#arrival:not(.setup) input {
+  min-height: 48px;
+}
+#arrival-login label,
+#arrival-invite label {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: -6px;
 }
 #email-status {
   color: #733b2a;
@@ -529,7 +583,7 @@ input[type="checkbox"] {
 #email-hint {
   font-size: 14px;
   line-height: 1.45;
-  margin: 5px 0 8px;
+  margin: 0;
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
@@ -538,30 +592,67 @@ input[type="checkbox"] {
   line-height: 1.5;
   word-break: keep-all;
 }
-#arrival-invite label {
-  display: block;
-  font-size: 13px;
-  font-weight: 650;
-}
-#arrival-resume {
-  margin: 4px 0 0;
-}
 #arrival-status,
 #arrival-resume-status {
   scroll-margin-block: 16px;
-  color: #733b2a;
+  color: #913c27;
 }
-.world-list,
+html.dark :is(#arrival-status, #arrival-resume-status, #email-status) {
+  color: #ffb9a5;
+}
+.world-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.world-list li + li {
+  border-top: 1px solid var(--line);
+}
+.world-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.world-row::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 8px;
+  height: 8px;
+  border: solid var(--ink-soft);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.world-row span {
+  grid-column: 1;
+  font-size: 14px;
+}
+.world-row:hover,
+.world-row:focus-visible {
+  background: var(--selection-leaf);
+}
+.world-row:focus-visible {
+  outline-offset: -2px;
+  outline-color: var(--selection-mark);
+}
 .resident-list {
   list-style: none;
   padding: 0;
   margin: 0 0 10px;
 }
-.world-list li,
 .resident-list li {
   border-bottom: 1px solid var(--line);
 }
-.world-row,
 .resident-list li {
   display: flex;
   align-items: baseline;
@@ -573,23 +664,10 @@ input[type="checkbox"] {
   padding: 10px 4px;
   overflow-wrap: anywhere;
 }
-.world-row {
-  background: transparent;
-  border: 0;
-  text-align: left;
-}
-.world-row:hover,
-.world-row:focus-visible {
-  background: #e4eadb;
-}
-.world-row span,
 .resident-list span,
 .resident-capacity {
   font-size: 12px;
   color: var(--forest);
-}
-#arrival-invite {
-  margin-top: 12px;
 }
 .invite-entry {
   display: flex;
@@ -670,40 +748,20 @@ input[type="checkbox"] {
   width: 100%;
   max-width: 60px;
 }
-@media (max-width: 680px) {
-  #arrival[open] {
+@media (max-aspect-ratio: 1 / 1), (max-width: 680px) {
+  #arrival[open]:not(.setup) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(min-content, 1fr) auto;
-    gap: 16px;
     padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   }
-  .arrival-title-art {
-    margin: clamp(8px, 10vh, 88px) 0 0 6px;
-  }
-  .arrival-title-art span {
-    font-size: clamp(42px, 14vw, 73px);
-  }
-  .arrival-content {
-    padding: 18px;
-    width: min(100%, 420px);
-    justify-self: center;
+  #arrival:not(.setup) .arrival-content {
+    grid-column: 1;
+    align-self: end;
   }
 }
 @media (max-height: 420px) {
-  .arrival-title-art {
-    margin-block: 5px;
-  }
-  .arrival-title-art svg {
-    width: 40px;
-    height: 24px;
-  }
-}
-@media (max-width: 680px) and (max-height: 420px) {
-  #arrival[open]:not(.setup):has(:is(#arrival-identity, #arrival-passkey):not([hidden])) {
-    display: block;
-  }
-  #arrival:has(:is(#arrival-identity, #arrival-passkey):not([hidden])) .arrival-title-art {
-    display: none;
+  #arrival:not(.setup) .arrival-heading {
+    position: static;
+    padding-block: 2px;
   }
 }
 

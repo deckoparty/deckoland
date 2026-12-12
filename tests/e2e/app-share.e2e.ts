@@ -87,7 +87,9 @@ test('a decorated solo village becomes shared without altering its original save
   await expect(page.locator('#worlds-solo .world-row')).toHaveCount(0);
   await expect(page.locator('#arrival-solo')).toBeHidden();
   await expect(page.locator('#arrival-new')).toBeHidden();
+  await page.locator('#open-invite').click();
   await expect(page.locator('#arrival-code')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page
     .locator('#worlds-shared')
     .getByRole('button', { name: /소나무섬/ })

@@ -9,5 +9,6 @@ test('other villages are reached from the village menu, not from inside the hous
   await page.locator('#menuToggle').click();
   await page.getByRole('button', { name: '다른 마을 가기' }).click();
   await expect(page.locator('#arrival')).toBeVisible();
-  await expect(page.locator('#arrival-code')).toBeVisible();
+  await page.getByRole('button', { name: '초대로 참가하기' }).click();
+  await expect(page.locator('#arrival-code')).toBeFocused();
 });
