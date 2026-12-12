@@ -9,10 +9,10 @@ import { BRIDGE_LANDING, HOME_SPOTS, villageMap } from '../../src/shared/village
 
 const seed = 'e9553817880e93a3b5c1113df5d3a0f5';
 
-test('v4 is selected for fresh islands but is never a migration of an earlier recipe', () => {
+test('v4 retains its original family and geometry after the switch to coastal highlands', () => {
   const inlet = mapRecipeSchema.parse({ version: 4, seed, family: 'inlet' });
   if (inlet.version !== 4) throw new Error('Expected a v4 test recipe.');
-  expect(CURRENT_ISLAND_VERSION).toBe(4);
+  expect(CURRENT_ISLAND_VERSION).toBe(5);
   expect(upgradeMap({ version: 1, seed })).toEqual({ version: 2, seed, source: 'v1' });
   expect(upgradeMap(inlet)).toBe(inlet);
   const start = loadLayout(inlet);

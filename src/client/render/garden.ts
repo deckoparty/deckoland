@@ -13,12 +13,15 @@ import {
   treeMature,
   treeObject,
 } from '../../shared/gardening';
-import { outdoorPlacementCells, outdoorSpec } from '../../shared/outdoor-catalog';
+import { type OutdoorPlacement, outdoorSpec } from '../../shared/outdoor-catalog';
+import type { Season } from '../../shared/seasons';
 import type { Point } from '../../shared/village';
 import type { Game } from '../app';
 import { paintDirtTile } from './a-grid-art';
 import { paintAWeed } from './a-surfaces';
+import { swayTree } from './a-trees';
 import { FarmPainter } from './farm-art';
+import { outdoorFrame } from './outdoor-frame';
 import { paintOutdoorFurnishing } from './outdoor-furnishing-art';
 import { paintBoulder } from './resource-art';
 import { resolveSky } from './weather';
@@ -28,10 +31,14 @@ import { buildATreeArt, buildGridArt, STAMP_FOOT } from './world-art';
 export class GardenPainter {
   private readonly ground: Phaser.GameObjects.Graphics;
   private readonly cursor: Phaser.GameObjects.Graphics;
+  private trees: Phaser.GameObjects.Image[] = [];
+  private season?: Season;
   private plants: Phaser.GameObjects.Image[] = [];
   private outdoor: Phaser.GameObjects.Image[] = [];
   private outdoorGround: GroundState['outdoor'];
   private outdoorLit = false;
+  private preview?: Phaser.GameObjects.Image;
+  private previewKey = '';
   private previous: GroundState | null = null;
   private garden: Garden | null = null;
   private nextAt = Infinity;
@@ -44,13 +51,21 @@ export class GardenPainter {
     buildGridArt(scene.textures);
   }
 
-  paint(game: Game, hover: Point | null): void {
+  paint(game: Game, dt: number, quiet: boolean, hover: Point | null): void {
     this.farm.paint(game, hover);
     const { ground } = game.state;
     const now = game.worldNow();
+    this.preview?.setVisible(false);
     const garden = game.layout.garden;
-    if (garden !== this.garden || ground !== this.previous || now >= this.nextAt)
-      this.refreshGround(garden, ground, now, !!game.layout.terrain.grid);
+    const season = game.season;
+    if (garden !== this.garden || ground !== this.previous || now >= this.nextAt || season !== this.season)
+      this.refreshGround(garden, ground, now, !!game.layout.terrain.grid, season);
+    for (const tree of this.trees) {
+      const hit = game.harvestBeat;
+      const age = hit && tree.x === hit.point.x && tree.y === hit.point.y ? game.t - hit.at : Infinity;
+      const kick = age < 0.72 ? Math.sin(age * 28) * 0.14 * Math.exp(-age * 5) : 0;
+      swayTree(tree, game.p, game.t, dt, quiet, kick);
+    }
     this.paintOutdoor(game, ground.outdoor, now);
     const { editableCell, hitObject, landAction, objectAt } = garden;
     this.cursor.clear();
@@ -66,7 +81,15 @@ export class GardenPainter {
       const index = hit >= 0 ? hit : hover ? cellAt(hover) : game.aimCell();
       if (!editableCell(index) && !objectAt(ground, index)) return;
       const { x, y } = cellCenter(index);
-      const valid = landAction(ground, game.tool, index, now) != null;
+      const action = landAction(ground, game.tool, index, now);
+      const valid = action !== null;
+      if (action && (action.op.startsWith('place-') || action.op === 'plant-tree')) {
+        const key = `${game.layout.terrain.grid ? 'a-' : ''}grid-${action.op === 'plant-tree' ? 'sapling' : game.tool}`;
+        this.showPreview(key, () =>
+          this.scene.add.image(0, 0, key).setOrigin(0.5, STAMP_FOOT).setDisplaySize(128, 128),
+        );
+        this.preview?.setPosition(x, y).setDepth(y + 0.2);
+      }
       if (game.tool === 'axe' || game.tool === 'pickaxe') {
         if (valid) {
           this.cursor.fillStyle(0xffefd0, 0.12).fillEllipse(x, y + 3, 49, 24);
@@ -87,57 +110,73 @@ export class GardenPainter {
     }
   }
 
+  private showPreview(key: string, create: () => Phaser.GameObjects.Image | undefined) {
+    if (this.previewKey !== key) {
+      this.preview?.destroy();
+      this.preview = create();
+      this.previewKey = key;
+    }
+    this.preview?.setVisible(true).setAlpha(0.55);
+  }
+
+  private outdoorImage(item: OutdoorPlacement, lit: boolean) {
+    const spec = outdoorSpec(item.id);
+    const frame = outdoorFrame(item);
+    if (!spec || !frame) return;
+    const { x, bottom, width: w, height: h } = frame;
+    const activeLight = lit && spec.use === 'light';
+    const key = `outdoor-stamp-${item.id}-${item.rotation}-${activeLight ? 'lit' : 'base'}`;
+    // Keep canvas sprites at 2× with enough headroom for tall furniture and soft shadows.
+    const sw = w + 48;
+    const sh = h + 92;
+    const foot = sh - 16;
+    if (!this.scene.textures.exists(key)) {
+      const tile = this.scene.textures.createCanvas(key, sw * 2, sh * 2);
+      if (!tile) return;
+      const ctx = tile.getContext();
+      ctx.scale(2, 2);
+      paintOutdoorFurnishing(ctx, item.id, sw / 2, foot, {
+        width: w,
+        height: h,
+        rotation: item.rotation,
+        lit: activeLight,
+      });
+      tile.refresh();
+    }
+    return this.scene.add
+      .image(x, bottom, key)
+      .setOrigin(0.5, foot / sh)
+      .setDisplaySize(sw, sh)
+      .setDepth(spec.use === 'stairs' || spec.use === 'shore' ? -9987 : bottom + 0.18);
+  }
+
   private paintOutdoor(game: Game, placements: GroundState['outdoor'], now: number): void {
-    if (!placements && !this.outdoorGround) return;
+    const preview =
+      game.outdoorMode?.id && !game.indoors && !game.modal && !game.arriving ? game.outdoorTarget()?.item : null;
+    if (!placements && !this.outdoorGround && !preview) return;
     const time = resolveSky(now, game.state).time;
     const lit = time === 'dawn' || time === 'evening' || time === 'night' || time === 'midnight';
+    if (preview) {
+      this.showPreview(`outdoor:${preview.id}:${preview.rotation}:${preview.anchor}:${lit}`, () =>
+        this.outdoorImage(preview, lit),
+      );
+    }
     if (placements !== this.outdoorGround || lit !== this.outdoorLit) {
       for (const image of this.outdoor) image.destroy();
       this.outdoor = [];
       this.outdoorGround = placements;
       this.outdoorLit = lit;
       for (const item of Object.values(placements ?? {})) {
-        const spec = outdoorSpec(item.id);
-        const cells = outdoorPlacementCells(item);
-        if (!spec || !cells?.length) continue;
-        const points = cells.map(cellCenter);
-        const left = Math.min(...points.map((p) => p.x)) - CELL_W / 2;
-        const right = Math.max(...points.map((p) => p.x)) + CELL_W / 2;
-        const top = Math.min(...points.map((p) => p.y)) - CELL_H / 2;
-        const bottom = Math.max(...points.map((p) => p.y)) + CELL_H / 2;
-        const w = right - left;
-        const h = bottom - top;
-        const activeLight = lit && spec.use === 'light';
-        const key = `outdoor-stamp-${item.id}-${item.rotation}-${activeLight ? 'lit' : 'base'}`;
-        // Keep canvas sprites at 2× with enough headroom for tall furniture and soft shadows.
-        const sw = w + 48;
-        const sh = h + 92;
-        const foot = sh - 16;
-        if (!this.scene.textures.exists(key)) {
-          const tile = this.scene.textures.createCanvas(key, sw * 2, sh * 2);
-          if (!tile) continue;
-          const ctx = tile.getContext();
-          ctx.scale(2, 2);
-          paintOutdoorFurnishing(ctx, item.id, sw / 2, foot, {
-            width: w,
-            height: h,
-            rotation: item.rotation,
-            lit: activeLight,
-          });
-          tile.refresh();
-        }
-        const image = this.scene.add
-          .image((left + right) / 2, bottom, key)
-          .setOrigin(0.5, foot / sh)
-          .setDisplaySize(sw, sh)
-          .setDepth(spec.use === 'stairs' || spec.use === 'shore' ? -9987 : bottom + 0.18);
-        this.outdoor.push(image);
+        const image = this.outdoorImage(item, lit);
+        if (image) this.outdoor.push(image);
       }
     }
     for (const image of this.outdoor) image.setVisible(!game.indoors);
   }
 
-  private refreshGround(garden: Garden, state: GroundState, now: number, newTiles: boolean): void {
+  private refreshGround(garden: Garden, state: GroundState, now: number, newTiles: boolean, season: Season): void {
+    this.season = season;
+    this.trees = [];
     const { editableCell, fruitReady, gridObjects, groundKind, objectAt, rockAt, rockCells, resourceReadyAt, WEEDS } =
       garden;
     this.garden = garden;
@@ -145,7 +184,7 @@ export class GardenPainter {
     this.nextAt = Infinity;
     this.ground.clear();
     if (newTiles) {
-      buildATreeArt(this.scene.textures);
+      buildATreeArt(this.scene.textures, season);
       if (!this.scene.textures.exists('a-stamp-weed')) {
         const texture = this.scene.textures.createCanvas('a-stamp-weed', 128, 128)!;
         paintAWeed(texture.getContext());
@@ -202,16 +241,18 @@ export class GardenPainter {
       const mature = treeMature(obj, now);
       const ready = fruitReady(state, i, now);
       const key = treeObject(obj) ? (!mature ? 'sapling' : ready ? obj.kind : `${obj.kind}-bare`) : obj.kind;
-      this.plants.push(
-        this.scene.add
-          .image(x, y, `${newTiles ? 'a-' : ''}grid-${key}`)
-          .setOrigin(0.5, STAMP_FOOT)
-          .setDisplaySize(
-            newTiles && treeObject(obj) && mature ? 139 : 128,
-            newTiles && treeObject(obj) && mature ? 151 : 128,
-          )
-          .setDepth(obj.kind === 'mat' ? -9988 : y + 0.2),
-      );
+      const tall = treeObject(obj) && mature;
+      const artKey = `${newTiles ? 'a-' : ''}grid-${key}${newTiles && tall ? `-${season}` : ''}`;
+      const sprite = this.scene.add
+        .image(x, y, artKey)
+        .setOrigin(0.5, STAMP_FOOT)
+        .setDisplaySize(
+          newTiles && treeObject(obj) && mature ? 139 : 128,
+          newTiles && treeObject(obj) && mature ? 151 : 128,
+        )
+        .setDepth(obj.kind === 'mat' ? -9988 : y + 0.2);
+      this.plants.push(sprite);
+      if (tall) this.trees.push(sprite);
       if (treeObject(obj) && !mature) this.nextAt = Math.min(this.nextAt, obj.made + TREE_GROW_MS);
       else if (treeObject(obj) && !ready) this.nextAt = Math.min(this.nextAt, obj.picked + FRUIT_GROW_MS);
     }

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Season } from '../../shared/seasons';
 import { A_STAMPS, paintAProp } from './a-furniture';
 import { paintATree } from './a-trees';
 
@@ -247,7 +248,7 @@ function mailbox(g: CanvasRenderingContext2D): void {
 }
 
 /** A small red mailbox on a slender post, keeping the original ground anchor. */
-function curbMailbox(g: CanvasRenderingContext2D): void {
+export function curbMailbox(g: CanvasRenderingContext2D): void {
   ellipse(g, 66, 104, 10, 2.8, '#55653735');
   g.fillStyle = '#80644b';
   g.beginPath();
@@ -330,12 +331,12 @@ export function buildGridArt(textures: Phaser.Textures.TextureManager): void {
   }
 }
 
-export function buildATreeArt(textures: Phaser.Textures.TextureManager): void {
-  if (textures.exists('a-grid-apple')) return;
+export function buildATreeArt(textures: Phaser.Textures.TextureManager, season: Season): void {
+  if (textures.exists(`a-grid-apple-${season}`)) return;
   for (const kind of ['apple', 'orange'] as const) {
     for (const ready of [true, false]) {
-      const tile = textures.createCanvas(`a-grid-${kind}${ready ? '' : '-bare'}`, W * 2, W * 2)!;
-      paintATree(tile.getContext(), W * 2, W * 2, kind, kind === 'apple' ? 971 : 1673, ready);
+      const tile = textures.createCanvas(`a-grid-${kind}${ready ? '' : '-bare'}-${season}`, W * 2, W * 2)!;
+      paintATree(tile.getContext(), W * 2, W * 2, kind, kind === 'apple' ? 971 : 1673, ready, STAMP_FOOT, season);
       tile.refresh();
     }
   }

@@ -33,6 +33,13 @@
   width: 100%;
   height: 100%;
 }
+.th-meadow {
+  object-fit: cover;
+}
+.title-house:not([data-season="winter"]) :is(.th-santa, .th-winter),
+.title-house[data-season="winter"] .th-bloom {
+  display: none;
+}
 .title-house {
   position: relative;
   pointer-events: none;
@@ -112,20 +119,24 @@ html.app #title-worlds {
 .title-tap {
   margin: 0;
   min-height: 44px;
-  padding: 0 14px;
-  border: 0;
+  padding: 0 32px;
+  border: 3px solid #fff8da;
   border-radius: 999px;
-  background: transparent;
-  color: #fff;
-  font-size: clamp(14px, 2vw, 20px);
-  font-weight: 850;
-  letter-spacing: 0.32em;
-  text-shadow:
-    0 2px 0 #3f2e20,
-    0 0 14px #3f2e2066;
-  animation:
-    title-fade 0.5s ease 1.9s both,
-    title-blink 1.8s ease-in-out 2.4s infinite;
+  background: #236449;
+  color: #fffbe3;
+  box-shadow:
+    0 4px #274c3b,
+    0 8px 16px #52453530;
+  font-size: clamp(16px, 2vw, 19px);
+  font-weight: 800;
+  animation: title-fade 0.35s ease 0.35s both;
+}
+.title-tap:hover {
+  background: #287757;
+}
+.title-tap:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px #274c3b;
 }
 #title-worlds {
   min-height: 44px;
@@ -135,7 +146,6 @@ html.app #title-worlds {
   background: var(--paper);
   color: #59432e;
 }
-/* Keep the compact hint borderless until it receives keyboard focus. */
 html.app .title-tap:focus-visible {
   outline: 2px solid var(--paper);
   outline-offset: 3px;
@@ -146,16 +156,12 @@ html.app .title-tap:focus-visible {
 .title-screen:focus-visible {
   outline: none;
 }
-@keyframes title-blink {
-  50% {
-    opacity: 0.25;
-  }
-}
 @media (max-aspect-ratio: 1 / 1) {
   .title-screen {
     container-type: inline-size;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-block: max(var(--edge-top), 7vh) max(var(--edge-bottom), 6vh);
     align-content: center;
     gap: 2vh;
   }
@@ -178,7 +184,7 @@ html.app .title-tap:focus-visible {
     grid-row: 3;
     justify-self: center;
   }
-  /* 앱 창(세로): 로고·집·"TAP TO START" 를 전체적으로 조금 아래로 내리고, 문구는 맨 아래에서 띄운다. */
+  /* 앱 창에서도 아래쪽 여백을 남긴다. */
   html.app .title-screen {
     padding-top: calc(var(--edge-top) + 5vh);
   }
@@ -452,7 +458,7 @@ html.app .title-tap:focus-visible {
     transform: scale(1.06);
   }
 }
-/* First-time players keep the snowy meadow; only the logo and house leave. */
+/* First-time players keep the seasonal meadow; only the logo and house leave. */
 .title-screen.setup-mode :is(.title-house, .title-side) {
   pointer-events: none;
   animation: title-away 0.45s ease both;
@@ -489,7 +495,7 @@ html.app .title-tap:focus-visible {
   display: none;
 }
 
-/* First launch: the snowy meadow, a big live preview of your Decko on the left, name and colour on the right. */
+/* First launch: the seasonal meadow, a big live preview of your Decko on the left, name and colour on the right. */
 .chip-options {
   display: flex;
   flex-wrap: wrap;

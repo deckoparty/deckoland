@@ -21,7 +21,7 @@ export function visibleLine(a: Point, b: Point, walkable = clear): boolean {
   return true;
 }
 
-/** Grid BFS from the nearest walkable cell to `origin`, then a line-of-sight smoothing pass. */
+/** Find a connected grid route, then remove waypoints only where a direct walk is legal. */
 export function plan(
   origin: Point,
   goal: Point,
@@ -48,15 +48,33 @@ export function plan(
     walkableCells[i] = pass ? 1 : 2;
     return pass;
   };
+  // Search outwards from the requested point. Testing reachability in
+  // row order can trace thousands of long segments before finding the cell
+  // right under the player's feet. Keep the old row-major tie break.
   const closest = (g: Point): number => {
+    const col = Math.min(nx - 1, Math.max(0, Math.floor((g.x - X_MIN) / GRID)));
+    const row = Math.min(ny - 1, Math.max(0, Math.floor((g.y - Y_MIN) / GRID)));
     let best = -1;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < n; i++) {
+    let limit = Infinity;
+    const consider = (x: number, y: number) => {
+      if (!inside(x, y)) return;
+      const i = x + y * nx;
       const q = cell(i);
-      const l = distance(g, q);
-      if (l < bestDistance && canVisit(i) && (!edge || g !== origin || edge(g, q))) {
-        best = i;
-        bestDistance = l;
+      const d = distance(g, q);
+      if (d > limit || (d === limit && i >= best) || !canVisit(i)) return;
+      if (edge && g === origin && !edge(g, q)) return;
+      best = i;
+      limit = d;
+    };
+    consider(col, row);
+    for (let r = 1; r < Math.max(nx, ny) && limit >= (r - 0.5) * GRID; r++) {
+      for (let offset = -r; offset <= r; offset++) {
+        consider(col + offset, row - r);
+        consider(col + offset, row + r);
+        if (Math.abs(offset) < r) {
+          consider(col - r, row + offset);
+          consider(col + r, row + offset);
+        }
       }
     }
     return best;
@@ -67,8 +85,26 @@ export function plan(
   if (start < 0 || end < 0) return [];
 
   const prev = new Int32Array(n).fill(-1);
-  const queue = [start];
-  prev[start] = start;
+  // On flat islands keep the original FIFO traversal and unit step costs.
+  // Elevation checks are more expensive. A* orders the same eight neighbours
+  // by the minimum remaining travel cost (10 axial, 14 diagonal). Integer
+  // priorities only grow, so a bucket queue suffices. Never skip edge tests.
+  const cost = new Int32Array(n).fill(-1);
+  const layers: number[][] = [];
+  const remaining = (i: number) => {
+    if (!edge) return 0;
+    const x = Math.abs((i % nx) - (end % nx));
+    const y = Math.abs(Math.floor(i / nx) - Math.floor(end / nx));
+    return Math.max(x, y) * 10 + Math.min(x, y) * 4;
+  };
+  const push = (i: number, via: number, d: number) => {
+    prev[i] = via;
+    cost[i] = d;
+    const priority = d + remaining(i);
+    layers[priority] ??= [];
+    layers[priority].push(i);
+  };
+  push(start, start, 0);
   const dirs: [number, number][] = [
     [1, 0],
     [-1, 0],
@@ -79,21 +115,25 @@ export function plan(
     [1, -1],
     [-1, -1],
   ];
-  for (let k = 0; k < queue.length && prev[end]! < 0; k++) {
-    const u = queue[k]!;
-    const x = u % nx;
-    const y = Math.floor(u / nx);
-    for (const [dx, dy] of dirs) {
-      if (!inside(x + dx, y + dy)) continue;
-      const v = u + dx + dy * nx;
-      const q = cell(v);
-      if (prev[v]! >= 0 || !canVisit(v) || (edge && !edge(cell(u), q))) continue;
-      // Diagonal steps may not cut a corner between two blocked cells.
-      if (dx !== 0 && dy !== 0) {
-        if (!canVisit(u + dx) || !canVisit(u + dy * nx)) continue;
+  search: for (let f = remaining(start); f < layers.length; f++) {
+    const layer = layers[f];
+    if (!layer) continue;
+    // Moving toward the goal can append to this very layer.
+    for (const u of layer) {
+      if (cost[u]! + remaining(u) !== f) continue; // a shorter route superseded this entry
+      if (u === end) break search;
+      const x = u % nx,
+        y = Math.floor(u / nx);
+      for (const [dx, dy] of dirs) {
+        if (!inside(x + dx, y + dy)) continue;
+        const v = u + dx + dy * nx;
+        const diagonal = dx !== 0 && dy !== 0;
+        const d = cost[u]! + (edge ? (diagonal ? 14 : 10) : 1);
+        if ((cost[v]! >= 0 && cost[v]! <= d) || !canVisit(v)) continue;
+        if (diagonal && (!canVisit(u + dx) || !canVisit(u + dy * nx))) continue;
+        if (edge && !edge(cell(u), cell(v))) continue;
+        push(v, u, d);
       }
-      prev[v] = u;
-      queue.push(v);
     }
   }
   if (prev[end]! < 0) return [];

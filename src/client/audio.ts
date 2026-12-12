@@ -13,6 +13,24 @@ export class Sound {
     return this.enabled;
   }
 
+  // Short mallet notes. Scheduling against the audio clock keeps the intervals steady on a busy frame.
+  chime(notes: readonly number[]): void {
+    const ctx = this.ctx;
+    if (!this.enabled || !ctx || ctx.state !== 'running') return;
+    for (const [i, hz] of notes.entries()) {
+      const at = ctx.currentTime + i * 0.087;
+      const voice = ctx.createOscillator();
+      const gain = ctx.createGain();
+      voice.frequency.setValueAtTime(hz, at);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.038, at + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.39);
+      voice.connect(gain).connect(ctx.destination);
+      voice.start(at);
+      voice.stop(at + 0.4);
+    }
+  }
+
   beep(hz = 0, duration = 0.045): void {
     if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
     const o = this.ctx.createOscillator();

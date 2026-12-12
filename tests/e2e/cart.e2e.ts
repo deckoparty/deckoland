@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { pickPlace } from './map-input';
 
 async function tapWorld(page: Page, x: number, y: number) {
   const point = await page.evaluate(
@@ -22,10 +23,10 @@ async function stride(page: Page, key: string, ms: number): Promise<number> {
   return Math.hypot(after.x - before.x, after.y - before.y);
 }
 
-/** Picks a map destination the way the other island tests do: Enter, then wait for the walk. */
+/** Pick a place on the island and wait for the actual walk. */
 async function walkTo(page: Page, name: string) {
   await page.locator('#mapButton').click();
-  await page.locator(`[data-panel="map"] [data-go="${name}"]`).press('Enter');
+  await pickPlace(page, name);
   await expect(page.getByRole('dialog', { name: '섬 지도' })).toBeHidden();
   await page.waitForFunction(
     (name) => {

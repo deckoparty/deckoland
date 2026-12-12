@@ -90,6 +90,7 @@ interface ShapeArt {
   body: HTMLCanvasElement[];
   grips: { left: number; right: number; y: number }[];
   face: HTMLCanvasElement;
+  glasses: HTMLCanvasElement;
   litFace: HTMLCanvasElement;
   tone: number;
 }
@@ -167,6 +168,37 @@ export class ActorArt {
       asleep.strokeStyle = '#311a0d';
       asleep.lineWidth = 5;
       const glance = Math.round(w * (s.tail === 'left' ? 0.035 : 0.085));
+      // Lens centres travel with this exact two-eye pose, including skewed faces.
+      const glasses = canvas(w, h);
+      const lenses = eyes.map((eye) => ({
+        x: eye.x + glance + eye.canvas.width / 2,
+        y: eye.y + eye.canvas.height / 2,
+      }));
+      const [left, right] = [lenses[0]!, lenses[1]!];
+      const span = Math.hypot(right.x - left.x, right.y - left.y);
+      glasses.translate((left.x + right.x) / 2, (left.y + right.y) / 2);
+      glasses.rotate(Math.atan2(right.y - left.y, right.x - left.x));
+      glasses.strokeStyle = '#553931';
+      glasses.lineWidth = 4.5;
+      const radius = span * 0.395;
+      glasses.beginPath();
+      glasses.moveTo(radius - span / 2, 0);
+      glasses.quadraticCurveTo(0, -6, span / 2 - radius, 0);
+      glasses.stroke();
+      for (const side of [-1, 1]) {
+        const x = (side * span) / 2;
+        glasses.fillStyle = '#fffce522';
+        glasses.beginPath();
+        glasses.arc(x, 0, radius, 0, Math.PI * 2);
+        glasses.fill();
+        glasses.stroke();
+        glasses.beginPath();
+        glasses.arc(x, 0, radius * 0.77, 3.6, 4.43);
+        glasses.strokeStyle = '#fff6ccb0';
+        glasses.stroke();
+        glasses.strokeStyle = '#553931';
+      }
+      textures.addCanvas(`glasses-${kind}`, glasses.canvas);
       for (const eye of eyes) {
         face.drawImage(eye.canvas, eye.x + glance, eye.y);
         lit.drawImage(eye.canvas, eye.x + glance, eye.y);
@@ -205,6 +237,7 @@ export class ActorArt {
           return { left: left / w, right: right / w, y: row / h };
         }),
         face: face.canvas,
+        glasses: glasses.canvas,
         litFace: lit.canvas,
         tone: total / count,
       });
@@ -245,6 +278,7 @@ export class ActorArt {
       face: `eyes-${kind}${lit ? '-lit' : ''}`,
       asleep: `asleep-${kind}${lit ? '-lit' : ''}`,
       atlas: texture.canvas,
+      glasses: shape.glasses,
       eyes: lit ? shape.litFace : shape.face,
     };
   }

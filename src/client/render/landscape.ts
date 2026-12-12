@@ -6,6 +6,7 @@ import { HUT_ART, HUT_FOOTPRINT } from '../../shared/hut';
 import { HARBOR, HARBOR_ART, houseBox } from '../../shared/island';
 import type { Rect } from '../../shared/map';
 import { type Shrub, shrubContact } from '../../shared/scenery';
+import type { Season } from '../../shared/seasons';
 import { legacyTerrain, riverEdges, type Terrain } from '../../shared/terrain';
 import { type Point, villageMap } from '../../shared/village';
 import { BRIDGE_LANDING } from '../../shared/walkable';
@@ -24,7 +25,7 @@ import {
 } from './a-house';
 import { paintAPalm } from './a-palm';
 import { paintAShrub, paintASurface } from './a-surfaces';
-import { paintATree } from './a-trees';
+import { paintATree, swayTree } from './a-trees';
 import { AWaterMotion } from './a-water-motion';
 import { CAMERA_SEA_MARGIN } from './camera';
 import { grain as random, Surf, seaFloor, shoreDetails } from './coast';
@@ -363,6 +364,8 @@ export class Landscape {
   private readonly houses: Phaser.GameObjects.Image[] = [];
   private readonly houseShadows: Phaser.GameObjects.Image[] = [];
   private readonly homeTextures: Partial<Record<HouseShape, Partial<Record<Roof, HomeTextures>>>> = {};
+  private readonly trees: { image: Phaser.GameObjects.Image; redraw: () => void }[] = [];
+  private walker?: Point;
   private readonly shrubs: { prop: Shrub; image: Phaser.GameObjects.Image; wobble: number; charge: number }[] = [];
 
   private readonly images: Phaser.GameObjects.Image[] = [];
@@ -371,7 +374,7 @@ export class Landscape {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly terrain: Terrain,
-    private winter = false,
+    private season: Season,
   ) {
     this.floor = meadow(scene.textures);
     const { x, y, w, h } = villageMap.bounds;
@@ -379,7 +382,11 @@ export class Landscape {
     this.coast = { x: x - margin, y: y - margin, w: w + 2 * margin, h: h + 2 * margin };
     if (terrain.elevation) {
       const { blueprint } = terrain.elevation;
-      this.terrace = makeTerraceArt(blueprint.heightAt, blueprint.canWalkEdge);
+      this.terrace = makeTerraceArt(
+        terrain.elevation.cliffs ? blueprint.gradeAt : blueprint.heightAt,
+        blueprint.canWalkEdge,
+        terrain.elevation.cliffs,
+      );
     }
     this.add('island-floor', this.coast, GROUND, (g) => this.drawFloor(g), 1);
     const grid = terrain.grid;
@@ -530,15 +537,29 @@ export class Landscape {
         const w = portrait === 'palm' ? Math.max(118, r * 4.22) : r * 4.45;
         const h = portrait === 'palm' ? Math.max(160, r * 5.6) : r * (portrait === 'pine' ? 5.95 : 5.37);
         const foot = portrait === 'palm' ? 0.85 : 0.84;
-        this.add(
-          `a-${portrait}-${i}`,
+        const key = `a-${portrait}-${i}`;
+        const draw = (g: CanvasRenderingContext2D, sw: number, sh: number) =>
+          portrait === 'palm'
+            ? paintAPalm(g, sw, sh, 31 + i * 91)
+            : paintATree(g, sw, sh, portrait, 29 + i * 37, false, foot, this.season);
+        const image = this.add(
+          key,
           { x: tx - w / 2, y: ty - h * foot, w: Math.round(w), h: Math.round(h) },
           ty + r * 0.19,
-          (g, sw, sh) =>
-            portrait === 'palm'
-              ? paintAPalm(g, sw, sh, 31 + i * 91)
-              : paintATree(g, sw, sh, portrait, 29 + i * 37, false, foot),
-        );
+          draw,
+        )
+          .setOrigin(0.5, foot)
+          .setPosition(tx, ty);
+        this.trees.push({
+          image,
+          redraw: () => {
+            const texture = this.scene.textures.get(key) as Phaser.Textures.CanvasTexture;
+            const g = texture.getContext();
+            g.clearRect(0, 0, image.displayWidth, image.displayHeight);
+            draw(g, image.displayWidth, image.displayHeight);
+            texture.refresh();
+          },
+        });
         continue;
       }
       const w = r * 3.6;
@@ -615,7 +636,7 @@ export class Landscape {
   private drawFloor(g: CanvasRenderingContext2D): void {
     if (this.terrain.grid) {
       const { grid, elevation } = this.terrain;
-      paintGridIsland(g, this.coast, grid, this.winter);
+      paintGridIsland(g, this.coast, grid, this.season, this.terrain.places);
       if (elevation && this.terrace) {
         g.save();
         g.translate(-this.coast.x, -this.coast.y);
@@ -659,16 +680,21 @@ export class Landscape {
     texture.refresh();
   }
 
-  setWinter(winter: boolean): void {
-    if (winter === this.winter) return;
-    this.winter = winter;
+  private get winter(): boolean {
+    return this.season === 'winter';
+  }
+
+  setSeason(season: Season): void {
+    if (season === this.season) return;
+    this.season = season;
+    for (const tree of this.trees) tree.redraw();
     const texture = this.scene.textures.get('island-floor') as Phaser.Textures.CanvasTexture;
     const g = texture.getContext();
     g.clearRect(0, 0, texture.width, texture.height);
     this.drawFloor(g);
     texture.refresh();
     this.drawTurfShade(this.scene.textures.get('turf-tone') as Phaser.Textures.CanvasTexture);
-    this.shopCap.setVisible(winter);
+    this.shopCap.setVisible(this.winter);
   }
 
   /** The painted building and its entrance, not the empty grass around its shadow. */
@@ -695,7 +721,9 @@ export class Landscape {
     this.current?.paint(time, view, quiet);
   }
 
-  rustle(actors: Point[], dt: number, quiet: boolean): void {
+  rustle(actors: Point[], dt: number, quiet: boolean, time: number): void {
+    this.walker = actors[0];
+    if (this.walker) for (const { image } of this.trees) swayTree(image, this.walker, time, dt, quiet);
     for (const item of this.shrubs) {
       const contact = actors.find(({ x, y }) => shrubContact(item.prop, x, y) < 1);
       const wind = contact ? Math.sign(item.prop.x - contact.x || 1) * 0.095 : 0;
@@ -716,6 +744,15 @@ export class Landscape {
   setHouse(slot: number, visible: boolean, selection: string | undefined, alpha: number, shape?: HouseShape): void {
     const image = this.houses[slot];
     if (!image) return;
+    const player = this.walker;
+    if (
+      player &&
+      player.y < image.depth &&
+      player.y > image.y - 2 &&
+      player.x > image.x + 8 &&
+      player.x < image.x + image.displayWidth - 8
+    )
+      alpha *= 0.43;
     const cap = this.houseCaps[slot]!;
     if (visible) {
       const { facade, snow } = this.houseTexturesFor(slot, selection, shape);

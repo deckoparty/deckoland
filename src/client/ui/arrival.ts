@@ -380,7 +380,7 @@ export function arrival(
     game.arriving = true;
     const screen = el('title');
     screen.hidden = false;
-    mountTitleArt(painter);
+    mountTitleArt(painter, game.season);
     buttonEl('title-start').focus({ preventScroll: true });
     let started = false;
     const go = async (): Promise<void> => {

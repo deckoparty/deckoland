@@ -6,8 +6,11 @@ import type { Game } from '../app';
 import type { HouseShape } from './a-house';
 import { type ActorArt, avatarSize } from './actor-art';
 import { frameFor, SPRITES } from './atlas';
+import { ButterflyFlight } from './butterflies';
+import { fieldLife, harvest, sparkle } from './field-life';
 import { paintFishing } from './fishing-art';
 import { outdoorFurnishingThumbnail } from './outdoor-furnishing-art';
+import type { Sky } from './weather';
 
 export interface View {
   vw: number;
@@ -24,6 +27,7 @@ type HouseArt = (canvas: HTMLCanvasElement, slot: number, roof: string, shape?: 
 
 export class PropsPainter {
   private c: CanvasRenderingContext2D | null = null;
+  private readonly butterflies = new ButterflyFlight();
   private art: ActorArt | null = null;
   private houseArt?: HouseArt;
   private gridArt?: (key: string) => HTMLCanvasElement | null;
@@ -118,19 +122,23 @@ export class PropsPainter {
   private accessory(x: number, y: number, kind: string, k = 1): void {
     const c = this.c!;
     if (kind === 'leaf') {
-      this.ell(x + 4 * k, y - 2 * k, 5 * k, 2.6 * k, '#73974d');
-      this.ell(x - 2 * k, y, 4 * k, 2 * k, '#a4bb5a');
+      c.save();
+      c.translate(x, y);
+      c.scale(k, k);
+      c.strokeStyle = '#3d6237';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(0, 6);
+      c.quadraticCurveTo(0, 1, 1, -2);
+      c.stroke();
+      c.rotate(-0.6);
+      this.ell(6, 1, 6.8, 3.8, '#47753e');
+      this.ell(6, 0, 6, 2.9, '#afe35b');
+      c.rotate(1.12);
+      this.ell(-4, 2, 5.3, 3.15, '#457944');
+      this.ell(-4, 1, 4.8, 2.7, '#80c345');
+      c.restore();
     } else if (kind === 'flower') this.flower(x + 2 * k, y, '#ffe8aa');
-    else if (kind === 'glasses') {
-      c.strokeStyle = '#5b4531';
-      c.lineWidth = k * 1.4;
-      for (const a of [-1, 1]) {
-        c.beginPath();
-        c.arc(x + a * 8 * k, y + 9 * k, 5 * k, 0, Math.PI * 2);
-        c.stroke();
-      }
-      this.rr(x - 3 * k, y + 8 * k, 6 * k, k, k, '#5b4531');
-    }
   }
 
   /** Paints reusable world sprites. The caller places their foot point in the depth-sorted scene. */
@@ -233,17 +241,21 @@ export class PropsPainter {
     const x = (canvas.width - w) / 2;
     const y = (canvas.height - h) * 0.6;
     this.art?.portrait(c, key, color, x, y, w, h);
-    this.accessory(x + w * 0.48, y + 10, hat, canvas.width / 80);
+    if (hat === 'glasses' && this.art) c.drawImage(this.art.sprite(key, color).glasses, x, y, w, h);
+    else this.accessory(x + w * 0.55, y, hat, canvas.width / 80);
     this.c = previous;
   }
 
-  paint(game: Game, view: View): void {
+  paint(game: Game, view: View, sky: Sky): void {
     const c = this.c;
     if (!c) return;
     c.clearRect(0, 0, view.vw, view.vh);
     c.save();
     c.scale(view.scale, view.scale);
     c.translate(-view.cam.x, -view.cam.y);
+    fieldLife(c, game, view, sky);
+    this.butterflies.paint(c, game, view);
+    harvest(c, game, view.quiet);
 
     for (const home of villageMap.homes) {
       const i = home.slot;
@@ -264,30 +276,26 @@ export class PropsPainter {
     if (!game.arriving && !game.indoors && game.idle !== 'sleeping' && game.tool === 'rod')
       paintFishing(c, game.p, game.heading, game.state.fishing, game.fishingReel, game.worldNow(), game.t, view.quiet);
 
-    if (game.target && game.idle !== 'going-home') {
-      const g = game.route.at(-1) ?? game.target.goal;
-      const zz = 0.77 + 0.23 * Math.sin(game.t * 7) ** 2;
-      c.strokeStyle = '#fff7d7';
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.ellipse(g.x, g.y, 10 * zz, 6 * zz, 0, 0, Math.PI * 2);
-      c.stroke();
-    }
-
-    if (!view.quiet) {
+    if (!view.quiet)
       for (const f of game.fx) {
-        const q = f.life / f.duration;
+        const resource = f.kind === 'wood' || f.kind === 'stone';
+        const delay = resource ? 0.13 : 0;
+        const q = (f.life - delay) / (f.duration - delay);
+        if (q < 0) continue;
+        const x = f.x + f.dx * q,
+          y = f.y + f.dy * q - 17 * Math.sin(Math.PI * q);
+        c.save();
         c.globalAlpha = 1 - q;
-        this.ell(
-          f.x + f.dx * q,
-          f.y + f.dy * q - 17 * Math.sin(Math.PI * q),
-          f.kind === 'water' ? 2.3 : 3.4,
-          3.4,
-          f.kind === 'water' ? '#aaf4ee' : f.kind === 'stone' ? '#c0c4b4' : f.kind === 'wood' ? '#dabb88' : '#fff1a6',
-        );
-        c.globalAlpha = 1;
+        if (f.kind === 'bloom') sparkle(c, x, y, 4.7);
+        else if (f.kind === 'water') this.ell(x, y, 2.3, 3.4, '#aaf4ee');
+        else {
+          c.translate(x, y);
+          c.rotate(q * 7 + f.dx);
+          c.fillStyle = f.kind === 'wood' ? '#eeb877' : '#c0c4b4';
+          c.fillRect(-3, -2, 7, 4);
+        }
+        c.restore();
       }
-    }
 
     // Climbers are up the acorn tree, not on the path: the tree says who is climbing it.
     const climbers = [...game.peers.values()].filter((m) => m.climb && !m.busy).map((m) => m.name);

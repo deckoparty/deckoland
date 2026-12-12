@@ -404,15 +404,56 @@
 .mini-map span {
   padding: 2px 0 0;
 }
-.map-panel canvas {
+#stopWalk:not([hidden]) {
+  position: absolute;
+  top: var(--edge-top);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 5px 4px 17px;
+  background: #fff7df;
+  color: #3d533a;
+  border: 2px solid #fffdf5;
+  border-radius: 24px;
+  box-shadow: 0 3px #9d855d6e;
+  font-size: 14px;
+  font-weight: 750;
+}
+#stopWalk span + span {
+  background: #29644e;
+  color: #fffae1;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+@media (max-width: 880px) {
+  #stopWalk:not([hidden]) {
+    top: calc(var(--edge-top) + 51px);
+    width: max-content;
+    max-width: var(--safe-width);
+  }
+}
+#drawer:has(.map-panel:not([hidden])) {
+  width: min(724px, var(--safe-width), calc((100dvh - var(--edge-top) - var(--edge-bottom) - 86px) * 1.64));
+}
+#drawer:has(.map-panel:not([hidden])) .panel {
+  padding: clamp(10px, 2.6vw, 18px);
+}
+.map-panel #fullMap {
+  display: block;
   width: 100%;
   height: auto;
-  display: block;
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: crosshair;
+  touch-action: manipulation;
 }
-.map-panel nav {
-  margin-top: 9px;
+.map-panel #fullMap:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 .bag-items {
   display: grid;
@@ -575,8 +616,17 @@
   .mini-map canvas {
     width: 86px;
   }
-  #stage #note {
-    bottom: calc(var(--edge-bottom) + 118px);
+  #stage:not(.in-focus) #note {
+    bottom: calc(var(--edge-bottom) + 212px);
+    max-width: min(var(--safe-width), 320px);
+    word-break: keep-all;
+  }
+}
+@media (max-width: 660px) and (max-height: 530px) {
+  #stage:not(.in-focus) #note {
+    bottom: auto;
+    top: calc(var(--edge-top) + 57px);
+    max-width: min(290px, var(--safe-width));
   }
 }
 @media (max-width: 660px) and (max-height: 300px) {
@@ -603,6 +653,7 @@
   background: var(--leaf);
 }
 #note {
+  pointer-events: none;
   position: absolute;
   left: var(--edge-left);
   right: var(--edge-right);

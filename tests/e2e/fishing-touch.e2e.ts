@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickPlace } from './map-input';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
 
@@ -6,7 +7,7 @@ test('a phone tap can reel on the big bite without moving the quiet camera', asy
   await page.goto('/?test');
   await expect(page.locator('#loading')).toBeHidden();
   await page.getByRole('button', { name: '전체 지도 열기' }).tap();
-  await page.getByRole('button', { name: '남쪽 해안' }).tap();
+  await pickPlace(page, 'south', true);
   await page.waitForFunction(() => window.deckoTest.get().p.y > 1170 && window.deckoTest.get().route === 0, null, {
     timeout: 25_000,
   });

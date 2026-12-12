@@ -1,4 +1,4 @@
-import { CELL_H, CELL_W, COLS, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
+import { CELL_H, CELL_W, COLS, cellAt, NORTH_ROWS, SOUTH_ROWS, WEST_COLS, X0 } from './grid';
 import { HARBOR, onIsland } from './island';
 import type { Point } from './map';
 import { villageMap } from './village';
@@ -23,10 +23,51 @@ const VECTORS = [
   [-1, 0],
   [0, -1],
 ] as const;
+export type GridArc = { inside: number; outside: number; points: readonly Point[] };
+type ShapeOptions = { smooth?: boolean; arc?: (part: GridArc) => void };
+
+// A closed cubic spline over the contour, not a rounded rectangle per cell.
+// Smooth the control polygon first so diagonal runs have one continuous
+// tangent. Each span still belongs to exactly one adjacent pair of cells.
+function curvedRing(chain: Edge[], arc?: ShapeOptions['arc']): Point[] {
+  const n = chain.length;
+  const control = chain.map((p, i) => {
+    const before = chain[(i + n - 1) % n]!,
+      after = chain[(i + 1) % n]!;
+    const blend = (a: number, b: number, c: number) => (a + 5 * b + c) / 7;
+    return { x: X0 + CELL_W * blend(before.x, p.x, after.x), y: CELL_H * blend(before.y, p.y, after.y) };
+  });
+  const ring: Point[] = [];
+  const steps = 7;
+  for (let i = 0; i < n; i++) {
+    const a = control[(i + n - 1) % n]!,
+      b = control[i]!,
+      c = control[(i + 1) % n]!,
+      d = control[(i + 2) % n]!;
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps,
+        s = 1 - t;
+      const at = (a: number, b: number, c: number, d: number) =>
+        (s ** 3 * a + (4 - 6 * t * t + 3 * t ** 3) * b + (4 - 6 * s * s + 3 * s ** 3) * c + t ** 3 * d) / 6;
+      ring.push({ x: at(a.x, b.x, c.x, d.x), y: at(a.y, b.y, c.y, d.y) });
+    }
+  }
+  if (arc)
+    for (const [i, e] of chain.entries()) {
+      const [dx, dy] = VECTORS[e.dir]!;
+      const cell = (side: number) =>
+        cellAt({ x: X0 + (e.x + (dx - dy * side) / 2) * CELL_W, y: (e.y + (dy + dx * side) / 2) * CELL_H });
+      const points = ring.slice(i * steps, (i + 1) * steps);
+      points.push(ring[((i + 1) * steps) % ring.length]!);
+      arc({ inside: cell(1), outside: cell(-1), points });
+    }
+  return ring;
+}
+
 const stride = (COLS + WEST_COLS + 2) * 4;
 // Grid vertices trace the land/water border; the same rounded contour is
 // rasterized by Phaser and bucketed for point tests in client and Worker.
-export function gridShape(sample: (x: number, y: number) => boolean): GridShape {
+export function gridShape(sample: (x: number, y: number) => boolean, options: ShapeOptions = {}): GridShape {
   const cells = new Set<number>();
   const cellKey = (col: number, row: number) => row * stride + col;
   for (let row = -NORTH_ROWS; row < SOUTH_ROWS; row++)
@@ -60,6 +101,10 @@ export function gridShape(sample: (x: number, y: number) => boolean): GridShape 
       if (!next) throw new Error('Open grid terrain contour');
       edge = next;
     } while (edge !== start);
+    if (options.smooth) {
+      rings.push(curvedRing(chain, options.arc));
+      continue;
+    }
     const ring: Point[] = [];
     const radius = 16;
     for (const [i, point] of chain.entries()) {
@@ -79,12 +124,13 @@ export function gridShape(sample: (x: number, y: number) => boolean): GridShape 
     }
     rings.push(ring);
   }
+  const band = options.smooth ? 6 : CELL_H;
   const rows = new Map<number, [Point, Point][]>();
   for (const ring of rings) {
     for (const [i, a] of ring.entries()) {
       const b = ring[(i + 1) % ring.length]!;
       if (a.y === b.y) continue;
-      for (let row = Math.floor(Math.min(a.y, b.y) / CELL_H); row <= Math.floor(Math.max(a.y, b.y) / CELL_H); row++) {
+      for (let row = Math.floor(Math.min(a.y, b.y) / band); row <= Math.floor(Math.max(a.y, b.y) / band); row++) {
         const bucket = rows.get(row) ?? [];
         bucket.push([a, b]);
         rows.set(row, bucket);
@@ -96,7 +142,7 @@ export function gridShape(sample: (x: number, y: number) => boolean): GridShape 
     rings,
     contains(x, y) {
       let inside = false;
-      for (const [a, b] of rows.get(Math.floor(y / CELL_H)) ?? [])
+      for (const [a, b] of rows.get(Math.floor(y / band)) ?? [])
         if (a.y > y !== b.y > y && x < a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)) inside = !inside;
       return inside;
     },

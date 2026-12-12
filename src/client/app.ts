@@ -77,11 +77,13 @@ import { createNpc, NPC_DECKOS, NPC_HOME_SLOTS, type NpcState, stepNpc } from '.
 import { type OutdoorId, type OutdoorRotation, outdoorPlacementCells, outdoorSpec } from '../shared/outdoor-catalog';
 import { canSpend, keepExistingTools, type Pocket, settlePocket, starterPocket } from '../shared/pocket';
 import type { ChatEntry, Presence, SelfState, WorldState } from '../shared/protocol';
-import { islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
+import { islandDay, islandSeason, SEASON_NAMES, type Season, type SeasonSetting, validSeason } from '../shared/seasons';
 import { buyItem, purchaseMessage } from '../shared/shop';
 import { type Point, villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { Sound } from './audio';
+import { ButterflyWalk, WINGS } from './butterfly-walk';
+import { previewPrefix } from './preview-mode';
 import { readSolo, type SoloSave } from './solo-save';
 import { el } from './ui/dom';
 import { plan } from './world';
@@ -269,7 +271,10 @@ export class Game {
   /** Foot position in world pixels. */
   p: Point = { x: 468, y: 472 };
   route: Point[] = [];
-  target: { goal: Point; action: (() => void) | null } | null = null;
+  target: { goal: Place; action: (() => void) | null; started: number } | null = null;
+  readonly butterflies = new ButterflyWalk();
+  private walkKey = '';
+  harvestBeat?: { at: number; point: Point; op: string; fruit?: 'apple' | 'orange' };
   idle: 'awake' | 'sleeping' | 'going-home' = 'awake';
   /** On my cart in this world; a live-only state that never goes into saves. */
   riding = false;
@@ -297,7 +302,7 @@ export class Game {
   vx = 0;
   vy = 0;
   fx: Fx[] = [];
-  lastStep = 0;
+
   netStatus: NetStatus = 'solo';
   retryCount = 0;
   retryTimer = 0;
@@ -982,8 +987,14 @@ export class Game {
     return Math.hypot(this.p.x - q.x, this.p.y - q.y);
   }
 
+  stopRoute(): void {
+    this.route = [];
+    this.target = null;
+    this.vx = this.vy = 0;
+  }
+
   /** Walks to a spot, then runs an action. */
-  go(goal: Point, action: (() => void) | null = null): boolean {
+  go(goal: Place, action: (() => void) | null = null): boolean {
     this.cancelFishing();
     if (this.indoors) {
       this.notice('먼저 집에서 나와 주세요.');
@@ -991,7 +1002,7 @@ export class Game {
     }
     const movement = this.elevationMovement();
     this.route = plan(this.p, goal, (x, y) => this.isClear(x, y), movement?.segment);
-    this.target = this.route.length ? { goal, action } : null;
+    this.target = this.route.length ? { goal, action, started: this.t } : null;
     if (!this.route.length) this.notice('그쪽으로는 걸어갈 수 없어요.');
     return !!this.route.length;
   }
@@ -1120,6 +1131,7 @@ export class Game {
 
   tendedFarm(op: string, index: number): void {
     const p = cellCenter(index);
+    this.harvestBeat = { at: this.t, point: p, op };
     if (op === 'water') {
       this.toolGesture = { tool: 'watering', at: this.t, point: p };
       this.burst(p.x, p.y, 'water');
@@ -1302,15 +1314,23 @@ export class Game {
     if (this.outdoorMode) {
       const index = cellAt(point);
       this.outdoorMode.index = index;
-      this.route = [];
-      this.target = null;
-      if (index >= 0 && this.distanceTo(point) > REACH) {
-        const spot = cellCenter(index);
+      this.stopRoute();
+      if (index < 0) return true;
+      const spot = cellCenter(index);
+      const target = this.outdoorTarget(index)!;
+      const blocks = target.op === 'place-outdoor' && target.item && outdoorSpec(target.item.id)?.blocking;
+      const onFootprint = (p: Point) =>
+        blocks &&
+        target.cells.some((id) => {
+          const tile = cellCenter(id);
+          return Math.abs(p.x - tile.x) <= CELL_W / 2 + 8 && Math.abs(p.y - tile.y) <= CELL_H / 2 + 8;
+        });
+      if (this.distanceTo(spot) > REACH || onFootprint(this.p)) {
         const bearing = Math.atan2(this.p.y - spot.y, this.p.x - spot.x);
         for (const offset of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) {
           const angle = bearing + offset;
           const stand = { x: spot.x + 52 * Math.cos(angle), y: spot.y + 52 * Math.sin(angle) };
-          if (this.isClear(stand.x, stand.y) && this.go(stand)) break;
+          if (!onFootprint(stand) && this.isClear(stand.x, stand.y) && this.go(stand)) break;
         }
       }
       return true;
@@ -1358,7 +1378,7 @@ export class Game {
               x: spot.x + ((this.p.x - spot.x) * 35) / d,
               y: spot.y + ((this.p.y - spot.y) * 35) / d,
             };
-      this.go(this.isClear(stand.x, stand.y) ? stand : spot, () => this.tend(action));
+      this.go({ ...(this.isClear(stand.x, stand.y) ? stand : spot), label: action.label }, () => this.tend(action));
     }
     return true;
   }
@@ -1421,13 +1441,20 @@ export class Game {
   toolGesture?: ToolGesture;
 
   tended(op: string, index: number): void {
+    const tree = op === 'fruit' ? this.layout.garden.objectAt(this.state.ground, index) : null;
+    const p = cellCenter(index);
+    this.harvestBeat = {
+      at: this.t,
+      point: p,
+      op,
+      fruit: tree?.kind === 'apple' || tree?.kind === 'orange' ? tree.kind : undefined,
+    };
     if (op === 'place-outdoor' || op === 'lift-outdoor') {
       const target = this.outdoorTarget();
       if (target?.op === op && target.index === index) this.cancelOutdoor();
       this.sound.beep(op === 'place-outdoor' ? 450 : 510, 0.07);
       return;
     }
-    const p = cellCenter(index);
     const resource = gatherKind(op);
     if (resource) {
       this.toolGesture = { tool: resource === 'stone' ? 'pickaxe' : 'axe', at: this.t, point: p };
@@ -1436,9 +1463,10 @@ export class Game {
       return;
     }
     if (op === 'till') this.toolGesture = { tool: 'hoe', at: this.t, point: p };
-    if (p && (op === 'fruit' || op === 'reap')) this.burst(p.x, p.y - (op === 'fruit' ? 32 : 4), 'bloom');
+    if (op === 'reap') this.burst(p.x, p.y - 4, 'bloom');
     this.restAt = this.t;
-    this.sound.beep(op === 'reap' || op === 'fruit' ? 570 : 330, 0.06);
+    if (op === 'fruit' || op === 'reap') this.sound.chime([523, 784]);
+    else this.sound.beep(330, 0.06);
   }
 
   fishingReel?: { line: Fishing; caught: boolean; at: number };
@@ -1773,12 +1801,69 @@ export class Game {
     if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message));
   }
 
+  stepButterflies(dt: number, held: boolean): void {
+    const walk = this.butterflies;
+    if (
+      this.arriving ||
+      this.hut ||
+      this.climb ||
+      this.indoors ||
+      this.modal ||
+      this.friendChat ||
+      this.idle !== 'awake' ||
+      !this.walkKey ||
+      (this.owner && (!this.worldReady || this.netStatus !== 'online'))
+    ) {
+      walk.pause();
+      return;
+    }
+    const event = walk.step(
+      {
+        feet: this.p,
+        places: this.places,
+        day: islandDay(this.worldNow()),
+        dt,
+        still:
+          !held &&
+          !this.walked &&
+          !this.route.length &&
+          !this.state.fishing &&
+          !this.outdoorMode &&
+          !this.farmSelection,
+      },
+      this.t,
+    );
+    if (!event) return;
+    const saved = storeObject(this.walkKey, walk.page);
+    if (event === 'met') {
+      this.sound.chime([587, 740, 880]);
+      const name = WINGS[walk.lastGuest]!.name;
+      this.notice(
+        walk.together
+          ? '세 마리가 모였어요! 함께 집까지 걸어가요.'
+          : `${name}가 따라와요. 다른 꽃밭에서도 잠시 멈춰 보세요.`,
+      );
+    } else if (event === 'home') {
+      this.sound.chime([523, 659, 784, 1046]);
+      this.notice('세 나비가 창가에 자리를 잡았어요.');
+    }
+    if (!saved) this.notice('나비 산책 기록을 이 기기에 저장하지 못했어요.');
+  }
+
   /** Points `home` and `pot` at my house and stands me at the door. */
   setSlot(n: number): void {
+    this.harvestBeat = undefined;
     this.resetIdle();
     this.autoWorking = false;
     this.homePaidAt = 0;
     this.slot = Number.isInteger(n) && villageMap.homes[n] ? n : 0;
+    const world = this.soloId
+      ? `solo:${this.soloId}`
+      : this.owner && this.activeRoom
+        ? `shared:${this.activeRoom}:${this.slot}`
+        : '';
+    this.walkKey = world ? `${previewPrefix}deckoland-butterflies:${world}` : '';
+    this.butterflies.restore(this.walkKey ? loadObject(this.walkKey) : {});
     this.places.home = { ...this.homePlace(this.slot), label: '내 집' };
     this.places.pot = { ...this.potPlace(this.slot), label: '화분 자리' };
     this.p = this.layout.walking.arrival(this.places.home!);

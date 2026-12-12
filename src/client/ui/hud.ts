@@ -45,7 +45,7 @@ import {
   QUICK_COUNT,
   resourceArt,
 } from './inventory';
-import { mapClick, mapGoalAt, paintMap } from './island-map';
+import { mapClick, mapGoalAt, moveMapFocus, paintMap } from './island-map';
 import { villageMail } from './mail';
 import { drawFarmProduceIcon, drawFarmShopIcon, drawShopIcon } from './shop-icons';
 import { toolArt } from './tool-art';
@@ -91,7 +91,7 @@ export interface Hud {
 }
 
 export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => void, enterWorld: () => void): Hud {
-  const dockButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-go]')];
+  const map = canvasEl('fullMap');
   const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-tool]')];
   let input: Input;
   let backToMenu = false;
@@ -197,7 +197,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     cell.button.append(key);
     cell.button.onclick = () => useSlot(i);
     slotNav.append(cell.button);
-    return { ...cell, key };
+    return cell;
   });
   const bagCells = Array.from({ length: BAG_SIZE }, (_, i) => {
     const cell = itemCell();
@@ -457,10 +457,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       return;
     }
     readSlots();
-    for (const [i, cell] of hotbar.entries()) {
-      drawCell(cell, i, true);
-      cell.key.hidden = !slots[i];
-    }
+    for (const [i, cell] of hotbar.entries()) drawCell(cell, i, true);
     if (game.modal !== 'bag') return;
     const pages = Math.max(1, Math.ceil((slots.length - QUICK_COUNT) / POCKET_ROWS));
     pocketPage = Math.min(pages - 1, pocketPage);
@@ -897,8 +894,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     game.cancelOutdoor();
     game.cancelFishing();
     if (name !== 'bag') game.farmSelection = null;
-    game.route = [];
-    game.target = null;
+    game.stopRoute();
     if (game.friendChat) toggleChat();
     backToMenu = name !== 'menu' && (backToMenu || game.modal === 'menu');
     game.modal = name;
@@ -928,7 +924,10 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       drawBag();
       drawOutdoorLift();
     }
-    if (name === 'map') paintMap(canvasEl('fullMap'), game, true);
+    if (name === 'map') {
+      delete map.dataset.focus;
+      paintMap(map, game, true);
+    }
     if (name === 'shop') {
       shopSignature = '';
       el('shopReceipt').textContent = '';
@@ -1038,7 +1037,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       selectEl('cameraRange').value = game.state.cameraRange;
     }
     if (!drawer.open) drawer.showModal();
-    buttonEl('closeModal').focus();
+    (name === 'map' ? map : buttonEl('closeModal')).focus();
   }
 
   function syncUnread(): void {
@@ -1069,8 +1068,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     fitChat();
     if (game.friendChat) {
       input.clear();
-      game.route = [];
-      game.target = null;
+      game.stopRoute();
       drawLog();
       (compose ? chatInput : buttonEl('chatClose')).focus({ preventScroll: true });
     } else {
@@ -1277,11 +1275,12 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       game.sound.beep(490, 0.06);
     }
   };
-  for (const b of dockButtons)
-    b.addEventListener('click', () => {
-      closePanel();
-      game.go(game.places[b.dataset.go!]!);
-    });
+  const stop = buttonEl('stopWalk');
+  stop.onclick = () => {
+    game.stopRoute();
+    stop.hidden = true;
+    focusCanvas();
+  };
   for (const b of toolButtons) b.addEventListener('click', () => equip(b.dataset.tool as Tool));
   buttonEl('islandBagButton').onclick = buttonEl('bagButton').onclick = () => openPanel('bag');
   buttonEl('dockBag').onclick = () => openPanel('bag');
@@ -1290,13 +1289,18 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   const syncDockTool = setupAppDock(game, equip, closePanel);
   buttonEl('forecastButton').onclick = () => openPanel('forecast');
   buttonEl('mapButton').onclick = () => openPanel('map');
-  canvasEl('fullMap').onclick = (e) => {
-    const map = canvasEl('fullMap');
-    // A click on a name or its marker means that place, even where the ground itself cannot be walked.
-    const goal = mapGoalAt(map, game, mapClick(map, e));
-    if (!goal) return;
+  function walkFromMap(goal: Point | null) {
+    if (game.modal !== 'map' || game.indoors || !goal) return;
     closePanel();
     game.go(goal);
+  }
+  map.onclick = (e) => walkFromMap(mapGoalAt(map, game, mapClick(map, e)));
+  map.onkeydown = (e) => {
+    if (e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat && map.dataset.focus) walkFromMap(game.places[map.dataset.focus]!);
+    } else if (moveMapFocus(map, game, e.key)) e.preventDefault();
   };
   buttonEl('menuToggle').onclick = () => openPanel('menu');
   buttonEl('menuBack').onclick = () => openPanel('menu');
@@ -1630,6 +1634,7 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     el('wallet').textContent = String(game.state.coins);
     el('coinCount').textContent = String(game.state.coins);
+    // The date follows the live island clock even when previewing another season.
     const { season, day } = sky.calendar;
     const dateLabel = `${SEASON_NAMES[season]} ${day}일`;
     const seasonLabel = el('seasonLabel');
@@ -1718,8 +1723,17 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     el('equipped').textContent = TOOL_LABEL[game.tool];
     drawSlots();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === game.tool));
+    stop.hidden =
+      !game.target ||
+      game.arriving ||
+      game.idle !== 'awake' ||
+      game.friendChat ||
+      !!game.modal ||
+      game.indoors ||
+      game.t - game.target.started < 0.34;
+    if (!stop.hidden) el('walkingTo').textContent = game.target?.goal.label ?? '걷는 중';
     paintMap(canvasEl('miniMap'), game, false);
-    if (game.modal === 'map') paintMap(canvasEl('fullMap'), game, true);
+    if (game.modal === 'map') paintMap(map, game, true);
     if (game.modal === 'bag') {
       drawBag();
       drawOutdoorLift();
@@ -1770,9 +1784,6 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       }
       el('xpFill').parentElement?.setAttribute('aria-valuenow', String(Math.round((into / need) * 100)));
     }
-    for (const b of dockButtons) b.disabled = game.indoors;
-    // The hut door stays shut in a shared village, so the map does not offer the walk there.
-    buttonEl('mapHut').hidden = !!game.owner;
     if (game.toastUntil && Date.now() > game.toastUntil) {
       const note = el('note');
       note.textContent = '';

@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
+import { pickPlace } from './map-input';
 
 test('A preview creates a separate island, places and reloads joined dirt, and renders an interactive map', async ({
   page,
@@ -78,7 +79,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
 
   const navigate = async (name: 'plaza' | 'home' | 'south') => {
     await page.click('#mapButton');
-    await page.locator(`[data-panel="map"] [data-go="${name}"]`).click();
+    await pickPlace(page, name);
     await page.waitForFunction(
       (name) => {
         const { p, route } = window.deckoTest.get();
@@ -160,7 +161,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
   await expect(page.locator('#fullMap')).toBeVisible();
   await page.screenshot({ path: info.outputPath('a-island-map.png'), animations: 'disabled' });
 
-  await page.locator('[data-panel="map"] [data-go="plaza"]').click();
+  await pickPlace(page, 'plaza');
   await page.waitForFunction(
     () => {
       const { p, route } = window.deckoTest.get();
@@ -170,7 +171,7 @@ test('A preview creates a separate island, places and reloads joined dirt, and r
     { timeout: 18_000 },
   );
   await page.click('#mapButton');
-  await page.locator('[data-panel="map"] [data-go="south"]').click();
+  await pickPlace(page, 'south');
   await page.waitForFunction(
     () => {
       const { p, route } = window.deckoTest.get();

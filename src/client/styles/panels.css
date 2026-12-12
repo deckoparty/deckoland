@@ -106,22 +106,15 @@ dialog[open] {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.menu-places,
 .menu-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px 9px;
 }
-.menu-places {
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--paper-2);
-}
 .menu-actions {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: var(--card-space);
 }
-.menu-places button,
 .menu-actions button {
   text-align: left;
   min-height: 44px;
@@ -138,11 +131,6 @@ dialog[open] {
 .menu-actions button {
   background: #fcf6e3;
 }
-.menu-places button::after {
-  content: "›";
-  color: var(--ink-soft);
-}
-.menu-places button:hover,
 #villageShare {
   color: #2d5440;
   background: #e4ebd6;

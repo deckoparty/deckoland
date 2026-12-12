@@ -47,9 +47,9 @@ function tileNoise(x: number, y: number, columns: number, rows: number, seed: nu
 }
 
 const pigments = {
-  grass: { color: [163, 183, 120], strength: [0.96, 0.86, 0.75], grid: [5, 4], seed: 163 },
+  grass: { color: [161, 195, 115], strength: [0.96, 0.86, 0.75], grid: [5, 4], seed: 163 },
   sand: { color: [232, 215, 174], strength: [0.71, 0.79, 0.88], grid: [4, 4], seed: 463 },
-  water: { color: [126, 183, 185], strength: [0.64, 0.83, 0.92], grid: [3, 4], seed: 867 },
+  water: { color: [98, 183, 188], strength: [0.64, 0.83, 0.92], grid: [3, 4], seed: 867 },
 } as const;
 
 const winterPigments = {
@@ -89,7 +89,7 @@ function paintField(g: CanvasRenderingContext2D, kind: Surface, width: number, h
       const broad = tileNoise(u + 0.082, v + 0.117, grid[0], grid[1], seed);
       const fine = tileNoise(u, v, 11, 9, seed + 777);
       const grain = tileNoise(u + 0.043, v, 31, 29, seed + 329);
-      const tone = broad * (kind === 'grass' ? 13 : 9) + fine * (kind === 'water' ? 2.0 : 4.1) + grain * 1.35;
+      const tone = broad * (kind === 'grass' ? 18 : 11) + fine * (kind === 'water' ? 2.0 : 4.1) + grain * 1.35;
       const i = (y * width + x) * 4;
       field.data[i] = color[0] + tone * strength[0];
       field.data[i + 1] = color[1] + tone * strength[1];
@@ -160,10 +160,10 @@ export function paintAWeed(g: CanvasRenderingContext2D): void {
   g.beginPath();
   g.ellipse(64, 95, 22, 6, 0, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#789353';
+  g.fillStyle = '#397754';
   blade(g, 62, 96, 44, 72, 4.8);
   blade(g, 66, 95, 78, 70, 3.9);
-  g.fillStyle = '#91a763';
+  g.fillStyle = '#639247';
   blade(g, 64, 95, 60, 63, 4.8);
   blade(g, 69, 95, 86, 81, 3.8);
 }
@@ -246,10 +246,10 @@ export function paintAShrub(g: CanvasRenderingContext2D, w: number, h: number, s
   body.bezierCurveTo(50, 53, 34, 48, 27, 49);
   body.quadraticCurveTo(15, 50, 12, 44);
   body.closePath();
-  g.fillStyle = '#759459';
+  g.fillStyle = '#397659';
   g.fill(body);
   g.clip(body);
-  g.fillStyle = '#8ea768';
+  g.fillStyle = '#649c5e';
   g.beginPath();
   g.moveTo(9, 35);
   g.bezierCurveTo(11, 15, 56, 7, 67, 19);
@@ -258,5 +258,15 @@ export function paintAShrub(g: CanvasRenderingContext2D, w: number, h: number, s
   g.bezierCurveTo(53, 42, 43, 36, 38, 38);
   g.bezierCurveTo(26, 43, 15, 40, 9, 35);
   g.fill();
+  g.fillStyle = '#94bd69';
+  for (const [x, y] of [
+    [23, 30],
+    [42, 23 - lift],
+    [53, 26 - lift],
+    [69, 32],
+  ] as const) {
+    blade(g, x, y, x - 6, y - 4, 2);
+    blade(g, x + 1, y, x + 6, y - 6, 1.9);
+  }
   g.restore();
 }

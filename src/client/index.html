@@ -36,7 +36,7 @@
         <div class="title-side">
           <h1 aria-label="DECKOLAND"><span style="--i:0">D</span><span style="--i:1">E</span><span style="--i:2">C</span><span style="--i:3">K</span><span style="--i:4">O</span><span style="--i:5">L</span><span style="--i:6">A</span><span style="--i:7">N</span><span style="--i:8">D</span></h1>
           <div class="title-actions">
-            <button id="title-start" type="button" class="title-tap" aria-label="시작하기">TAP TO START</button>
+            <button id="title-start" type="button" class="title-tap" aria-label="시작하기">시작하기</button>
             <button id="title-worlds" type="button">월드 목록</button>
           </div>
         </div>
@@ -102,6 +102,9 @@
             <button class="hudbtn green">보내기</button>
           </form>
         </section>
+        <button type="button" id="stopWalk" aria-keyshortcuts="Escape" hidden>
+          <span id="walkingTo"></span><span>멈추기</span>
+        </button>
         <div id="note" role="status" aria-live="polite"></div>
         <div id="spaceEvent" class="field-note" role="status" aria-live="polite" hidden></div>
         <div id="joystick" aria-hidden="true"><i id="joystickNub"></i></div>
@@ -124,9 +127,9 @@
             <button type="button" data-tool="path" aria-label="흙길" aria-keyshortcuts="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 9-6 9 6-9 6zm0 4 9 5 9-5M8 12h2m4 0h2"/></svg><kbd aria-hidden="true">3</kbd></button>
             <button type="button" data-tool="rod" aria-label="낚싯대" aria-keyshortcuts="7" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C8 11 13 7 20 5v10a2 2 0 0 1-4 0m-9 1 2 2"/></svg><kbd aria-hidden="true">7</kbd></button>
             <div id="quickSlots" class="quick-slots" role="group" aria-label="빠른 슬롯" hidden></div>
-            <button id="bagButton" type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
+            <button id="bagButton" type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
           </nav>
-          <button id="islandBagButton" hidden type="button" aria-label="앱 모음" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2.6" fill="#ba9160" stroke="#6a5945" stroke-width="1.6"/><rect x="18" y="5" width="9" height="9" rx="2.6" fill="#7ab98d" stroke="#4d6f58" stroke-width="1.6"/><rect x="5" y="18" width="9" height="9" rx="2.6" fill="#e8a46a" stroke="#8b5a35" stroke-width="1.6"/><rect x="18" y="18" width="9" height="9" rx="2.6" fill="#f4d890" stroke="#765c3b" stroke-width="1.6"/></svg><kbd aria-hidden="true">Q</kbd></button>
+          <button id="islandBagButton" hidden type="button" aria-label="보관함" aria-keyshortcuts="Q" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#654229" stroke-linejoin="round" stroke-width="1.6"><path d="M11 8V6C11 1 21 1 21 6V8" fill="none"/><path d="M5 14Q5 5 16 5T27 14L28 25Q28 29 23 29H9Q4 29 4 25Z" fill="#c78047"/><path d="M5 15Q4 6 16 6T27 15L16 19Z" fill="#f3b85f"/><rect x="8" y="19" width="16" height="7" rx="2" fill="#e4974c"/><rect x="14" y="15" width="4" height="6" rx="1" fill="#fff0a6"/></svg><kbd aria-hidden="true">Q</kbd></button>
         </div>
 
         <section id="outdoorControls" class="outdoor-controls glass" aria-label="마을 배치" hidden>
@@ -386,13 +389,7 @@
 
           <div data-panel="map" class="map-panel" hidden>
             <h2>섬 지도</h2>
-            <canvas id="fullMap" width="670" height="460" aria-label="섬 지형과 현재 위치"></canvas>
-            <nav class="menu-places" aria-label="지도에서 걸어서 이동">
-              <button data-go="north">북쪽 숲</button><button data-go="south">남쪽 해안</button>
-              <button data-go="west">서쪽 모래톱</button><button data-go="trail">과수원</button>
-              <button data-go="home">내 집</button><button data-go="plaza">광장</button>
-              <button id="mapHut" data-go="hut">뱀 오두막</button><button data-go="climb">도토리나무</button>
-            </nav>
+            <canvas id="fullMap" width="670" height="408" tabindex="0" role="group" aria-label="섬 지도. 방향키로 장소를 고르고 Enter로 걸어가세요." aria-live="polite"></canvas>
           </div>
 
           <div data-panel="harbor" hidden>
@@ -559,8 +556,8 @@
             <section class="set-group">
               <h3>조작</h3>
               <dl class="set-keys">
-                <dt>키보드</dt><dd>WASD 이동 · E 행동 · / 채팅 · Q 가방 · M 메뉴</dd>
-                <dt>게임패드</dt><dd>스틱 이동 · A 행동 · LB/RB 도구 · 메뉴 버튼</dd>
+                <dt>키보드</dt><dd>WASD 이동 · E 행동 · N 지도 · Esc 멈추기 · Q 보관함 · / 채팅 · M 메뉴</dd>
+                <dt>게임패드</dt><dd>스틱 이동 · A 행동 · B 멈추기 · LB/RB 도구</dd>
               </dl>
             </section>
             <section class="set-group">

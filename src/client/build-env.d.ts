@@ -43,6 +43,7 @@ interface DeckoTestSnapshot {
   owner: string | null;
   netStatus: string;
   route: number;
+  butterflies: import('./butterfly-walk').WalkPage;
   idle: 'awake' | 'sleeping' | 'going-home';
   autoWorking: boolean;
   riding: boolean;

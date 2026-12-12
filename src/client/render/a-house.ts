@@ -8,11 +8,11 @@ export const HOUSE_SHAPES = HOME_STYLES;
 export type HouseShape = HomeStyle;
 
 export const ROOFS = {
-  original: ['#65746b', '#4d5d58'],
-  coral: ['#a77761', '#816054'],
-  mint: ['#748a71', '#58705e'],
-  blue: ['#637989', '#4d5e6c'],
-  plum: ['#877486', '#6d5d70'],
+  original: ['#476f70', '#2d4e52'],
+  coral: ['#d17352', '#8e433a'],
+  mint: ['#60946c', '#3d675a'],
+  blue: ['#577da0', '#394c6a'],
+  plum: ['#ab7288', '#6d475f'],
 } as const;
 
 type Roof = keyof typeof ROOFS;
@@ -42,7 +42,7 @@ const RETURN_X = 12;
 const RETURN_Y = -17;
 const EAVE = 6;
 const FASCIA = 5;
-const PLASTER = { wall: '#ead9b9', side: '#c0ab8b' };
+const PLASTER = { wall: '#ffdfac', side: '#c38963' };
 const TIMBER = { wall: '#c8a476', side: '#a98256' };
 const OCCLUSION_INK = ['#000', '#000'] as const;
 
@@ -211,6 +211,35 @@ function paintVolume(g: CanvasRenderingContext2D, volume: Volume, colors?: RoofC
     const plane = [start, end, back, [start[0] + RETURN_X, start[1] + backY]] as const;
     poly(g, face, plane);
     if (i > 1) poly(g, '#22262124', plane);
+    const count = Math.ceil((end[0] - start[0]) / 13);
+    for (let j = 1; j < count; j++) {
+      const [x, y] = edgePoint(start, end, ((end[0] - start[0]) * j) / count);
+      poly(g, '#142b3836', [
+        [x, y],
+        [x + RETURN_X, y + backY],
+        [x + RETURN_X + 1.4, y + backY],
+        [x + 1.4, y],
+      ]);
+      poly(g, '#fffbcd36', [
+        [x - 1.4, y],
+        [x + RETURN_X - 1.4, y + backY],
+        [x + RETURN_X, y + backY],
+        [x, y],
+      ]);
+    }
+    const band = (k: number, d: number, ink: string) => {
+      const x = k * RETURN_X,
+        y = k * backY;
+      poly(g, ink, [
+        [start[0] + x, start[1] + y],
+        [end[0] + x, end[1] + y],
+        [end[0] + x, end[1] + y + d],
+        [start[0] + x, start[1] + y + d],
+      ]);
+    };
+    band(0.95, 1.8, '#fffbd95e');
+    band(0.45, 1.3, '#0a263833');
+    band(0.06, 1, '#fafbd73b');
     poly(g, edge, [start, end, [end[0], end[1] + FASCIA], [start[0], start[1] + FASCIA]]);
     if (i === eaves.length - 1) poly(g, edge, [end, back, [back[0], back[1] + FASCIA], [end[0], end[1] + FASCIA]]);
   }
@@ -218,10 +247,26 @@ function paintVolume(g: CanvasRenderingContext2D, volume: Volume, colors?: RoofC
 
 function paintWindow(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   rect(g, '#7e6b51', x - 3, y - 3, w + 6, h + 6);
-  rect(g, '#efdbac', x, y, w, h);
-  rect(g, '#dbc394', x, y + h * 0.63, w, h * 0.37);
-  rect(g, '#9e8461', x + w * 0.5 - 1.25, y, 2.5, h);
-  rect(g, '#ba9e75', x - 5, y + h + 2, w + 10, 3.5);
+  rect(g, '#92c5ba', x, y, w, h);
+  rect(g, '#ffeb9b', x, y + h * 0.53, w, h * 0.47);
+  poly(g, '#fff2cc', [
+    [x, y],
+    [x + 10, y],
+    [x + 4, y + h * 0.6],
+    [x + 7, y + h],
+    [x, y + h],
+  ]);
+  poly(g, '#fff2cc', [
+    [x + w, y],
+    [x + w - 9, y],
+    [x + w - 4, y + h * 0.6],
+    [x + w - 6, y + h],
+    [x + w, y + h],
+  ]);
+  rect(g, '#916039', x, y + h * 0.44, w, 2);
+  rect(g, '#916039', x + w * 0.5 - 1.25, y, 2.5, h);
+  rect(g, '#a26845', x - 5, y + h + 2, w + 10, 3.5);
+  rect(g, '#ffd493', x - 5, y + h + 1, w + 10, 1.5);
 }
 
 function shutter(g: CanvasRenderingContext2D, x: number, y: number): void {
@@ -233,8 +278,13 @@ function shutter(g: CanvasRenderingContext2D, x: number, y: number): void {
 function entry(g: CanvasRenderingContext2D, door: number, shop = false): void {
   const top = shop ? 95 : 81;
   rect(g, '#735e47', door - 18.5, top, 37, FOUNDATION - top);
-  rect(g, shop ? '#758679' : '#b58c5f', door - 14.5, top + 4, 29, FOUNDATION - top - 4);
-  rect(g, '#efdbac', door - 8, top + 8, 16, shop ? 11 : 14);
+  rect(g, shop ? '#477f76' : '#b66740', door - 14.5, top + 4, 29, FOUNDATION - top - 4);
+  for (let x = -8; x <= 8; x += 8) rect(g, '#572d2933', door + x, top + 4, 1.25, FOUNDATION - top - 5);
+  rect(g, '#815439', door - 10, top + 6, 20, shop ? 14 : 18);
+  rect(g, '#ffdf89', door - 8, top + 8, 16, shop ? 11 : 14);
+  rect(g, '#99633e', door - 1, top + 8, 2, shop ? 11 : 14);
+  rect(g, '#99633e', door - 8, top + 14, 16, 1.5);
+  rect(g, '#e59756', door - 11, FOUNDATION - 6, 22, 2);
   rect(g, '#6f5844', door + 7, top + (shop ? 23 : 29), 2.5, 7);
   poly(g, '#cbbda0', [
     [door - 18, 134],
@@ -243,6 +293,40 @@ function entry(g: CanvasRenderingContext2D, door: number, shop = false): void {
     [door - 20, 138],
   ]);
   rect(g, '#a69a80', door - 20, 138, 40, 5);
+}
+
+function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, ink: string): void {
+  const points: Point[] = [];
+  for (let i = 0; i < 12; i++) points.push([x + Math.cos((i * Math.PI) / 6) * r, y + Math.sin((i * Math.PI) / 6) * r]);
+  poly(g, ink, points);
+}
+
+export function chimney(shape: HouseShape): Point {
+  switch (shape) {
+    case 'shed':
+      return [133, 25];
+    case 'split':
+      return [54, 12];
+    case 'porch':
+      return [87, 17];
+    default:
+      return [48, 18];
+  }
+}
+
+function flowerBox(g: CanvasRenderingContext2D, x: number, y: number) {
+  rect(g, '#6c4939', x - 17, y, 34, 9);
+  rect(g, '#bd684b', x - 16, y + 1, 32, 6);
+  rect(g, '#f79861', x - 18, y, 36, 2);
+  for (let i = 0; i < 7; i++) {
+    const u = x - 15 + 5 * i,
+      v = y - 2 - (i % 3);
+    dot(g, u, v, 4.3, i % 2 ? '#447557' : '#65944d');
+    if (i % 2) {
+      dot(g, u, v - 3, 3.6, i === 3 ? '#ff7763' : '#fff4d5');
+      dot(g, u, v - 3, 1.4, '#f6b231');
+    }
+  }
 }
 
 /** The cast shadow stays under the depth-sorted facade. */
@@ -289,7 +373,21 @@ export function paintAHouse(
 ): void {
   g.save();
   g.scale(w / WIDTH, h / HEIGHT);
+  const [cx, cy] = chimney(shape);
+  rect(g, '#b57051', cx - 6, cy, 13, 34);
+  rect(g, '#83483a', cx + 3, cy, 5, 34);
+  rect(g, '#ffc283', cx - 6, cy + 9, 9, 2);
+  rect(g, '#8e5341', cx - 9, cy - 1, 19, 6);
+  rect(g, '#d88a5c', cx - 9, cy - 1, 14, 4);
   for (const volume of MASSING[shape]) paintVolume(g, volume, colors);
+  for (const x of [26, 151]) rect(g, '#71423547', x, shape === 'porch' ? 83 : 76, 3, shape === 'porch' ? 48 : 55);
+  if (shape === 'gable' || shape === 'porch') {
+    const mid = shape === 'gable' ? 82 : 62;
+    dot(g, mid, 63, 10, '#ad7149');
+    dot(g, mid, 63, 7.4, '#ffeb9d');
+    rect(g, '#a26c46', mid - 7, 62, 14, 2);
+    rect(g, '#a26c46', mid - 1, 56, 2, 14);
+  }
   if (shape === 'shed' || shape === 'porch') {
     const [leftTop, rightTop] = shape === 'shed' ? [66, 72] : [82, 82];
     rect(g, '#e2c69c', 98, leftTop, 5, FOUNDATION - leftTop);
@@ -298,11 +396,24 @@ export function paintAHouse(
   const glassX = shape === 'split' ? 49 : 46;
   const glassY = shape === 'porch' ? 91 : 88;
   paintWindow(g, glassX, glassY, 34, 22);
-  if (shape === 'split') {
+  flowerBox(g, glassX + 17, glassY + 27);
+  if (shape === 'split' || shape === 'gable') {
     shutter(g, glassX - 12, glassY - 3);
     shutter(g, glassX + 37, glassY - 3);
   }
-  entry(g, doorMix * WIDTH);
+  const door = doorMix * WIDTH;
+  entry(g, door);
+  dot(g, door + 8, 113, 2.6, '#efad49');
+  dot(g, door + 7.5, 112, 1.2, '#fff9bc');
+  const lx = door - 25;
+  rect(g, '#654537', lx - 1, 86, 2, 7);
+  rect(g, '#704b3f', lx - 4.5, 91, 9, 13);
+  rect(g, '#ffdc76', lx - 3, 93, 6, 8);
+  poly(g, '#45635b', [
+    [lx - 6, 92],
+    [lx, 86],
+    [lx + 6, 92],
+  ]);
   g.restore();
 }
 
@@ -326,12 +437,13 @@ export function paintAShop(
   rect(g, '#b47d60', door + 38, 106, 9, 11);
   rect(g, '#948f64', door + 49, 109, 8, 8);
 
-  rect(g, '#bda481', door - 19, 70, 38, 14);
-  g.fillStyle = '#4d4538';
-  g.font = 'bold 10px system-ui';
+  rect(g, '#79462f', door - 21, 62, 42, 20);
+  rect(g, '#975635', door - 20, 63, 40, 16);
+  g.fillStyle = '#fff2bf';
+  g.font = 'bold 12px system-ui';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('상점', door, 77);
+  g.fillText('상점', door, 72);
 
   // A broad fabric canopy reads as a shop without competing with the roof plane.
   rect(g, '#54463029', left, 93, right - left, 6);
@@ -341,6 +453,18 @@ export function paintAShop(
     [right + 4, 86],
     [left + 4, 86],
   ]);
-  rect(g, '#617768', left, 93, right - left, 4);
+  for (let i = 0; i < 11; i++) {
+    const x = left + i * 8;
+    poly(g, i % 2 ? '#ffe7b7' : '#ea7853', [
+      [x, 93],
+      [x + 8, 93],
+      [x + 12, 83],
+      [x + 4, 83],
+    ]);
+    const ink = i % 2 ? '#f5d89f' : '#ba5041';
+    rect(g, ink, x, 93, 8, 2);
+    dot(g, x + 4, 94, 4, ink);
+  }
+  flowerBox(g, door + 42, 124);
   g.restore();
 }

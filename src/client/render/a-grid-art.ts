@@ -1,7 +1,9 @@
 import { CELL_H, CELL_W } from '../../shared/grid';
 import type { GridShape, GridTerrain } from '../../shared/grid-terrain';
-import type { Rect } from '../../shared/map';
+import type { Point, Rect } from '../../shared/map';
+import type { Season } from '../../shared/seasons';
 import { paintASurface } from './a-surfaces';
+import { scatterMeadow } from './meadow';
 
 export function traceGrid(g: CanvasRenderingContext2D, shape: GridShape): void {
   g.beginPath();
@@ -56,7 +58,14 @@ function tile(kind: 'grass' | 'sand' | 'water', size: number, winter: boolean): 
   return sheet;
 }
 
-export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: GridTerrain, winter = false): void {
+export function paintGridIsland(
+  g: CanvasRenderingContext2D,
+  box: Rect,
+  grid: GridTerrain,
+  season: Season,
+  places: Readonly<Record<string, Point>>,
+): void {
+  const winter = season === 'winter';
   const grass = g.createPattern(tile('grass', 480, winter), 'repeat')!;
   const sandTile = tile('sand', 192, winter);
   const sand = g.createPattern(sandTile, 'repeat')!;
@@ -97,6 +106,10 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   g.fill('evenodd');
   g.save();
   g.clip('evenodd');
+  if (season === 'autumn' || season === 'summer') {
+    g.fillStyle = season === 'autumn' ? '#eabb5869' : '#2798703b';
+    g.fillRect(box.x, box.y, box.w, box.h);
+  }
   // Let the grass fade into dry sand without outlining the vegetation edge.
   g.strokeStyle = sand;
   for (let width = 80; width > 63; width -= 2) {
@@ -167,6 +180,7 @@ export function paintGridIsland(g: CanvasRenderingContext2D, box: Rect, grid: Gr
   }
   g.restore();
   g.restore();
+  scatterMeadow(g, box, grid, season, places);
 }
 
 function glaze(
