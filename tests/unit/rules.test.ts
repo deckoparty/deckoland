@@ -64,6 +64,8 @@ describe('village rules', () => {
     expect(act(user, space, 'home-enter', startAt).result.ok).toBe(true);
     expect(presence(user, startAt)).toMatchObject({ busy: true, autoWorking: true });
     expect(presence(user, startAt)).not.toHaveProperty('x');
+    expect(presence(user, startAt)).not.toHaveProperty('homePaidAt');
+    expect(selfState(user.profile, startAt, user.player).homePaidAt).toBe(startAt);
     expect(act(user, space, 'wave', startAt + 500).result.message).toBe('밖으로 나간 뒤 할 수 있어요.');
     expect(settleHome(user.profile, startAt + INCOME_MINUTE_MS - 1)).toBe(false);
     expect(user.profile.coins).toBe(8);
@@ -72,6 +74,7 @@ describe('village rules', () => {
     expect(settleHome(user.profile, firstPay)).toBe(false);
     expect(selfState(user.profile, firstPay, user.player)).toMatchObject({
       coins: 9,
+      homePaidAt: firstPay,
       busyUntil: 0,
       focusStarted: 0,
       autoWorking: true,
@@ -90,6 +93,7 @@ describe('village rules', () => {
     const stop = act(user, space, 'auto-work-stop', walkEnd + 1000);
     expect(stop.result.ok).toBe(true);
     expect(user.profile.homePaidAt).toBe(0);
+    expect(selfState(user.profile, walkEnd + 1000, user.player)).not.toHaveProperty('homePaidAt');
     expect(user.player).toMatchObject(HOME_SPOTS[0]!);
     expect(settleHome(user.profile, walkEnd + INCOME_MINUTE_MS * 2)).toBe(false);
     expect(act(user, space, 'walk-start', walkEnd + INCOME_MINUTE_MS * 2).result.ok).toBe(false);
@@ -246,7 +250,7 @@ describe('eating', () => {
     });
     user.profile.fruit = 2;
     const eaten = act(user, space, 'eat', 2000, { food: 'fruit' });
-    expect(eaten.result.ok).toBe(true);
+    expect(eaten.result).toMatchObject({ ok: true, message: '맛있게 먹었어요. 포만감 46 / 100' });
     expect(user.profile.fruit).toBe(1);
     expect(user.profile.hunger).toBeGreaterThan(40);
     expect(act(user, space, 'eat', 3000, { food: 'stone' }).result).toMatchObject({ ok: false });

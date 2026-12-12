@@ -21,7 +21,7 @@ import { type Catches, castLine, collectFish, type Fishing, reelLine } from '../
 import { needsPlacementSpace } from '../shared/furniture';
 import { emptyGround, type GroundState } from '../shared/gardening';
 import { ownsToolForAction } from '../shared/gear';
-import { award, beginWalk, eat, endWalk, type Growth, isFood, newGrowth, viewGrowth } from '../shared/growth';
+import { award, beginWalk, eat, endWalk, type Growth, isFood, MAX_STAT, newGrowth, viewGrowth } from '../shared/growth';
 import type { HomeStyle } from '../shared/house-style';
 import { settleIncome } from '../shared/income';
 import { type Layout, loadLayout } from '../shared/layout';
@@ -211,7 +211,7 @@ export function selfState(profile: Profile, now: number, player?: User['player']
     pocket: profile.pocket,
     busyUntil: busy ? profile.busyUntil : 0,
     focusStarted: busy ? profile.focusStarted : 0,
-    ...(player?.autoWorking ? { autoWorking: true } : {}),
+    ...(player?.autoWorking ? { autoWorking: true, homePaidAt: profile.homePaidAt } : {}),
     kind: profile.kind,
     color: avatarColor(profile.color, profile.kind),
     accessory: profile.accessory,
@@ -561,7 +561,7 @@ export function applyAction(
           break;
         }
         profile[food]--;
-        mark(`맛있게 먹었어요. 배고픔 +${filled}`);
+        mark(`맛있게 먹었어요. 포만감 ${Math.floor(profile.hunger)} / ${MAX_STAT}`);
         break;
       }
       case 'walk-start':

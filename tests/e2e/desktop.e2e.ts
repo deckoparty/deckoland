@@ -87,11 +87,14 @@ test('the bundled desktop game loads its art and resumes an offline save under t
   await expect(growth.locator('#lvNum')).toHaveText('1');
   const growthBounds = (await growth.boundingBox())!;
   const actionsBounds = (await room.boundingBox())!;
-  expect(growthBounds.x + growthBounds.width).toBeLessThan(actionsBounds.x);
+  expect(growthBounds.y + growthBounds.height).toBeLessThan(actionsBounds.y);
+  await expect(page.locator('#incomeTrack')).toBeVisible();
   const nativeCalls = () => page.evaluate(() => (window as unknown as { nativeCalls: string[] }).nativeCalls);
   await room.getByRole('button', { name: '마을 둘러보기' }).click();
   await expect(room).toBeHidden();
   await expect(page.locator('#menuToggle')).toBeVisible();
+  await expect(growth).toBeVisible();
+  await expect(page.locator('#incomeTrack')).toBeHidden();
   expect(await nativeCalls()).not.toContain('start_walk');
   await page.getByRole('button', { name: '집에 들어가기' }).click();
   await expect(room).toBeVisible();

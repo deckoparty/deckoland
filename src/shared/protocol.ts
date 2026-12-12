@@ -130,6 +130,8 @@ export interface SelfState {
   affection: number;
   hunger: number;
   autoWorking?: boolean;
+  /** Private boundary of the current earning minute; never part of presence. */
+  homePaidAt?: number;
   kind: string;
   color: string;
   accessory: string;
