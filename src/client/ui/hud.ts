@@ -863,25 +863,52 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     const supported = canUsePasskeys();
     const saved = game.onlineSelf?.hasPasskey;
     el('profilePasskey').hidden = __BUILD_TARGET__ === 'solo';
-    buttonEl('copyProfileInvite').hidden = !online || (!saved && !game.accountAvailable);
-    const google = buttonEl('profileGoogle');
-    google.hidden = !online || !game.accountAvailable || game.accountLinked;
-    google.textContent = game.accountSignedIn ? 'Google 계정에 연결' : 'Google로 로그인';
-    google.disabled = game.netStatus !== 'online';
-    button.hidden = !online || !supported || game.accountAvailable;
+    const { available: google, signedIn, scope, provider, decko } = game.account;
+    const linkable = signedIn || google;
+    buttonEl('copyProfileInvite').hidden = !online || (!saved && !linkable);
+    const sync = buttonEl('profileSync');
+    const canCopy = !online && !!scope && !game.cloud;
+    const passkeyLogin = !!decko && supported;
+    const canLogin = !signedIn && (online ? !google && passkeyLogin : google || passkeyLogin);
+    sync.hidden = !canCopy && !canLogin;
+    sync.textContent = canCopy ? '계정에 복사' : '월드 목록에서 로그인';
+    const link = buttonEl('profileGoogle');
+    link.hidden = !online || !linkable || game.accountLinked;
+    link.textContent = !signedIn
+      ? 'Google로 로그인'
+      : provider === 'decko'
+        ? 'Decko 계정에 연결'
+        : 'Google 계정에 연결';
+    link.disabled = game.netStatus !== 'online';
+    button.hidden = !online || !supported || linkable;
     button.disabled = passkeyPending || game.netStatus !== 'online';
     button.textContent = saved ? '패스키 바꾸기' : '패스키 등록';
-    el('passkeyHelp').textContent = !online
-      ? '다른 기기에서 이어 하기는 공유 마을에서만 할 수 있어요. 혼자 즐긴 마을은 이 브라우저에 저장돼요.'
-      : game.accountAvailable
-        ? game.accountLinked
-          ? '다른 기기에서 같은 Google 계정으로 로그인하면 내 월드에서 바로 열 수 있어요.'
-          : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어요.'
-        : !supported
-          ? '패스키를 지원하는 브라우저에서 보안 연결(HTTPS)로 열어 주세요.'
-          : saved
-            ? '다른 기기에서 이 마을의 초대 링크를 열면 패스키로 이어 할 수 있어요. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어요.'
-            : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어요.';
+
+    const help = el('passkeyHelp');
+    if (!online) {
+      help.textContent = game.cloud
+        ? `${game.accountLabel}에 자동으로 저장해요. 다른 기기에서는 월드 목록에서 이 마을을 여세요.`
+        : canCopy
+          ? `${game.accountLabel}에 복사하면 지금부터 계정에 자동으로 저장해요. 이 기기의 원본은 그대로 남아요.`
+          : canLogin
+            ? '로그인한 뒤 이 마을을 다시 열어 계정에 복사하세요.'
+            : '이 마을은 이 기기에 저장돼요.';
+    } else if (linkable) {
+      help.textContent = game.accountLinked
+        ? '다른 기기에서 같은 계정으로 로그인하면 내 월드에서 바로 열 수 있어요.'
+        : signedIn
+          ? `${game.accountLabel}에 이 주민을 연결하면 다른 기기에서도 이어갈 수 있어요.`
+          : '이 집과 가방 그대로, 다른 기기에서도 이어갈 수 있어요.';
+    } else if (canLogin) {
+      help.textContent =
+        '로그인한 뒤 이 마을을 다시 열어 계정에 연결하세요. 마을 패스키만 등록해도 초대 링크로 돌아올 수 있어요.';
+    } else {
+      help.textContent = !supported
+        ? '패스키를 지원하는 브라우저에서 보안 연결(HTTPS)로 열어 주세요.'
+        : saved
+          ? '다른 기기에서 이 마을의 초대 링크를 열면 패스키로 이어 할 수 있어요. 새 패스키를 등록하면 이전 패스키는 쓸 수 없어요.'
+          : '패스키를 등록하면 다른 기기에서도 이 마을의 집과 가방을 이어 쓸 수 있어요.';
+    }
   }
 
   function setPasskeyStatus(message: string, pending: boolean): void {
@@ -1210,8 +1237,8 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     exitToLibrary(room);
   }
 
-  function exitToLibrary(room?: string): void {
-    if (!leaveWorld(game)) return;
+  async function exitToLibrary(room?: string) {
+    if (!(await leaveWorld(game))) return;
     closePanel();
     setPasskeyStatus('', false);
     chatInput.value = '';
@@ -1422,7 +1449,11 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
       status.textContent = '';
       if (save && !value) status.textContent = '마을 이름을 비울 수 없어요.';
       else if (save && value !== game.worldTitle) {
-        if (game.save() && game.library.remember({ mode: 'solo', id: soloId, title: value })) game.worldTitle = value;
+        if (game.cloud) {
+          game.worldTitle = value;
+          game.save();
+        } else if (game.save() && game.library.remember({ mode: 'solo', id: soloId, title: value }))
+          game.worldTitle = value;
         else status.textContent = '마을 이름을 저장하지 못해 원래 이름을 유지했어요.';
       }
       worldName.textContent = game.worldTitle || '마을 메뉴';
@@ -1464,13 +1495,26 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     }
     el('rename-status').textContent = game.renameSolo(name);
   });
+  buttonEl('profileSync').onclick = async () => {
+    if (!game.account.scope) return exitToLibrary();
+    if (game.owner) return;
+    const started = game.copyToAccount();
+    drawPasskey();
+    if (!started) return;
+    const cloud = game.cloud;
+    const status = el('profileGoogleStatus');
+    status.textContent = '계정에 저장하는 중…';
+    await cloud?.flush();
+    if (cloud === game.cloud && game.modal === 'profile')
+      status.textContent = game.saveIssue ? '' : '계정에 저장했어요.';
+  };
   buttonEl('profileGoogle').onclick = () => {
     if (!game.owner || game.netStatus !== 'online') return;
-    if (!game.accountSignedIn) {
+    if (!game.account.signedIn) {
       googleSignIn(game.activeRoom ?? '', true);
       return;
     }
-    game.send({ type: 'google-link' });
+    game.send({ type: 'google-link', scope: game.account.scope });
     el('profileGoogleStatus').textContent = '이 마을을 저장하는 중…';
   };
   buttonEl('registerPasskey').onclick = () => {
@@ -1545,20 +1589,22 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
     if (shared && village.textContent !== game.worldTitle) village.textContent = game.worldTitle;
     el('shareActions').hidden = !shared;
     // In the app the village starts out solo; one button turns it into a shared one.
-    const convertible = APP_MODE && !shared && !!game.soloId && __BUILD_TARGET__ !== 'solo';
+    const convertible = APP_MODE && !game.cloud && !shared && !!game.soloId && __BUILD_TARGET__ !== 'solo';
     buttonEl('shareConvert').hidden = !convertible;
     buttonEl('shareWorlds').hidden = shared || APP_MODE || __BUILD_TARGET__ !== 'web';
-    const help = !shared
-      ? __BUILD_TARGET__ === 'solo'
-        ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'
-        : convertible
-          ? '지금 마을을 새 공유 마을로 복사해요. 전환하면 월드 목록에는 공유 마을만 보여요. 원본은 이 기기에 남아요.'
-          : isIosApp
-            ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
-            : '이 마을은 이 브라우저에만 저장돼 있어요. 친구와 함께하려면 월드 목록에서 공유 마을을 새로 만들어 주세요.'
-      : game.homeSlots.length >= MAX_PLAYERS
-        ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
-        : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';
+    const help = game.cloud
+      ? '계정에 저장한 혼자 마을이에요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
+      : !shared
+        ? __BUILD_TARGET__ === 'solo'
+          ? '이 파일은 혼자 플레이하는 곳이에요. 함께 놀려면 덱코랜드 웹에서 공유 마을을 만들어 주세요.'
+          : convertible
+            ? '지금 마을을 새 공유 마을로 복사해요. 전환하면 월드 목록에는 공유 마을만 보여요. 원본은 이 기기에 남아요.'
+            : isIosApp
+              ? '이 마을은 이 기기에만 저장돼 있어요. 친구를 초대하려면 새 공유 마을을 만들어 주세요.'
+              : '이 마을은 이 브라우저에만 저장돼 있어요. 친구와 함께하려면 월드 목록에서 공유 마을을 새로 만들어 주세요.'
+        : game.homeSlots.length >= MAX_PLAYERS
+          ? '지금은 주민 자리가 모두 찼어요. 이미 사는 주민은 이 링크로 다시 들어올 수 있어요.'
+          : '친구가 초대 링크를 열면 우리 마을의 주민으로 함께 놀 수 있어요.';
     if (el('shareHelp').textContent !== help) el('shareHelp').textContent = help;
     buttonEl('systemShare').hidden = !isIosApp && typeof navigator.share !== 'function';
   }
@@ -1606,22 +1652,35 @@ export function createHud(game: Game, painter: PropsPainter, focusCanvas: () => 
   });
 
   function confirmUnsaved(event: BeforeUnloadEvent): void {
-    if (!game.saveIssue) return;
+    if (!game.saveIssue && !game.cloud?.busy) return;
     event.preventDefault();
     event.returnValue = true;
   }
   buttonEl('retrySave').onclick = () => {
     if (game.save()) buttonEl('closeModal').focus();
   };
+  buttonEl('keepCopy').onclick = () => {
+    if (!game.keepLocalCopy()) {
+      el('saveDetails').textContent = '사본을 저장하지 못했어요. 이 기기의 저장 공간과 권한을 확인해 주세요.';
+      return;
+    }
+    if (game.modal === 'profile') {
+      el('profileGoogleStatus').textContent = '';
+      drawPasskey();
+    }
+    worldName.textContent = game.worldTitle;
+    game.notice('이 기기에 사본을 저장했어요. 이제 사본에서 계속해요.');
+  };
+  window.addEventListener('beforeunload', confirmUnsaved);
   function showSaveIssue(): void {
     const warning = el('saveWarning');
     const problem = el('saveProblem');
     if (warning.textContent !== game.saveIssue) {
       warning.textContent = el('saveDetails').textContent = game.saveIssue;
       buttonEl('retrySave').hidden = game.saveIssue === SAVE_CONFLICT;
-      if (game.saveIssue) window.addEventListener('beforeunload', confirmUnsaved);
-      else window.removeEventListener('beforeunload', confirmUnsaved);
+      buttonEl('keepCopy').hidden = !game.cloud;
     }
+    buttonEl('keepCopy').disabled = !!game.cloud?.busy;
     const hideWarning = !game.saveIssue || drawer.open || game.arriving || game.friendChat;
     if (warning.hidden !== hideWarning) warning.hidden = hideWarning;
     if (problem.hidden !== !game.saveIssue) problem.hidden = !game.saveIssue;

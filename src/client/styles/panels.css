@@ -375,7 +375,7 @@ input[type="checkbox"] {
   line-height: 1.2;
   letter-spacing: -0.045em;
 }
-.world-library > section:not([hidden]) + section {
+.world-library > section:not([hidden]) ~ section {
   margin-top: 16px;
   padding-top: 4px;
 }
@@ -385,6 +385,24 @@ input[type="checkbox"] {
 }
 .world-library > section > button:not(.textbtn) {
   width: 100%;
+}
+.account-heading,
+.account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.account-heading {
+  justify-content: space-between;
+}
+.account-heading h2 {
+  margin: 0;
+}
+#account-help:not(:empty) {
+  margin: 5px 0 10px;
+  line-height: 1.5;
+  word-break: keep-all;
 }
 #arrival-invite label {
   display: block;

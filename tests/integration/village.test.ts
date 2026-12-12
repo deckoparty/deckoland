@@ -830,6 +830,71 @@ async function cookieFor(id: string): Promise<string> {
 }
 
 test.skipIf(!!supplied)(
+  'account solo writes are private, scoped, bounded and revision checked',
+  async () => {
+    await start();
+    const id = randomUUID().replaceAll('-', '');
+    const credentials = async (key: string) => {
+      const Cookie = await cookieFor(key.repeat(64));
+      const account = await fetch(`${origin}/api/account`, { headers: { Cookie } });
+      const { scope } = (await account.json()) as AccountState;
+      return { Origin: origin, 'Content-Type': 'application/json', Cookie, 'x-deckoland-scope': scope! };
+    };
+    const first = await credentials('d');
+    const other = await credentials('e');
+    const send = (payload: unknown, headers = first) =>
+      fetch(`${origin}/api/account/solo`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+    const data = {
+      name: '해솔',
+      kind: 'yellow',
+      color: '',
+      accessory: 'leaf',
+      roof: 'mint',
+      decor: 'lamp',
+      homeStyle: 'shed',
+      coins: 55,
+      harvest: 7,
+      fruit: 3,
+      fish: 9,
+      xp: 207,
+      hunger: 74,
+      affection: 53,
+      growthAt: 5,
+      potted: false,
+      bought: true,
+      catches: { tuna: 4 },
+      map: { version: 5, seed: id },
+      ground: { cells: { '65': 75 }, objects: {} },
+      pocket: starterPocket(),
+    };
+    const save = { op: 'save', id, data, revision: 0, title: '가을섬' };
+    const read = { op: 'read', id };
+    expect((await send(save, { ...first, Cookie: '' })).status).toBe(401);
+    expect((await send(save, { ...first, Origin: 'https://decko.party' })).status).toBe(403);
+    expect((await send(save, { ...first, Cookie: other.Cookie })).status).toBe(401);
+    expect((await send({ ...save, data: { ...data, coins: -1 } })).status).toBe(400);
+    expect((await send({ ...save, title: 'a'.repeat(512 * 1024) })).status).toBe(400);
+    expect((await send({ ...save, revision: 5 })).status).toBe(409);
+    const created = await send({ ...save, data: { ...data, messages: ['기기 전용'], token: '로컬', weather: 'rain' } });
+    expect(await created.json()).toEqual({ revision: 1 });
+    expect((await send(read, other)).status).toBe(404);
+    const row = await send(read);
+    expect(row.headers.get('Cache-Control')).toBe('no-store');
+    expect(await row.json()).toEqual({ id, title: save.title, data, revision: 1 });
+    // A lost reply may retry the identical write. Two distinct successors cannot both win.
+    expect(await (await send(save)).json()).toEqual({ revision: 1 });
+    const results = await Promise.all(['솔섬', '별섬'].map((title) => send({ ...save, title, revision: 1 })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await (await send(read)).json()).toMatchObject({ revision: 2, title: results[0]!.ok ? '솔섬' : '별섬' });
+  },
+  20000,
+);
+
+test.skipIf(!!supplied)(
   'Google account shares multiple world records and links only a proven existing resident',
   async () => {
     await start();
@@ -886,6 +951,10 @@ test.skipIf(!!supplied)(
       cookie: accountCookie,
     });
     await authenticatedGuest.get<Welcome>('welcome');
+    const changedScope = (await account(secondCookie)).scope;
+    authenticatedGuest.send({ type: 'google-link', scope: changedScope });
+    await authenticatedGuest.get('google-linked', (message) => typeof message.error === 'string');
+    expect((await account(accountCookie)).worlds.some((world) => world.id === guestRoom)).toBe(false);
     authenticatedGuest.send({ type: 'google-link' });
     await authenticatedGuest.get('google-linked', (message) => message.linked === true);
     const guestClose = closed(authenticatedGuest.ws);
@@ -907,6 +976,11 @@ test.skipIf(!!supplied)(
       extraHeaders: { 'x-deckoland-account': 'a'.repeat(64), 'x-deckoland-account-expiry': String(2 ** 40) },
     });
     await forged.get('error');
+    const changed = connect(guestRoom, '다른 탭', null, undefined, false, undefined, {
+      cookie: accountCookie,
+      initial: { type: 'join', room: guestRoom, name: '다른 탭', account: true, resume: true, scope: changedScope },
+    });
+    await changed.get('error');
     const resumed = connect(guestRoom, '새 기기', null, undefined, false, undefined, {
       cookie: accountCookie,
       account: true,

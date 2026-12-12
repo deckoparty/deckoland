@@ -5,8 +5,19 @@ export interface AccountWorld {
   founder: boolean;
 }
 
+export interface SoloWorld {
+  id: string;
+  title: string;
+  revision: number;
+}
+
 export interface AccountState {
+  /** Google OAuth availability for existing web clients. */
   available: boolean;
+  decko?: boolean;
+  provider?: 'decko' | 'google';
+  scope?: string;
+  solo?: SoloWorld[];
   signedIn: boolean;
   worlds: AccountWorld[];
 }

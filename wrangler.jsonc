@@ -9,16 +9,18 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "dist",
-    "run_worker_first": ["/village", "/api/account", "/auth/*"]
+    "run_worker_first": ["/village", "/api/account", "/api/account/solo", "/auth/*"]
   },
   "durable_objects": {
     "bindings": [
       { "name": "VILLAGES", "class_name": "VillageSpace" },
-      { "name": "ACCOUNTS", "class_name": "WorldAccount" }
+      { "name": "ACCOUNTS", "class_name": "WorldAccount" },
+      { "name": "IDENTITIES", "class_name": "DeckoIdentity" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["VillageSpace"] },
-    { "tag": "v2", "new_sqlite_classes": ["WorldAccount"] }
+    { "tag": "v2", "new_sqlite_classes": ["WorldAccount"] },
+    { "tag": "v3", "new_sqlite_classes": ["DeckoIdentity"] }
   ]
 }
