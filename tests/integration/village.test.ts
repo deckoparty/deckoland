@@ -21,6 +21,7 @@ import { type MapRecipe, mapRecipeSchema } from '../../src/shared/map-recipe';
 import { type Pocket, starterPocket } from '../../src/shared/pocket';
 import { type ImportVillageMessage, MAX_VILLAGE_IMPORT_BYTES } from '../../src/shared/protocol';
 import { islandDay, islandSeason } from '../../src/shared/seasons';
+import { TERRAIN_PRESETS } from '../../src/shared/terrain-presets';
 import { HOME_SPOTS, villageMap } from '../../src/shared/village';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -1010,6 +1011,48 @@ test.skipIf(!!supplied)('a solo import is all or nothing and keeps a local recov
   expect(reopened.world.ground).toEqual(imported.world.ground);
   expect(reopened.world.homes).toEqual(imported.world.homes);
   expect(reopened.self.pocket).toEqual(imported.self.pocket);
+});
+
+test('a shared uphill hop keeps its approach line and a retried receipt only costs four', async () => {
+  await start();
+  const room = randomUUID().replaceAll('-', '');
+  const initial = {
+    type: 'import-village',
+    room,
+    name: '솔이',
+    title: '언덕섬',
+    account: false,
+    map: TERRAIN_PRESETS[0].recipe,
+    carry: {
+      ground: { cells: {}, objects: {} },
+      pocket: starterPocket(true),
+      coins: 0,
+      harvest: 0,
+      fruit: 0,
+      fish: 0,
+      catches: {},
+      bought: false,
+      potted: false,
+      accessory: 'none',
+      roof: 'mint',
+      decor: 'none',
+      xp: 0,
+      affection: 50,
+      hunger: 70,
+    },
+  } satisfies ImportVillageMessage;
+  const player = connect(room, initial.name, null, undefined, false, undefined, { initial });
+  await player.get('welcome');
+  // Walk around the house, then stop 28px below the curved grass lip.
+  player.move(504, 438);
+  player.move(491, 205);
+  const hop = { type: 'elevation-jump', from: 374, to: 307, sequence: 1 };
+  for (let i = 0; i < 2; i++) {
+    player.send(hop);
+    const reply = await player.get('elevation-jump-result');
+    expect(reply).toMatchObject({ ok: true, x: 491, y: 162, sequence: 1 });
+    expect(reply.hunger).toBeCloseTo(66, 1);
+  }
 });
 
 test('gathering tools and stone stock remain private and persist with the shared rock cooldown', async () => {

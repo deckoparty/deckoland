@@ -55,14 +55,14 @@ function drawWing(c: Ink, i: number, p: Point, t: number, s: number, quiet: bool
   c.translate(p.x, p.y);
   c.rotate(tilt);
   c.scale(s, s);
-  butterfly(c, i, quiet ? 1 : 0.26 + 0.74 * Math.abs(Math.cos(t * 9.5 + i * 1.7)));
+  butterfly(c, i, quiet ? 1 : 0.42 + 0.58 * Math.abs(Math.cos(t * 6 + i * 1.7)));
   c.restore();
 }
 
 function wild(p: Point, i: number, t: number, quiet: boolean): Point {
   if (quiet) return { x: p.x, y: p.y - 35 };
-  const a = t * (1.45 + i * 0.24);
-  return { x: p.x + Math.sin(a) * 24, y: p.y - 39 + Math.sin(a * 2) * 8 + Math.cos(a * 0.71) * 6 };
+  const a = t * (1.1 + i * 0.16);
+  return { x: p.x + Math.sin(a) * 16, y: p.y - 35 + Math.sin(a * 2) * 5 + Math.cos(a * 0.71) * 3 };
 }
 
 export function wingAt(game: Game, g: Point, quiet: boolean) {
@@ -120,15 +120,9 @@ export class ButterflyFlight {
       const base = wild(origin, i, time, quiet);
       if (!known && !courting) {
         // The shadow marks a place to stand, not another plantable or blocking object.
-        dab(c, base.x, origin.y + 3, 9, 3, '#234a423d');
-        if (!quiet) {
-          for (let k = 0; k < 3; k++) {
-            const a = time * 1.7 + k * 2.1;
-            sparkle(c, base.x + 22 * Math.cos(a), base.y + 16 * Math.sin(a), 1 + 2 * Math.sin(a * 1.6) ** 2, '#fffde5');
-          }
-        }
+        dab(c, base.x, origin.y + 3, 5, 1.8, '#234a4229');
         this.drift[i] = base;
-        drawWing(c, i, base, time, 1.07, quiet, 0.21 * Math.sin(phase));
+        drawWing(c, i, base, time, 0.62, quiet, 0.16 * Math.sin(phase));
         continue;
       }
       if (courting && !game.route.length) {
@@ -150,8 +144,8 @@ export class ButterflyFlight {
       const reach = done || known ? 1 : quiet ? 0 : smooth(walk.progress);
       // Follow the player with different amounts of lag and settle into a loose arc when still.
       const perch = {
-        x: p.x + [45, -45, 2][i]! + Math.sin(phase) * 10,
-        y: p.y - (i === 2 ? 99 : 64) - Math.sin(phase * 1.5) * 6,
+        x: p.x + [45, -45, 2][i]! + Math.sin(phase) * 6,
+        y: p.y - (i === 2 ? 86 : 60) - Math.sin(phase * 1.5) * 4,
       };
       const arrival = known && walk.lastGuest === i && t < 0.6 && !quiet;
       const x = done ? home.x - 65 + (i - 1) * 30 + Math.sin(phase) * 10 : mix(base.x, perch.x, reach);
@@ -181,7 +175,7 @@ export class ButterflyFlight {
           const angle = n * 1.047;
           sparkle(c, spot.x + Math.cos(angle) * t * 59, spot.y + Math.sin(angle) * t * 58, 4 * (1 - t / 0.6));
         }
-      drawWing(c, i, spot, time, done ? 0.71 : known ? 0.76 : 1, quiet, 0.22 * Math.sin(phase));
+      drawWing(c, i, spot, time, mix(0.62, 0.48, reach), quiet, 0.16 * Math.sin(phase));
     }
     this.last = game.t;
   }
