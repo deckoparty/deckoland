@@ -50,6 +50,7 @@ import {
 import { villageMap } from '../shared/village';
 import { houseBlocked } from '../shared/walkable';
 import { type AccountEnv, type AccountSession, accountFor, accountPattern } from './account';
+import { landScope } from './auth-http';
 import { VillagePost } from './mail';
 import {
   authenticationOptions,
@@ -89,7 +90,9 @@ interface Attachment {
   hash?: string;
   player?: User['player'];
   origin?: string;
+  // Keep the original attachment and wire names across hibernation and client updates.
   google?: AccountSession;
+  scope?: string;
   passkey?: { mode: PasskeyMode; challenge: string; until: number; userHandle?: string };
 }
 
@@ -213,17 +216,18 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const origin = request.headers.get('origin');
     if (!allowedVillageOrigin(origin, url, this.env.IOS_SIMULATOR === '1'))
       return new Response('Forbidden', { status: 403 });
-    if (this.ctx.getWebSockets().length >= MAX_PLAYERS + 4) return new Response('Room busy', { status: 503 });
-
     const id = request.headers.get('x-deckoland-account');
     const exp = Number(request.headers.get('x-deckoland-account-expiry'));
     const google = id && accountPattern.test(id) && exp * 1000 > now() ? { id, exp } : undefined;
+    const scope = google ? await landScope(google.id) : undefined;
+    if (this.ctx.getWebSockets().length >= MAX_PLAYERS + 4) return new Response('Room busy', { status: 503 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['pending']);
     pair[1].serializeAttachment({
       room,
       origin: origin === IOS_ORIGIN ? undefined : url.origin,
       google,
+      scope,
       joinBy: now() + PENDING_JOIN_MS,
       arriveByBoat: url.searchParams.get('arrival') === 'harbor',
       tokens: TOKEN_BUCKET,
@@ -281,8 +285,10 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       : space.profiles.find(
           (p) => p.hash === supplied || (p.passkeySession?.hash === session && p.passkeySession.until > time),
         );
-    if (accountOnly && (!google || (!profile && joining?.resume === true))) {
-      this.send(ws, { type: 'error', message: '이 마을에 연결한 Google 계정으로 다시 로그인해 주세요.' });
+    // A different tab may have changed the session since the account picker was rendered.
+    const changedAccount = input.scope !== undefined && input.scope !== attachment.scope;
+    if (accountOnly && (changedAccount || !google || (!profile && joining?.resume === true))) {
+      this.send(ws, { type: 'error', message: '이 마을에 연결한 계정으로 다시 로그인해 주세요.' });
       ws.close(1008, 'account required');
       return;
     }
@@ -554,7 +560,7 @@ export class VillageSpace extends DurableObject<VillageEnv> {
       (user.profile.account && user.profile.account !== id) ||
       space.profiles.some((resident) => resident !== user.profile && resident.account === id)
     ) {
-      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 Google 계정에 연결할 수 없어요.' });
+      this.send(ws, { type: 'google-linked', linked: false, error: '이 주민을 이 계정에 연결할 수 없어요.' });
       return;
     }
     user.profile.account = id;
@@ -701,6 +707,14 @@ export class VillageSpace extends DurableObject<VillageEnv> {
     const { player } = user;
 
     if ('type' in input && input.type === 'google-link') {
+      if ('scope' in input && input.scope !== attachment.scope) {
+        this.send(ws, {
+          type: 'google-linked',
+          linked: false,
+          error: '로그인한 계정이 바뀌었어요. 월드 목록에서 다시 열어 주세요.',
+        });
+        return;
+      }
       await this.linkGoogle(ws, space, user);
       return;
     }

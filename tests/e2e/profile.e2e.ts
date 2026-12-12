@@ -1,20 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-async function virtualPasskey(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  return { cdp, authenticatorId };
-}
+import { virtualPasskey } from './passkey';
 
 async function menu(page: Page, item: string) {
   await page.getByRole('button', { name: '메뉴', exact: true }).click();

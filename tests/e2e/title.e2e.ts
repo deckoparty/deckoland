@@ -85,7 +85,7 @@ test('the title always offers the world and invitation list before first-time se
   await page.goto('/?test&title');
   await expect(page.getByRole('button', { name: '시작하기', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: '월드 목록', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: '월드 목록 · 로그인', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#title')).toBeHidden();
   await expect(page.locator('#arrival-library')).toBeVisible();

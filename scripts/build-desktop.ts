@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.join(root, 'dist-desktop');
 const assets = await buildClient({ target: 'solo' });
 const landing =
-  '<section aria-label="온라인 마을" class="desktop-online"><a class="hudbtn" href="https://land.decko.party/">온라인 마을 · 브라우저에서 열기</a><p>함께하는 마을과 Google 로그인은 브라우저에서 이용해요. 이 앱의 혼자 마을은 이 기기에 따로 저장돼요.</p></section>';
+  '<section aria-label="온라인 마을" class="desktop-online"><a class="hudbtn" href="https://land.decko.party/">온라인 마을 · 브라우저에서 열기</a><p>함께하는 마을과 계정 연동은 브라우저에서 이용해요. 이 앱의 혼자 마을은 이 기기에 따로 저장돼요.</p></section>';
 
 await rm(dist, { recursive: true, force: true });
 for (const artifact of assets.outputs) {
