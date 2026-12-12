@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { EMAIL_CODE_SECONDS, EMAIL_RESEND_SECONDS } from '../shared/account';
 import { random, SESSION_SECONDS } from './auth-http';
+import { countMail, type MailCount } from './login-mail';
 
 export type IdentityClient = { audience: string; origin: string };
 export function identity(env: Env, bucket: string) {
@@ -23,6 +24,15 @@ export class DeckoIdentity extends DurableObject {
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, subject TEXT, audience TEXT, origin TEXT, expires INTEGER);
       CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
     `);
+  }
+
+  // Only the shared 'resend' object is used for this synchronous reservation.
+  reserveMail() {
+    const kv = this.ctx.storage.kv;
+    const usage = countMail(kv.get<MailCount>('usage'), new Date());
+    if (typeof usage === 'string') return usage;
+    kv.put('usage', usage);
+    return null;
   }
 
   // Reserve before delivery, including failures. One budget across all clients

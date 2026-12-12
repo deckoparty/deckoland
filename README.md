@@ -122,7 +122,7 @@ Phaser 등 서드파티의 MIT 고지는 [licenses/](licenses/)와 각 배포본
 | GitHub Releases | [데스크톱 채널 설정](docs/DESKTOP-RELEASE.md)에 따라 택일 | 일반 다운로드는 검증한 변경을 모아 Windows 설치 파일을 공개합니다. 서명 채널은 CI 성공과 새 소스 버전, 보호 환경의 서명·공개 승인이 필요합니다. |
 | iPhone | 최신 웹 배포 확인 → 시뮬레이터 통과 | [iPhone app](.github/workflows/ios.yml) → `testflight`의 실제 업로드 단계와 Apple 처리 상태. [외부 베타·정식 심사 조회](docs/IOS-RELEASE.md#심사-상태-조회)는 별도입니다. |
 
-`main` 검사나 도메인 확인이 실패하면 해당 Actions 로그를 보고 수정 PR을 올립니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. `production` 환경은 `main`으로 제한하고, `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`의 권한은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경으로 제한합니다. 자동 도메인 확인은 마을을 만들거나 기존 저장에 접속하지 않습니다. [TestFlight 서명 및 업로드](docs/IOS-RELEASE.md)는 웹 배포와 독립적으로 실패할 수 있습니다.
+`main` 검사나 도메인 확인이 실패하면 해당 Actions 로그를 보고 수정 PR을 올립니다. 소유자가 승인한 수동 재배포는 `gh workflow run ci.yml --ref main -f deploy=true`로 요청합니다. `production` 환경은 `main`으로 제한하고, `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`의 권한은 `decko.party`가 있는 계정의 Worker 배포와 해당 존의 커스텀 도메인 변경으로 제한합니다. [인증 메일용 키](docs/MULTIPLAYER.md#인증과-저장-경계) `RESEND_API_KEY`는 `production` 환경에만 등록합니다. 자동 도메인 확인은 마을을 만들거나 기존 저장에 접속하지 않습니다. [TestFlight 서명 및 업로드](docs/IOS-RELEASE.md)는 웹 배포와 독립적으로 실패할 수 있습니다.
 
 ### PR 작성자가 볼 곳
 

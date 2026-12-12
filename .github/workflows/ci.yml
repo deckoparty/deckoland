@@ -168,6 +168,7 @@ jobs:
         id: publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
@@ -183,7 +184,14 @@ jobs:
             exit 1
           fi
           printf '{"sha":"%s"}\n' "$GITHUB_SHA" > dist/build-sha.json
-          bunx wrangler deploy
+          : "${RESEND_API_KEY:?Set the domain-scoped Resend sending key in production}"
+          # Bind the secret to this version, never to builds, previews or the CLI argument list.
+          umask 077
+          secret_dir=$(mktemp -d)
+          trap 'rm -f "$secret_dir/mail.json"; rmdir "$secret_dir"' EXIT
+          jq -n '{RESEND_API_KEY: env.RESEND_API_KEY}' > "$secret_dir/mail.json"
+          unset RESEND_API_KEY
+          bunx wrangler deploy --secrets-file "$secret_dir/mail.json"
           echo 'uploaded=true' >> "$GITHUB_OUTPUT"
       - name: Verify the deployed revision on the public URL
         if: steps.publish.outputs.uploaded == 'true'
